@@ -4,146 +4,27 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#08090b">
-<title>DeviceInfo — Know Your Device</title>
-<meta name="description" content="Explore your Android device with DeviceInfo. A modern device information app, now available in early access.">
+<meta name="theme-color" content="#080a12">
+
+<title>DeviceInfo — Beyond the Surface</title>
+<meta name="description" content="Explore your Android device from a different perspective. Hardware, software, battery, storage and system information in one place.">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    
-/* DEVICE SCREENSHOT SHOWCASE */
-
-.showcase {
-    padding: 110px 0;
-    overflow: hidden;
-}
-
-.showcase-heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 25px;
-    margin-bottom: 45px;
-}
-
-.showcase-heading h2 {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: clamp(35px, 6vw, 58px);
-    letter-spacing: -2.5px;
-    line-height: 1.1;
-    margin-top: 15px;
-}
-
-.showcase-heading p {
-    color: var(--muted);
-    font-size: 13px;
-    line-height: 1.8;
-    max-width: 370px;
-}
-
-.showcase-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 20px;
-}
-
-.showcase-item {
-    background: #10131a;
-    border: 1px solid var(--border);
-    border-radius: 15px;
-    padding: 12px;
-    overflow: hidden;
-    transition: .3s ease;
-}
-
-.showcase-item:hover {
-    transform: translateY(-7px);
-    border-color: rgba(166,178,255,.4);
-}
-
-.showcase-image {
-    width: 100%;
-    aspect-ratio: 9 / 17;
-    object-fit: cover;
-    object-position: top;
-    display: block;
-    border-radius: 9px;
-    background: #151923;
-}
-
-.showcase-caption {
-    padding: 17px 7px 10px;
-}
-
-.showcase-caption span {
-    font-size: 10px;
-    color: var(--accent);
-    letter-spacing: 1.5px;
-    font-weight: 700;
-}
-
-.showcase-caption h3 {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 17px;
-    margin-top: 7px;
-}
-
-.showcase-caption p {
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1.7;
-    margin-top: 6px;
-}
-
-.showcase-footer {
-    margin-top: 30px;
-    padding-top: 20px;
-    border-top: 1px solid var(--border);
-    display: flex;
-    justify-content: space-between;
-    color: #737c8c;
-    font-size: 11px;
-    letter-spacing: 1px;
-}
-
-@media(max-width: 750px) {
-    .showcase-grid {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 12px;
-    }
-
-    .showcase-heading {
-        display: block;
-    }
-
-    .showcase-heading p {
-        margin-top: 15px;
-    }
-}
-
-@media(max-width: 420px) {
-    .showcase-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .showcase-item {
-        max-width: 340px;
-        margin: auto;
-    }
-}
-
 <style>
 :root {
-    --bg: #08090b;
-    --surface: #101216;
-    --surface2: #15181e;
-    --border: rgba(255,255,255,.09);
-    --text: #f4f5f7;
-    --muted: #9298a5;
-    --accent: #a4aaff;
-    --accent2: #777eff;
+    --bg: #080a12;
+    --surface: rgba(255,255,255,.055);
+    --surface-hover: rgba(255,255,255,.09);
+    --border: rgba(255,255,255,.11);
+    --text: #f5f6ff;
+    --muted: #989eb1;
+    --purple: #a5aaff;
+    --blue: #8198ff;
+    --cyan: #75e5df;
+    --radius: 20px;
 }
 
 * {
@@ -154,6 +35,7 @@
 
 html {
     scroll-behavior: smooth;
+    scroll-padding-top: 100px;
 }
 
 body {
@@ -164,441 +46,578 @@ body {
 }
 
 a {
-    color: inherit;
     text-decoration: none;
+    color: inherit;
 }
 
 button {
     font: inherit;
 }
 
-.container {
-    width: min(1120px, 90%);
-    margin: auto;
-}
-
 /* BACKGROUND */
 
-.background-glow {
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -3;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 15% 15%, rgba(91,87,255,.18), transparent 35%),
+        radial-gradient(ellipse at 85% 35%, rgba(39,154,218,.11), transparent 35%),
+        radial-gradient(ellipse at 50% 85%, rgba(119,85,255,.12), transparent 40%);
+}
+
+body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    opacity: .17;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.13'/%3E%3C/svg%3E");
+}
+
+.orb {
     position: absolute;
-    width: 650px;
-    height: 500px;
-    background: rgba(105,111,255,.12);
-    filter: blur(130px);
     border-radius: 50%;
-    top: -180px;
-    left: 50%;
-    transform: translateX(-50%);
+    filter: blur(100px);
     pointer-events: none;
     z-index: -1;
 }
 
-/* NAVBAR */
-
-nav {
-    height: 82px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    border-bottom: 1px solid var(--border);
-    position: relative;
-    z-index: 10;
+.orb-one {
+    width: 400px;
+    height: 400px;
+    background: rgba(100,93,255,.15);
+    top: 500px;
+    left: -200px;
 }
 
-.logo {
+.orb-two {
+    width: 400px;
+    height: 400px;
+    background: rgba(46,170,205,.10);
+    top: 1500px;
+    right: -200px;
+}
+
+.container {
+    width: min(1160px, 90%);
+    margin: auto;
+}
+
+/* GLASS */
+
+.glass {
+    background: rgba(255,255,255,.045);
+    border: 1px solid rgba(255,255,255,.105);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.06),
+        0 20px 70px rgba(0,0,0,.17);
+}
+
+/* NAVIGATION */
+
+header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    padding: 14px 0;
+    background: rgba(8,10,18,.48);
+    backdrop-filter: blur(25px);
+    -webkit-backdrop-filter: blur(25px);
+    border-bottom: 1px solid rgba(255,255,255,.055);
+}
+
+nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 49px;
+}
+
+.brand {
     display: flex;
     align-items: center;
     gap: 11px;
     font-family: 'Space Grotesk', sans-serif;
-    font-size: 21px;
+    font-size: 20px;
     font-weight: 700;
     letter-spacing: -.7px;
 }
 
-.logo-icon {
-    width: 35px;
-    height: 35px;
-    border-radius: 11px;
-    display: grid;
-    place-items: center;
-    color: #08090b;
-    background: linear-gradient(135deg, #c4c8ff, #777eff);
-    font-size: 19px;
-    font-weight: 800;
+.brand img {
+    width: 43px;
+    height: 43px;
+    border-radius: 13px;
+    object-fit: cover;
 }
 
 .nav-links {
     display: flex;
     align-items: center;
-    gap: 34px;
+    gap: 30px;
 }
 
 .nav-links a {
     color: var(--muted);
     font-size: 13px;
-    transition: .2s;
+    transition: .25s;
 }
 
 .nav-links a:hover {
     color: white;
 }
 
-.nav-download {
+.nav-links .nav-button {
+    color: white;
+    background: rgba(153,157,255,.15);
+    border: 1px solid rgba(166,170,255,.3);
+    border-radius: 100px;
     padding: 11px 19px;
-    background: white;
-    color: #08090b !important;
-    border-radius: 8px;
-    font-weight: 700;
+}
+
+.nav-links .nav-button:hover {
+    background: rgba(153,157,255,.27);
 }
 
 /* HERO */
 
 .hero {
-    min-height: 670px;
+    min-height: 730px;
     display: flex;
-    flex-direction: column;
-    justify-content: center;
     align-items: center;
+    justify-content: center;
+    flex-direction: column;
     text-align: center;
-    padding: 100px 0 80px;
-    position: relative;
+    padding: 100px 0 70px;
 }
 
-.eyebrow {
+.pill {
     display: inline-flex;
     align-items: center;
     gap: 9px;
-    border: 1px solid rgba(164,170,255,.25);
-    background: rgba(164,170,255,.07);
-    color: var(--accent);
-    padding: 8px 14px;
+    padding: 9px 15px;
+    border: 1px solid rgba(165,170,255,.25);
     border-radius: 100px;
-    font-size: 11px;
+    background: rgba(135,140,255,.09);
+    color: #c2c6ff;
+    font-size: 10px;
     font-weight: 700;
-    letter-spacing: 1.5px;
-    margin-bottom: 28px;
+    letter-spacing: 1.8px;
 }
 
-.dot {
+.pill-dot {
     width: 7px;
     height: 7px;
-    background: #9ea5ff;
     border-radius: 50%;
-    box-shadow: 0 0 12px #9ea5ff;
+    background: #a5aaff;
+    box-shadow: 0 0 12px #a5aaff;
 }
 
 .hero h1 {
     font-family: 'Space Grotesk', sans-serif;
-    font-size: clamp(48px, 8vw, 91px);
+    font-size: clamp(48px, 8vw, 94px);
     letter-spacing: -5px;
     line-height: 1.04;
-    max-width: 900px;
+    margin-top: 34px;
     font-weight: 700;
 }
 
-.gradient-text {
-    background: linear-gradient(100deg, #d8daff, #898fff 55%, #b5a7ff);
+.gradient {
+    background: linear-gradient(100deg, #f2efff, #a7aaff 45%, #77dfe6);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
 }
 
-.hero p {
+.hero-description {
+    max-width: 570px;
     color: var(--muted);
-    max-width: 530px;
-    font-size: 16px;
-    line-height: 1.8;
+    font-size: 15px;
+    line-height: 1.9;
     margin-top: 25px;
 }
 
 .hero-actions {
     display: flex;
-    gap: 13px;
-    margin-top: 35px;
-    flex-wrap: wrap;
     justify-content: center;
+    align-items: center;
+    gap: 14px;
+    margin-top: 34px;
+    flex-wrap: wrap;
 }
 
 .btn {
-    padding: 15px 24px;
-    border-radius: 9px;
-    font-size: 14px;
-    font-weight: 700;
-    transition: .25s;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 10px;
+    padding: 15px 23px;
+    border-radius: 100px;
+    font-size: 13px;
+    font-weight: 700;
+    transition: .3s;
+    cursor: pointer;
 }
 
 .btn-primary {
-    background: white;
-    color: #08090b;
+    background: linear-gradient(110deg,#b2b5ff,#8e9cff);
+    color: #101225;
+    box-shadow: 0 8px 35px rgba(137,145,255,.2);
 }
 
 .btn-primary:hover {
-    background: #d9dcff;
-    transform: translateY(-3px);
+    transform: translateY(-4px);
+    box-shadow: 0 12px 40px rgba(137,145,255,.32);
 }
 
 .btn-secondary {
+    color: white;
+    background: rgba(255,255,255,.055);
     border: 1px solid var(--border);
-    background: var(--surface);
+    backdrop-filter: blur(15px);
 }
 
 .btn-secondary:hover {
-    border-color: var(--accent);
-    transform: translateY(-3px);
+    background: rgba(255,255,255,.12);
+    transform: translateY(-4px);
 }
 
-.hero-note {
-    margin-top: 22px;
-    color: #777e8b;
-    font-size: 12px;
-}
-
-/* PREVIEW */
-
-.preview {
-    padding: 30px 0 110px;
-}
-
-.preview-window {
-    max-width: 900px;
-    margin: auto;
-    border: 1px solid var(--border);
-    background: linear-gradient(145deg, #151820, #0d0f13);
-    border-radius: 17px;
-    padding: 14px;
-    box-shadow: 0 35px 100px rgba(0,0,0,.5);
-}
-
-.window-top {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    padding: 5px 7px 17px;
-}
-
-.window-dot {
-    width: 8px;
-    height: 8px;
-    background: #454a55;
-    border-radius: 50%;
-}
-
-.window-title {
-    color: #707785;
+.hero-meta {
+    margin-top: 23px;
+    color: #777e92;
     font-size: 11px;
-    margin-left: 9px;
 }
 
-.preview-content {
-    min-height: 300px;
+/* HERO VISUAL */
+
+.hero-preview {
+    width: min(850px, 100%);
+    margin-top: 75px;
+    padding: 14px;
+    border-radius: 25px;
+    position: relative;
+}
+
+.preview-inner {
+    min-height: 330px;
+    border-radius: 17px;
     background:
-        radial-gradient(ellipse at 50% 0%, rgba(119,126,255,.16), transparent 65%),
-        #090b10;
-    border-radius: 10px;
+        radial-gradient(ellipse at 50% 30%,rgba(126,132,255,.18),transparent 65%),
+        rgba(255,255,255,.025);
     display: flex;
     align-items: center;
     justify-content: center;
     flex-direction: column;
-    padding: 50px 20px;
     text-align: center;
+    padding: 40px 20px;
 }
 
-.preview-icon {
-    width: 85px;
-    height: 85px;
-    background: linear-gradient(135deg, #b9beff, #7279ff);
-    border-radius: 25px;
-    display: grid;
-    place-items: center;
-    color: #10121a;
+.preview-inner img {
+    width: 112px;
+    height: 112px;
+    border-radius: 29px;
+    object-fit: cover;
+    box-shadow: 0 15px 60px rgba(0,0,0,.4);
+}
+
+.preview-inner h2 {
     font-family: 'Space Grotesk';
-    font-size: 39px;
-    font-weight: 700;
-    box-shadow: 0 15px 60px rgba(119,126,255,.2);
+    font-size: 30px;
+    margin-top: 24px;
 }
 
-.preview-content h2 {
-    margin-top: 23px;
-    font-family: 'Space Grotesk';
-    font-size: 27px;
-}
-
-.preview-content p {
+.preview-inner p {
     color: var(--muted);
-    font-size: 13px;
-    margin-top: 8px;
+    font-size: 12px;
+    margin-top: 9px;
 }
 
-/* COMMON SECTIONS */
+/* SECTIONS */
 
-section:not(.hero) {
-    scroll-margin-top: 90px;
+.section {
+    padding: 110px 0;
 }
 
 .section-heading {
     text-align: center;
-    margin-bottom: 48px;
+    max-width: 670px;
+    margin: 0 auto 55px;
 }
 
 .section-label {
-    color: var(--accent);
-    text-transform: uppercase;
-    letter-spacing: 2px;
+    color: var(--cyan);
     font-size: 10px;
     font-weight: 700;
+    letter-spacing: 2.5px;
 }
 
 .section-heading h2 {
     font-family: 'Space Grotesk';
-    font-size: clamp(30px, 5vw, 46px);
-    letter-spacing: -1.8px;
-    margin-top: 13px;
+    font-size: clamp(34px,5vw,54px);
+    letter-spacing: -2.5px;
+    margin-top: 16px;
+    line-height: 1.12;
 }
 
 .section-heading p {
     color: var(--muted);
     font-size: 14px;
-    margin-top: 12px;
+    line-height: 1.9;
+    margin-top: 16px;
+}
+
+/* SCREENSHOT GALLERY */
+
+.gallery {
+    padding: 100px 0;
+}
+
+.gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 19px;
+}
+
+.gallery-card {
+    padding: 11px;
+    border-radius: 20px;
+    transition: .4s;
+    overflow: hidden;
+}
+
+.gallery-card:hover {
+    transform: translateY(-9px);
+    border-color: rgba(166,175,255,.35);
+    background: rgba(255,255,255,.085);
+    box-shadow: 0 25px 65px rgba(0,0,0,.28);
+}
+
+.gallery-card a {
+    display: block;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #10131d;
+}
+
+.gallery-card img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 9 / 17;
+    object-fit: cover;
+    object-position: top;
+    transition: transform .6s;
+}
+
+.gallery-card:hover img {
+    transform: scale(1.025);
+}
+
+.gallery-info {
+    padding: 17px 9px 10px;
+}
+
+.gallery-index {
+    font-size: 10px;
+    color: var(--cyan);
+    font-weight: 700;
+    letter-spacing: 1.8px;
+}
+
+.gallery-info h3 {
+    font-family: 'Space Grotesk';
+    font-size: 17px;
+    margin-top: 8px;
+}
+
+.gallery-info p {
+    color: var(--muted);
+    font-size: 12px;
     line-height: 1.7;
+    margin-top: 7px;
 }
 
 /* FEATURES */
 
-.features {
-    padding: 70px 0 110px;
-}
-
 .feature-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 15px;
+    grid-template-columns: repeat(3,1fr);
+    gap: 17px;
 }
 
 .feature-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 13px;
-    padding: 27px;
+    padding: 29px;
+    border-radius: 19px;
     transition: .3s;
 }
 
 .feature-card:hover {
-    transform: translateY(-5px);
-    border-color: rgba(164,170,255,.4);
-    background: #141720;
+    transform: translateY(-6px);
+    background: rgba(255,255,255,.085);
+    border-color: rgba(166,175,255,.3);
 }
 
 .feature-icon {
-    width: 42px;
-    height: 42px;
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+    background: linear-gradient(135deg,rgba(166,170,255,.19),rgba(117,229,223,.09));
+    border: 1px solid rgba(166,170,255,.15);
     display: grid;
     place-items: center;
-    background: rgba(164,170,255,.1);
-    border-radius: 11px;
-    color: var(--accent);
-    font-size: 19px;
-    margin-bottom: 23px;
+    font-size: 21px;
+    color: #bdc1ff;
+    margin-bottom: 24px;
 }
 
 .feature-card h3 {
     font-family: 'Space Grotesk';
     font-size: 17px;
-    margin-bottom: 10px;
 }
 
 .feature-card p {
     color: var(--muted);
-    font-size: 13px;
-    line-height: 1.8;
+    font-size: 12px;
+    line-height: 1.9;
+    margin-top: 11px;
 }
 
-/* EARLY ACCESS */
+/* PHILOSOPHY */
 
-.early-access {
-    padding: 35px 0 110px;
+.philosophy {
+    padding: 40px 0 110px;
 }
 
-.access-box {
-    border: 1px solid rgba(164,170,255,.2);
-    background:
-        radial-gradient(ellipse at 100% 0%, rgba(119,126,255,.14), transparent 55%),
-        #11131a;
-    border-radius: 17px;
-    padding: 65px 35px;
-    text-align: center;
-}
-
-.access-box h2 {
-    font-family: 'Space Grotesk';
-    font-size: clamp(30px, 5vw, 47px);
-    letter-spacing: -2px;
-    margin: 18px 0;
-}
-
-.access-box p {
-    color: var(--muted);
-    font-size: 14px;
-    line-height: 1.8;
-    max-width: 520px;
-    margin: auto;
-}
-
-.access-box .btn {
-    margin-top: 29px;
-}
-
-.warning {
-    margin: 25px auto 0;
-    max-width: 570px;
-    padding: 13px 16px;
-    border: 1px solid rgba(255,190,100,.17);
-    background: rgba(255,190,100,.04);
-    border-radius: 8px;
-    color: #c5ad87;
-    font-size: 11px;
-    line-height: 1.7;
-}
-
-/* FOOTER */
-
-footer {
-    border-top: 1px solid var(--border);
-    padding: 35px 0;
-}
-
-.footer-content {
-    display: flex;
-    justify-content: space-between;
+.philosophy-card {
+    padding: 65px;
+    border-radius: 25px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     align-items: center;
-    gap: 20px;
-    flex-wrap: wrap;
+    gap: 50px;
+    background:
+        radial-gradient(ellipse at 100% 0%,rgba(110,132,255,.13),transparent 55%),
+        rgba(255,255,255,.04);
 }
 
-.footer-copy {
-    color: #727987;
+.philosophy-card h2 {
+    font-family: 'Space Grotesk';
+    font-size: clamp(33px,4vw,48px);
+    letter-spacing: -2.5px;
+    line-height: 1.13;
+    margin-top: 17px;
+}
+
+.philosophy-card p {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 2;
+}
+
+/* SETTINGS */
+
+.settings-points {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 15px;
+}
+
+.settings-item {
+    padding: 24px;
+    border-radius: 16px;
+}
+
+.settings-item span {
+    color: var(--cyan);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    font-weight: 700;
+}
+
+.settings-item h3 {
+    font-family: 'Space Grotesk';
+    font-size: 16px;
+    margin-top: 13px;
+}
+
+.settings-item p {
     font-size: 12px;
+    color: var(--muted);
     line-height: 1.8;
+    margin-top: 9px;
 }
 
-.footer-brand {
-    font-size: 12px;
-    color: #9298a5;
+/* DOWNLOAD */
+
+.download-section {
+    padding: 70px 0 120px;
 }
 
-.footer-brand strong {
-    color: white;
+.download-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 27px;
+    padding: 75px 30px;
+    text-align: center;
+    background:
+        radial-gradient(ellipse at 50% 0%,rgba(147,139,255,.2),transparent 65%),
+        rgba(255,255,255,.045);
+}
+
+.download-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(135deg,rgba(255,255,255,.06),transparent 40%,rgba(125,180,255,.035));
+}
+
+.download-card > * {
+    position: relative;
+}
+
+.download-card h2 {
+    font-family: 'Space Grotesk';
+    font-size: clamp(37px,5vw,57px);
+    letter-spacing: -2.7px;
+    margin-top: 25px;
+}
+
+.download-card > p {
+    max-width: 510px;
+    margin: 17px auto 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.9;
+}
+
+.download-card .btn {
+    margin-top: 32px;
+}
+
+.download-warning {
+    max-width: 560px;
+    margin: 28px auto 0;
+    padding: 15px 18px;
+    border-radius: 13px;
+    text-align: left;
+    background: rgba(255,188,105,.055);
+    border: 1px solid rgba(255,188,105,.16);
+    color: #c9b18f;
+    font-size: 11px;
+    line-height: 1.8;
 }
 
 /* ANIMATIONS */
 
 .reveal {
     opacity: 0;
-    transform: translateY(22px);
-    transition: opacity .7s ease, transform .7s ease;
+    transform: translateY(28px);
+    transition: opacity .8s ease, transform .8s ease;
 }
 
 .reveal.visible {
@@ -606,63 +625,176 @@ footer {
     transform: translateY(0);
 }
 
-/* MOBILE */
+@keyframes floating {
+    0%,100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
 
-@media(max-width: 750px) {
-    nav {
-        height: 70px;
-    }
+.preview-inner img {
+    animation: floating 5s ease-in-out infinite;
+}
 
-    .nav-links {
-        gap: 15px;
-    }
+/* RESPONSIVE */
 
-    .nav-links a:not(.nav-download) {
-        display: none;
-    }
-
-    .hero {
-        min-height: 590px;
-        padding: 80px 0;
-    }
-
-    .hero h1 {
-        letter-spacing: -2.8px;
-    }
-
-    .hero p {
-        font-size: 14px;
+@media(max-width: 850px) {
+    .gallery-grid {
+        grid-template-columns: repeat(2,1fr);
     }
 
     .feature-grid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2,1fr);
     }
 
-    .preview {
-        padding-bottom: 65px;
+    .settings-points {
+        grid-template-columns: repeat(2,1fr);
     }
 
-    .features {
-        padding: 50px 0 70px;
+    .philosophy-card {
+        padding: 42px;
+        grid-template-columns: 1fr;
+        gap: 25px;
     }
 }
 
-@media(max-width: 480px) {
-    .feature-grid {
-        grid-template-columns: 1fr;
+@media(max-width: 550px) {
+    .container {
+        width: 91%;
     }
 
-    .access-box {
-        padding: 45px 20px;
+    header {
+        padding: 10px 0;
     }
 
-    .footer-content {
-        flex-direction: column;
-        align-items: flex-start;
+    .brand {
+        font-size: 17px;
+    }
+
+    .brand img {
+        width: 37px;
+        height: 37px;
+    }
+
+    .nav-links {
+        gap: 0;
+    }
+
+    .nav-links a:not(.nav-button) {
+        display: none;
+    }
+
+    .nav-links .nav-button {
+        font-size: 11px;
+        padding: 10px 14px;
+    }
+
+    .hero {
+        min-height: auto;
+        padding: 95px 0 65px;
+    }
+
+    .hero h1 {
+        font-size: clamp(44px,12vw,65px);
+        letter-spacing: -3px;
+    }
+
+    .hero-description {
+        font-size: 13px;
+    }
+
+    .hero-actions {
+        width: 100%;
+        gap: 10px;
     }
 
     .btn {
         padding: 14px 18px;
+        font-size: 12px;
+    }
+
+    .hero-preview {
+        margin-top: 55px;
+    }
+
+    .preview-inner {
+        min-height: 270px;
+    }
+
+    .preview-inner img {
+        width: 90px;
+        height: 90px;
+    }
+
+    .section {
+        padding: 75px 0;
+    }
+
+    .gallery {
+        padding: 75px 0;
+    }
+
+    .gallery-grid {
+        grid-template-columns: repeat(2,minmax(0,1fr));
+        gap: 10px;
+    }
+
+    .gallery-card {
+        padding: 7px;
+        border-radius: 14px;
+    }
+
+    .gallery-info {
+        padding: 12px 5px 7px;
+    }
+
+    .gallery-info h3 {
+        font-size: 14px;
+    }
+
+    .gallery-info p {
+        font-size: 10px;
+    }
+
+    .feature-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .settings-points {
+        grid-template-columns: 1fr;
+    }
+
+    .philosophy-card {
+        padding: 30px 24px;
+    }
+
+    .download-card {
+        padding: 55px 20px;
+    }
+}
+
+@media(max-width: 350px) {
+    .gallery-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .gallery-card {
+        max-width: 300px;
+        margin: auto;
+    }
+}
+
+@media(prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+    }
+
+    .reveal {
+        opacity: 1;
+        transform: none;
     }
 }
 </style>
@@ -670,208 +802,470 @@ footer {
 
 <body>
 
-<div class="background-glow"></div>
+<div class="orb orb-one"></div>
+<div class="orb orb-two"></div>
 
 <!-- NAVIGATION -->
+
+<header>
 <div class="container">
 <nav>
-    <a href="#" class="logo">
-        <span class="logo-icon">D</span>
-        DeviceInfo
+
+    <a href="#" class="brand">
+        <img src="deviceinfo-icon.png" alt="DeviceInfo">
+        <span>DeviceInfo</span>
     </a>
 
     <div class="nav-links">
+        <a href="#showcase">Showcase</a>
         <a href="#features">Features</a>
         <a href="#about">About</a>
-        <a href="#download" class="nav-download">Get the APK ↗</a>
+        <a href="#download" class="nav-button">Get the APK ↗</a>
     </div>
+
 </nav>
 </div>
+</header>
+
+<main>
 
 <!-- HERO -->
-<main>
+
 <section class="hero container">
-    <div class="eyebrow">
-        <span class="dot"></span>
-        ANDROID · EARLY ACCESS
+
+    <div class="pill">
+        <span class="pill-dot"></span>
+        ANDROID · PUBLIC PRE-RELEASE
     </div>
 
     <h1>
-        Know your device.<br>
-        <span class="gradient-text">Inside out.</span>
+        Beyond the surface.<br>
+        <span class="gradient">Into the system.</span>
     </h1>
 
-    <p>
-        Your Android device holds more information than you think.
-        Explore its hardware, software and system specifications
-        through one clean and intuitive experience.
+    <p class="hero-description">
+        Discover the technology behind your Android device.
+        From hardware architecture to system information,
+        everything comes together in one refined experience.
     </p>
 
     <div class="hero-actions">
+
         <a href="#download" class="btn btn-primary">
-            Download APK <span>↗</span>
+            Explore early access ↗
         </a>
 
-        <a href="#features" class="btn btn-secondary">
-            Explore features ↓
+        <a href="#showcase" class="btn btn-secondary">
+            Discover the interface ↓
         </a>
+
     </div>
 
-    <div class="hero-note">
-        Currently in pre-release · Android application
+    <p class="hero-meta">
+        Native Android application · Built with Kotlin
+    </p>
+
+    <div class="hero-preview glass reveal">
+
+        <div class="preview-inner">
+
+            <img src="deviceinfo-icon.png" alt="DeviceInfo app icon">
+
+            <h2>DeviceInfo</h2>
+
+            <p>A different perspective on your device.</p>
+
+        </div>
+
     </div>
+
 </section>
 
-<!-- APP PREVIEW -->
-<section class="preview container reveal">
-    <div class="preview-window">
-        <div class="window-top">
-            <span class="window-dot"></span>
-            <span class="window-dot"></span>
-            <span class="window-dot"></span>
-            <span class="window-title">DeviceInfo — App Preview</span>
-        </div>
+<!-- SCREENSHOT SHOWCASE -->
 
-        <div class="preview-content">
-            <div class="preview-icon">D</div>
-            <h2>DeviceInfo</h2>
-            <p>Your device. Your information. One place.</p>
-        </div>
+<section class="gallery container" id="showcase">
+
+    <div class="section-heading reveal">
+
+        <span class="section-label">THE INTERFACE</span>
+
+        <h2>
+            Designed to reveal.<br>
+            <span class="gradient">Built to explore.</span>
+        </h2>
+
+        <p>
+            Take a closer look at DeviceInfo.
+            Every screen is designed to make technical
+            information feel more accessible.
+        </p>
+
     </div>
+
+    <div class="gallery-grid">
+
+        <article class="gallery-card glass reveal">
+
+            <a href="https://github.com/user-attachments/assets/cd90f053-878d-4e6e-b978-ad78d2ce8834" target="_blank" rel="noopener noreferrer">
+
+                <img loading="lazy"
+                src="https://github.com/user-attachments/assets/cd90f053-878d-4e6e-b978-ad78d2ce8834"
+                alt="DeviceInfo screenshot 1">
+
+            </a>
+
+            <div class="gallery-info">
+                <span class="gallery-index">01 / EXPERIENCE</span>
+                <h3>Device overview</h3>
+                <p>Your device information, organised.</p>
+            </div>
+
+        </article>
+
+        <article class="gallery-card glass reveal">
+
+            <a href="https://github.com/user-attachments/assets/39773ada-703b-4e55-8a63-a41386a52c13" target="_blank" rel="noopener noreferrer">
+
+                <img loading="lazy"
+                src="https://github.com/user-attachments/assets/39773ada-703b-4e55-8a63-a41386a52c13"
+                alt="DeviceInfo screenshot 2">
+
+            </a>
+
+            <div class="gallery-info">
+                <span class="gallery-index">02 / HARDWARE</span>
+                <h3>Under the hood</h3>
+                <p>A closer look at device specifications.</p>
+            </div>
+
+        </article>
+
+        <article class="gallery-card glass reveal">
+
+            <a href="https://github.com/user-attachments/assets/fd05d12b-466d-4949-9d28-5f29a58ca5c7" target="_blank" rel="noopener noreferrer">
+
+                <img loading="lazy"
+                src="https://github.com/user-attachments/assets/fd05d12b-466d-4949-9d28-5f29a58ca5c7"
+                alt="DeviceInfo screenshot 3">
+
+            </a>
+
+            <div class="gallery-info">
+                <span class="gallery-index">03 / SYSTEM</span>
+                <h3>System intelligence</h3>
+                <p>Explore Android and system details.</p>
+            </div>
+
+        </article>
+
+        <article class="gallery-card glass reveal">
+
+            <a href="https://github.com/user-attachments/assets/af2eb789-303e-4e36-b373-11be40a923b1" target="_blank" rel="noopener noreferrer">
+
+                <img loading="lazy"
+                src="https://github.com/user-attachments/assets/af2eb789-303e-4e36-b373-11be40a923b1"
+                alt="DeviceInfo screenshot 4">
+
+            </a>
+
+            <div class="gallery-info">
+                <span class="gallery-index">04 / ACCESS</span>
+                <h3>Access details</h3>
+                <p>Explore access-related information.</p>
+            </div>
+
+        </article>
+
+        <article class="gallery-card glass reveal">
+
+            <a href="https://github.com/user-attachments/assets/e2e88112-b396-47f9-b636-00a5d2d0ae00" target="_blank" rel="noopener noreferrer">
+
+                <img loading="lazy"
+                src="https://github.com/user-attachments/assets/e2e88112-b396-47f9-b636-00a5d2d0ae00"
+                alt="DeviceInfo screenshot 5">
+
+            </a>
+
+            <div class="gallery-info">
+                <span class="gallery-index">05 / BATTERY</span>
+                <h3>Power & storage</h3>
+                <p>Explore battery and storage information.</p>
+            </div>
+
+        </article>
+
+        <article class="gallery-card glass reveal">
+
+            <a href="https://github.com/user-attachments/assets/3a75c56f-f88c-48c4-9ab5-83efe4a5f8c0" target="_blank" rel="noopener noreferrer">
+
+                <img loading="lazy"
+                src="https://github.com/user-attachments/assets/3a75c56f-f88c-48c4-9ab5-83efe4a5f8c0"
+                alt="DeviceInfo screenshot 6">
+
+            </a>
+
+            <div class="gallery-info">
+                <span class="gallery-index">06 / PERSONALISATION</span>
+                <h3>Your experience</h3>
+                <p>Personalisation, diagnostics and updates.</p>
+            </div>
+
+        </article>
+
+    </div>
+
 </section>
 
 <!-- FEATURES -->
-<section class="features container" id="features">
+
+<section class="section container" id="features">
+
     <div class="section-heading reveal">
-        <span class="section-label">What it offers</span>
-        <h2>Everything about your device.</h2>
-        <p>A closer look at the technology you use every day.</p>
+
+        <span class="section-label">WHAT'S INSIDE</span>
+
+        <h2>
+            Every component.<br>
+            <span class="gradient">One destination.</span>
+        </h2>
+
+        <p>
+            A unified place to explore different aspects
+            of your Android device.
+        </p>
+
     </div>
 
     <div class="feature-grid">
 
-        <article class="feature-card reveal">
-            <div class="feature-icon">▦</div>
-            <h3>Hardware Information</h3>
-            <p>Explore your device's processor, memory, display and other hardware specifications.</p>
-        </article>
-
-        <article class="feature-card reveal">
+        <article class="feature-card glass reveal">
             <div class="feature-icon">◈</div>
-            <h3>System Information</h3>
-            <p>Discover Android version, build details, kernel information and system properties.</p>
+            <h3>Hardware information</h3>
+            <p>
+                Explore processor, memory and other
+                available hardware specifications.
+            </p>
         </article>
 
-        <article class="feature-card reveal">
+        <article class="feature-card glass reveal">
+            <div class="feature-icon">⌘</div>
+            <h3>System information</h3>
+            <p>
+                Discover Android versions, build details
+                and system properties.
+            </p>
+        </article>
+
+        <article class="feature-card glass reveal">
             <div class="feature-icon">▤</div>
-            <h3>Storage Details</h3>
-            <p>Understand your device's storage capacity and available space.</p>
+            <h3>Storage insights</h3>
+            <p>
+                Get an overview of your device's
+                storage capacity and available space.
+            </p>
         </article>
 
-        <article class="feature-card reveal">
+        <article class="feature-card glass reveal">
+            <div class="feature-icon">ϟ</div>
+            <h3>Battery information</h3>
+            <p>
+                Examine available battery and
+                charging-related information.
+            </p>
+        </article>
+
+        <article class="feature-card glass reveal">
+            <div class="feature-icon">▣</div>
+            <h3>Display details</h3>
+            <p>
+                Explore screen resolution, pixel density
+                and display characteristics.
+            </p>
+        </article>
+
+        <article class="feature-card glass reveal">
             <div class="feature-icon">⌁</div>
-            <h3>Battery Information</h3>
-            <p>View available battery information and charging-related details.</p>
-        </article>
-
-        <article class="feature-card reveal">
-            <div class="feature-icon">◎</div>
-            <h3>Display Information</h3>
-            <p>Explore screen resolution, density and supported display properties.</p>
-        </article>
-
-        <article class="feature-card reveal">
-            <div class="feature-icon">⚙</div>
-            <h3>More to Explore</h3>
-            <p>Discover additional device specifications through a simple interface.</p>
+            <h3>Device insights</h3>
+            <p>
+                Access additional technical information
+                through a unified interface.
+            </p>
         </article>
 
     </div>
+
 </section>
 
 <!-- ABOUT -->
-<section class="container early-access" id="about">
-    <div class="section-heading reveal">
-        <span class="section-label">Our approach</span>
-        <h2>Built with purpose.</h2>
+
+<section class="philosophy container" id="about">
+
+    <div class="philosophy-card glass reveal">
+
+        <div>
+
+            <span class="section-label">THE APPROACH</span>
+
+            <h2>
+                Technical depth.<br>
+                <span class="gradient">Visual simplicity.</span>
+            </h2>
+
+        </div>
+
         <p>
-            DeviceInfo is designed to make technical information
-            easier to explore, understand and access.
-            No unnecessary complexity. Just your device information.
+            Technical information doesn't have to be difficult
+            to navigate. DeviceInfo brings different aspects
+            of your Android device into an organised experience.
+
+            <br><br>
+
+            The idea is simple: make exploring your device
+            feel natural, clear and enjoyable.
         </p>
+
     </div>
+
+</section>
+
+<!-- SETTINGS -->
+
+<section class="section container">
+
+    <div class="section-heading reveal">
+
+        <span class="section-label">YOUR EXPERIENCE</span>
+
+        <h2>
+            Make it yours.
+        </h2>
+
+        <p>
+            Configure the application and manage
+            its available settings.
+        </p>
+
+    </div>
+
+    <div class="settings-points">
+
+        <article class="settings-item glass reveal">
+            <span>01 / APPEARANCE</span>
+            <h3>Choose your theme</h3>
+            <p>System, Light and Dark appearance options.</p>
+        </article>
+
+        <article class="settings-item glass reveal">
+            <span>02 / MATERIAL YOU</span>
+            <h3>Dynamic colours</h3>
+            <p>Personalise the interface with Dynamic Colour support.</p>
+        </article>
+
+        <article class="settings-item glass reveal">
+            <span>03 / DIAGNOSTICS</span>
+            <h3>Refresh device data</h3>
+            <p>Refresh the available device information.</p>
+        </article>
+
+        <article class="settings-item glass reveal">
+            <span>04 / UPDATES</span>
+            <h3>Release checking</h3>
+            <p>Check GitHub releases and configure startup update checks.</p>
+        </article>
+
+        <article class="settings-item glass reveal">
+            <span>05 / INFORMATION</span>
+            <h3>Application details</h3>
+            <p>Access developer information and licensing details.</p>
+        </article>
+
+    </div>
+
 </section>
 
 <!-- DOWNLOAD -->
-<section class="early-access container" id="download">
-    <div class="access-box reveal">
-        <div class="eyebrow">
-            <span class="dot"></span>
-            PRE-RELEASE AVAILABLE
+
+<section class="download-section container" id="download">
+
+    <div class="download-card glass reveal">
+
+        <div class="pill">
+            <span class="pill-dot"></span>
+            PUBLIC PRE-RELEASE
         </div>
 
-        <h2>Be among the first.</h2>
+        <h2>
+            Ready to look<br>
+            <span class="gradient">a little deeper?</span>
+        </h2>
 
         <p>
-            DeviceInfo is currently available as an early-access
-            Android build. Try it out and help us improve the experience.
+            DeviceInfo is available as an early Android build.
+            Explore the current experience and discover
+            what's happening inside your device.
         </p>
 
-        <!-- Replace # with your actual APK URL -->
-        <a href="#" class="btn btn-primary" id="downloadBtn">
+        <!-- REPLACE WITH YOUR ACTUAL APK URL -->
+
+        <a href="YOUR_APK_URL"
+           class="btn btn-primary"
+           id="downloadButton">
             Download for Android ↗
         </a>
 
-        <div class="warning">
+        <div class="download-warning">
             <strong>Early access notice:</strong>
-            This is a pre-release build. Some features may be incomplete
-            and bugs may occur. Use it with this limitation in mind.
+            This is a pre-release development build.
+            Some features may be incomplete and bugs may occur.
+            It is not a final stable release.
         </div>
+
     </div>
+
 </section>
+
 </main>
 
-<!-- FOOTER -->
-<footer>
-<div class="container footer-content">
-    <div>
-        <a href="#" class="logo">
-            <span class="logo-icon">D</span>
-            DeviceInfo
-        </a>
-        <p class="footer-copy">
-            
-        </p>
-    </div>
-
-    <div class="footer-brand">
-        Developed by <strong>neverleftdevs</strong>
-    </div>
-</div>
-</footer>
-
 <script>
-// Scroll reveal
+
+// Scroll reveal animations
+
 const observer = new IntersectionObserver((entries) => {
+
     entries.forEach(entry => {
+
         if (entry.isIntersecting) {
+
             entry.target.classList.add('visible');
+
             observer.unobserve(entry.target);
+
         }
+
     });
-}, { threshold: 0.12 });
+
+}, {
+    threshold: 0.12
+});
 
 document.querySelectorAll('.reveal').forEach(element => {
     observer.observe(element);
 });
 
-// Prevent accidental empty APK link
-document.getElementById('downloadBtn').addEventListener('click', function(e) {
-    if (this.getAttribute('href') === '#') {
-        e.preventDefault();
-        alert('APK download link has not been configured yet.');
+// Validate APK download link
+
+document.getElementById('downloadButton').addEventListener('click', function(event) {
+
+    if (this.getAttribute('href') === 'YOUR_APK_URL') {
+
+        event.preventDefault();
+
+        alert('The APK download link has not been configured yet.');
+
     }
+
 });
+
 </script>
 
 </body>
