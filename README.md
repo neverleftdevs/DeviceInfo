@@ -1,125 +1,159 @@
+
+<div align="center">
+
+<img src="screenshots/overview.png" width="120" alt="DeviceInfo">
+
 # DeviceInfo
 
-**DeviceInfo** is a native, privacy-focused Android hardware, system, access, integrity, power, storage, and connectivity diagnostics application developed by **neverleftdevs**.
+### KNOW YOUR DEVICE. BEYOND THE SPECIFICATIONS.
 
-Built exclusively with **Kotlin**, **Jetpack Compose**, and **Material 3 Expressive + Material You**, DeviceInfo provides accurate, transparent diagnostics for both everyday Android users and Android enthusiasts.
+A native Android application bringing hardware, system, battery, storage and device information together in one thoughtfully designed experience.
 
-- **Package Name (`applicationId`)**: `dev.neverleft.deviceinfo`
-- **Minimum SDK**: Android 8.0 (API 26)
-- **Target SDK**: Android 16 (API 36)
-- **License**: Apache License 2.0
-- **Organization**: [https://github.com/neverleftdevs](https://github.com/neverleftdevs)
-- **Repository**: [https://github.com/neverleftdevs/DeviceInfo](https://github.com/neverleftdevs/DeviceInfo)
+<br>
 
----
+![Platform](https://img.shields.io/badge/PLATFORM-ANDROID-3DDC84?style=flat-square&labelColor=10131a)
+![Language](https://img.shields.io/badge/LANGUAGE-KOTLIN-9B72F5?style=flat-square&labelColor=10131a)
+![Status](https://img.shields.io/badge/STATUS-PRE--RELEASE-A6B2FF?style=flat-square&labelColor=10131a)
+![License](https://img.shields.io/badge/LICENSE-APACHE_2.0-blue?style=flat-square&labelColor=10131a)
 
-## Features
-
-### 1. Overview Dashboard
-- Device identity hero card (manufacturer, model, device name, codename, Android version, API level, security patch level).
-- Live resource gauges for **RAM**, **Internal Storage**, and **Battery**.
-- Passive quick-status cards for **Root**, **Shizuku**, and **Android Integrity Check**.
-- Complete tap-to-copy device summary table.
-
-### 2. Hardware Diagnostics
-- **CPU**: Architecture, supported ABIs, core count, processor/SoC model, hardware platform, governor, and per-core frequencies where readable (with explicit SELinux restriction notes where blocked).
-- **GPU**: Offscreen EGL14/GLES20 renderer & vendor probe, OpenGL ES version, GLSL version, max texture size, Vulkan hardware support level, and graphics capabilities.
-- **RAM**: Total, used, available memory, usage percentage, and low-memory threshold via `ActivityManager.MemoryInfo`.
-- **Display**: Resolution, active & supported refresh rates, pixel density & bucket, physical DPI (`xdpi × ydpi`), estimated diagonal size, HDR capabilities, and Wide Color Gamut support.
-- **Sensors**: Searchable catalog of all available sensors with type, vendor, version, power draw (mA), and wake-up indicator.
-
-### 3. System Information & Android Integrity Check
-- Expandable categories for **OS & Build**, **Device Identity & Architecture**, **Kernel, Bootloader & Platform**, and **Google Services & Environment** with tap-to-copy values.
-- Dedicated **Android Integrity Check** screen covering:
-  - Google Play Protect certification indicator & platform limitation notice.
-  - Google Play System Update (Project Mainline) module metadata.
-  - Android Security Patch level & recency check.
-  - Verified Boot (`ro.boot.verifiedbootstate`) & Bootloader lock status where accessible.
-  - Official **Google Play Integrity API** integration displaying `MEETS_BASIC_INTEGRITY`, `MEETS_DEVICE_INTEGRITY`, and `MEETS_STRONG_INTEGRITY` states (`Not Configured`, `Unavailable`, `Failed`, `Passed`) without fabricating or locally trusting unverified tokens.
-
-### 4. Access Diagnostics (Root, Shizuku & ADB)
-- **Root Status**: Distinguishes between *Root Access Available*, *Root Binary Detected*, *Root Manager Installed*, *Root Not Detected*, and *Unknown*. Detects `su` binary paths, Magisk, KernelSU, APatch, and legacy managers without falsely claiming root from manager packages alone. Never executes `su` automatically—explicit user confirmation is required to verify `uid=0` access.
-- **Shizuku Integration**: Uses the official `dev.rikka.shizuku:api` & `provider` libraries to distinguish *Installed*, *Running*, *Authorized*, and *Binder Accessible* states, with user-initiated permission requests when running.
-- **ADB & Debugging**: Reports USB Debugging, Wireless Debugging (Android 11+), Developer Options, and accessible ADB system properties while clearly noting Android SELinux restrictions.
-
-### 5. Battery, Storage & Connectivity
-- **Battery**: Live percentage, charging status & source, temperature (°C/°F), voltage (V/mV), technology, health, design capacity (explicitly marked estimated or unavailable), instantaneous current, charge counter, and cycle count (API 34+).
-- **Storage**: Internal storage totals, used/available space, usage percentage, and external/removable volume details without requesting broad storage permissions.
-- **Connectivity**: Active transport, validated connection state, Wi-Fi radio/standard/speed/frequency/RSSI, local IPv4 & IPv6 addresses, metered & VPN flags, and cellular operator/SIM state.
-
-### 6. Material 3 Expressive Settings, About & In-App Updates
-- **Theme**: Follow System / Light / Dark + **Material You Dynamic Colour** toggle (Android 12+).
-- **In-App Updates**: Queries official stable releases from `https://api.github.com/repos/neverleftdevs/DeviceInfo/releases`, displays release notes, downloads APKs with live progress, verifies published **SHA-256 checksums** and matching **APK signing certificates**, and hands off to Android's standard user-approved APK installer via `FileProvider`.
-- **About DeviceInfo**: Developer identity (`neverleftdevs`), build metadata, privacy statement, Apache 2.0 license, third-party acknowledgements, and GitHub links.
+</div>
 
 ---
 
-## Privacy & Permissions
+## 01. THE PROJECT
 
-DeviceInfo is designed to work **offline** with zero tracking:
-- **Zero telemetry**: No personal data or device diagnostics are ever transmitted to external servers.
-- **No analytics or ads**: Zero analytics, tracking, or advertising SDKs.
-- **Least-privilege permissions**:
-  - `ACCESS_NETWORK_STATE` / `ACCESS_WIFI_STATE`: Local connectivity diagnostics only. Wi-Fi SSID/BSSID are intentionally omitted so Location permission is never required.
-  - `INTERNET`: Used solely when the user checks GitHub Releases for app updates or invokes Play Integrity.
-  - `REQUEST_INSTALL_PACKAGES`: Checked only when the user explicitly chooses to install a verified DeviceInfo release APK.
-  - Scoped `<queries>` entries are used instead of `QUERY_ALL_PACKAGES`.
+Your Android device has more to tell.
 
----
+DeviceInfo is designed to make exploring device specifications and system information straightforward. It brings different aspects of your device into a unified interface, making technical details easier to access and understand.
 
-## Android Platform Limitations
+Built natively for Android using Kotlin and Jetpack Compose.
 
-Modern Android enforces SELinux and privacy restrictions on untrusted apps. DeviceInfo handles these transparently rather than displaying fake values:
-- `/sys/devices/system/cpu/cpu*/cpufreq/*` and certain `ro.boot.*` / ADB system properties may be restricted depending on OEM and Android version.
-- Play Protect certification status is not exposed through a public local Android API.
-- Google Play Integrity verdicts require a Play Console Cloud Project Number and a backend token-decryption server; open-source builds never locally decode or fabricate verdicts.
+## 02. INSIDE DEVICEINFO
 
----
+Six dedicated areas to explore your device.
 
-## Build Instructions
+<div align="center">
 
-### Prerequisites
-- Android Studio Ladybug (or newer) with JDK 17+ / Android SDK 36
-- Gradle (Kotlin DSL)
+### OVERVIEW
 
-### Build from Source
-```bash
-git clone https://github.com/neverleftdevs/DeviceInfo.git
-cd DeviceInfo
-./gradlew :app:assembleDebug
-```
+<img src="screenshots/overview.png" width="260" alt="DeviceInfo Overview">
 
-### Run Unit Tests
-```bash
-./gradlew :app:testDebugUnitTest
-```
+### HARDWARE
 
-### Installing Updates
-Download official signed release APKs and their matching `.sha256` checksum files from:
-[https://github.com/neverleftdevs/DeviceInfo/releases](https://github.com/neverleftdevs/DeviceInfo/releases)
+<img src="screenshots/hardware.png" width="260" alt="Hardware Information">
+
+### SYSTEM
+
+<img src="screenshots/system.png" width="260" alt="System Information">
+
+### ACCESS
+
+<img src="screenshots/access.png" width="260" alt="Access Information">
+
+### BATTERY & STORAGE
+
+<img src="screenshots/battery_storage.png" width="260" alt="Battery and Storage">
+
+### SETTINGS & UPDATES
+
+<img src="screenshots/settings_updates.png" width="260" alt="Settings and Updates">
+
+</div>
 
 ---
 
-## Screenshots
+## 03. CAPABILITIES
 
-See the [`screenshots/`](screenshots/) directory for adding verified device captures before release tagging.
+| SECTION | DESCRIPTION |
+|:--|:--|
+| Overview | Device information dashboard |
+| Hardware | Hardware specifications |
+| System | Android and system information |
+| Access | Access-related information |
+| Battery & Storage | Battery diagnostics, storage and network information |
+| Settings | Appearance, diagnostics, updates and application information |
+
+### Appearance
+
+Configure the application's visual experience.
+
+- Material You design
+- System, Light and Dark themes
+- Dynamic Colour support
+
+### Diagnostics & Updates
+
+Manage device data and application updates.
+
+- Refresh all device data
+- Check official GitHub releases
+- Automatic update checks on startup
+- Non-intrusive background update checking
+
+### Information & Privacy
+
+Access application information and licensing details.
+
+- Developer information
+- Apache License 2.0
 
 ---
 
-## License
+## 04. TECHNOLOGY
 
-```
-Copyright 2026 neverleftdevs
+Built using the modern Android development ecosystem.
 
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+| COMPONENT | TECHNOLOGY |
+|:--|:--|
+| Programming Language | Kotlin |
+| UI Framework | Jetpack Compose |
+| Design System | Material 3 |
+| Platform | Android |
+| Build System | Gradle Kotlin DSL |
+| Application ID | `dev.neverleft.deviceinfo` |
 
-    http://www.apache.org/licenses/LICENSE-2.0
+---
 
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-```
+## 05. INSTALLATION
+
+**Current channel: Public Pre-release**
+
+DeviceInfo is currently distributed as an early development build.
+
+1. Visit the [GitHub Releases](https://github.com/neverleftdevs/DeviceInfo/releases) page.
+2. Download the available APK.
+3. Install it on your Android device.
+4. Open DeviceInfo.
+
+> **Early access notice**
+>
+> This is a pre-release build. Some features may be incomplete, and bugs or unexpected behaviour may occur. It is not a final stable release.
+
+---
+
+## 06. PROJECT INFORMATION
+
+| PROPERTY | DETAILS |
+|:--|:--|
+| Project | DeviceInfo |
+| Developer | neverleftdevs |
+| Package | `dev.neverleft.deviceinfo` |
+| Platform | Android |
+| Release Stage | Pre-release |
+| License | Apache License 2.0 |
+
+---
+
+## 07. LICENSE
+
+This project is distributed under the **Apache License 2.0**.
+
+See the [LICENSE](LICENSE) file for complete licensing information.
+
+---
+
+<div align="center">
+
+
+**neverleftdevs**
+
