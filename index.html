@@ -12,6 +12,128 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 
+    
+/* DEVICE SCREENSHOT SHOWCASE */
+
+.showcase {
+    padding: 110px 0;
+    overflow: hidden;
+}
+
+.showcase-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 25px;
+    margin-bottom: 45px;
+}
+
+.showcase-heading h2 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: clamp(35px, 6vw, 58px);
+    letter-spacing: -2.5px;
+    line-height: 1.1;
+    margin-top: 15px;
+}
+
+.showcase-heading p {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.8;
+    max-width: 370px;
+}
+
+.showcase-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+}
+
+.showcase-item {
+    background: #10131a;
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    padding: 12px;
+    overflow: hidden;
+    transition: .3s ease;
+}
+
+.showcase-item:hover {
+    transform: translateY(-7px);
+    border-color: rgba(166,178,255,.4);
+}
+
+.showcase-image {
+    width: 100%;
+    aspect-ratio: 9 / 17;
+    object-fit: cover;
+    object-position: top;
+    display: block;
+    border-radius: 9px;
+    background: #151923;
+}
+
+.showcase-caption {
+    padding: 17px 7px 10px;
+}
+
+.showcase-caption span {
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 1.5px;
+    font-weight: 700;
+}
+
+.showcase-caption h3 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 17px;
+    margin-top: 7px;
+}
+
+.showcase-caption p {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.7;
+    margin-top: 6px;
+}
+
+.showcase-footer {
+    margin-top: 30px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    color: #737c8c;
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+
+@media(max-width: 750px) {
+    .showcase-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+    }
+
+    .showcase-heading {
+        display: block;
+    }
+
+    .showcase-heading p {
+        margin-top: 15px;
+    }
+}
+
+@media(max-width: 420px) {
+    .showcase-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .showcase-item {
+        max-width: 340px;
+        margin: auto;
+    }
+}
+
 <style>
 :root {
     --bg: #08090b;
