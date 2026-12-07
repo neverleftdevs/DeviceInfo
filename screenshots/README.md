@@ -6,9 +6,5 @@
 <img width="1080" height="2400" alt="2056" src="https://github.com/user-attachments/assets/ed198d8c-b6a2-4e63-8039-75c9954c770a" />
 
 
-- `overview.png` — Overview dashboard with Material You theme
-- `hardware.png` — CPU, GPU, RAM, Display & Sensor diagnostics
-- `system.png` — System details & Android Integrity Check
-- `access.png` — Root Status, Shizuku Integration & ADB diagnostics
-- `battery_storage.png` — Battery, Storage & Connectivity diagnostics
-- `settings_updates.png` — Theme settings, About & In-App Updates
+
+ 
