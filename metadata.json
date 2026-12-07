@@ -1,0 +1,6 @@
+{
+  "name": "DeviceInfo",
+  "description": "Production-grade native Android hardware, system, root, Shizuku, integrity, battery, storage, and connectivity diagnostics by neverleftdevs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
