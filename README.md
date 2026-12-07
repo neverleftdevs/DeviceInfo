@@ -1,8 +1,6 @@
 
 <div align="center">
 
-<img src="screenshots/overview.png" width="120" alt="DeviceInfo">
-
 # DeviceInfo
 
 ### KNOW YOUR DEVICE. BEYOND THE SPECIFICATIONS.
@@ -28,41 +26,8 @@ DeviceInfo is designed to make exploring device specifications and system inform
 
 Built natively for Android using Kotlin and Jetpack Compose.
 
-## 02. INSIDE DEVICEINFO
 
-Six dedicated areas to explore your device.
-
-<div align="center">
-
-### OVERVIEW
-
-<img src="screenshots/overview.png" width="260" alt="DeviceInfo Overview">
-
-### HARDWARE
-
-<img src="screenshots/hardware.png" width="260" alt="Hardware Information">
-
-### SYSTEM
-
-<img src="screenshots/system.png" width="260" alt="System Information">
-
-### ACCESS
-
-<img src="screenshots/access.png" width="260" alt="Access Information">
-
-### BATTERY & STORAGE
-
-<img src="screenshots/battery_storage.png" width="260" alt="Battery and Storage">
-
-### SETTINGS & UPDATES
-
-<img src="screenshots/settings_updates.png" width="260" alt="Settings and Updates">
-
-</div>
-
----
-
-## 03. CAPABILITIES
+## 02. CAPABILITIES
 
 | SECTION | DESCRIPTION |
 |:--|:--|
@@ -99,7 +64,7 @@ Access application information and licensing details.
 
 ---
 
-## 04. TECHNOLOGY
+## 03. TECHNOLOGY
 
 Built using the modern Android development ecosystem.
 
@@ -114,7 +79,7 @@ Built using the modern Android development ecosystem.
 
 ---
 
-## 05. INSTALLATION
+## 04. INSTALLATION
 
 **Current channel: Public Pre-release**
 
@@ -131,7 +96,7 @@ DeviceInfo is currently distributed as an early development build.
 
 ---
 
-## 06. PROJECT INFORMATION
+## 05. PROJECT INFORMATION
 
 | PROPERTY | DETAILS |
 |:--|:--|
@@ -144,7 +109,19 @@ DeviceInfo is currently distributed as an early development build.
 
 ---
 
-## 07. LICENSE
+##SCREENSHOTS
+
+# Screenshots
+
+<img width="1080" height="2400" alt="2065" src="https://github.com/user-attachments/assets/cd90f053-878d-4e6e-b978-ad78d2ce8834" />
+<img width="1080" height="2400" alt="2058" src="https://github.com/user-attachments/assets/39773ada-703b-4e55-8a63-a41386a52c13" />
+<img width="1080" height="2400" alt="2063" src="https://github.com/user-attachments/assets/fd05d12b-466d-4949-9d28-5f29a58ca5c7" />
+<img width="1080" height="2400" alt="2064" src="https://github.com/user-attachments/assets/af2eb789-303e-4e36-b373-11be40a923b1" />
+<img width="1080" height="2400" alt="2057" src="https://github.com/user-attachments/assets/e2e88112-b396-47f9-b636-00a5d2d0ae00" />
+<img width="1080" height="2400" alt="2056" src="https://github.com/user-attachments/assets/3a75c56f-f88c-48c4-9ab5-83efe4a5f8c0" />
+
+
+## 06. LICENSE
 
 This project is distributed under the **Apache License 2.0**.
 
