@@ -108,8 +108,6 @@ DeviceInfo is currently distributed as an early development build.
 
 ---
 
-##SCREENSHOTS
-
 # Screenshots
 
 <img width="1080" height="2400" alt="2065" src="https://github.com/user-attachments/assets/cd90f053-878d-4e6e-b978-ad78d2ce8834" />
