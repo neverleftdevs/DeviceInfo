@@ -1,10 +1,22 @@
 package com.example.viewmodel
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.data.repository.DeviceInfoRepository
+import com.example.data.shizuku.ShizukuMonitor
+import com.example.model.DeviceDiagnosticsSnapshot
 import com.example.model.DiagnosticsUiState
+import com.example.model.IntegrityReport
+import com.example.model.ShizukuStatusInfo
+import com.example.report.DeviceReportBuilder
+import com.example.report.DeviceReportNaming
+import com.example.report.DeviceReportPdfGenerator
+import com.example.report.PdfExportUiState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class DeviceInfoViewModel(
     private val repository: DeviceInfoRepository
@@ -25,6 +38,17 @@ class DeviceInfoViewModel(
 
     private val _isVerifyingRoot = MutableStateFlow(false)
     val isVerifyingRoot: StateFlow<Boolean> = _isVerifyingRoot.asStateFlow()
+
+    private val _pdfExportState = MutableStateFlow<PdfExportUiState>(PdfExportUiState.Idle)
+    val pdfExportState: StateFlow<PdfExportUiState> = _pdfExportState.asStateFlow()
+
+    private data class PreparedPdfExport(
+        val fileName: String,
+        val pdfBytes: ByteArray
+    )
+
+    @Volatile
+    private var pendingPdfExport: PreparedPdfExport? = null
 
     private var liveRefreshJob: Job? = null
 
@@ -42,21 +66,28 @@ class DeviceInfoViewModel(
                 if (current is DiagnosticsUiState.Ready &&
                     current.snapshot.access.shizuku != latestShizuku
                 ) {
-                    val updatedOverview = current.snapshot.overview.copy(
-                        shizukuSummary = latestShizuku.headline,
-                        shizukuTone = repository.mapShizukuTone(latestShizuku.state)
-                    )
-                    val updatedAccess = current.snapshot.access.copy(shizuku = latestShizuku)
                     _uiState.value = DiagnosticsUiState.Ready(
-                        current.snapshot.copy(
-                            overview = updatedOverview,
-                            access = updatedAccess,
-                            lastUpdatedMillis = System.currentTimeMillis()
-                        )
+                        mergeShizuku(current.snapshot, latestShizuku)
                     )
                 }
             }
         }
+    }
+
+    private fun mergeShizuku(
+        snapshot: DeviceDiagnosticsSnapshot,
+        latestShizuku: ShizukuStatusInfo
+    ): DeviceDiagnosticsSnapshot {
+        val updatedOverview = snapshot.overview.copy(
+            shizukuSummary = latestShizuku.headline,
+            shizukuTone = repository.mapShizukuTone(latestShizuku.state)
+        )
+        val updatedAccess = snapshot.access.copy(shizuku = latestShizuku)
+        return snapshot.copy(
+            overview = updatedOverview,
+            access = updatedAccess,
+            lastUpdatedMillis = System.currentTimeMillis()
+        )
     }
 
     private fun startPeriodicDynamicRefresh() {
@@ -67,7 +98,10 @@ class DeviceInfoViewModel(
                 if (_uiState.value is DiagnosticsUiState.Ready && !_isRefreshing.value) {
                     runCatching { repository.collectSnapshot(forceRefreshStatic = false) }
                         .onSuccess { snapshot ->
-                            _uiState.value = DiagnosticsUiState.Ready(snapshot)
+                            val latestShizuku = repository.shizukuStatusFlow.value
+                            _uiState.value = DiagnosticsUiState.Ready(
+                                mergeShizuku(snapshot, latestShizuku)
+                            )
                         }
                 }
             }
@@ -79,7 +113,10 @@ class DeviceInfoViewModel(
             _isRefreshing.value = true
             try {
                 val snapshot = repository.collectSnapshot(forceRefreshStatic = forceRefreshStatic)
-                _uiState.value = DiagnosticsUiState.Ready(snapshot)
+                val latestShizuku = repository.shizukuStatusFlow.value
+                _uiState.value = DiagnosticsUiState.Ready(
+                    mergeShizuku(snapshot, latestShizuku)
+                )
             } catch (t: Throwable) {
                 if (_uiState.value !is DiagnosticsUiState.Ready) {
                     _uiState.value = DiagnosticsUiState.Error(
@@ -89,6 +126,17 @@ class DeviceInfoViewModel(
             } finally {
                 _isRefreshing.value = false
             }
+        }
+    }
+
+    /**
+     * Immediately re-checks Shizuku binder and authorization state when the app returns to
+     * foreground (e.g., after the user manually grants permission in the Shizuku app).
+     */
+    fun onAppResumed() {
+        repository.refreshShizuku()
+        if (_uiState.value is DiagnosticsUiState.Ready && !_isRefreshing.value) {
+            refresh(forceRefreshStatic = false)
         }
     }
 
@@ -106,7 +154,7 @@ class DeviceInfoViewModel(
                 if (current is DiagnosticsUiState.Ready) {
                     val updatedOverview = current.snapshot.overview.copy(
                         rootSummary = updatedRoot.headline,
-                        rootTone = repository.mapRootTone(updatedRoot.state)
+                        rootTone = repository.mapRootTone(updatedRoot)
                     )
                     _uiState.value = DiagnosticsUiState.Ready(
                         current.snapshot.copy(
@@ -122,8 +170,70 @@ class DeviceInfoViewModel(
         }
     }
 
-    fun requestShizukuPermission(): Boolean {
+    fun requestShizukuPermission(): ShizukuMonitor.PermissionRequestDispatchResult {
         return repository.requestShizukuPermission()
+    }
+
+    fun reconnectShizuku() {
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.reconnectShizuku()
+        }
+    }
+
+    /**
+     * Collects the latest device snapshot, builds the structured diagnostic report, and
+     * renders the PDF bytes before opening Android's Storage Access Framework picker.
+     */
+    suspend fun preparePdfExport(integrityReport: IntegrityReport?): Result<String> {
+        if (_pdfExportState.value != PdfExportUiState.Idle) {
+            return Result.failure(IllegalStateException("A PDF export is already in progress."))
+        }
+        return try {
+            _pdfExportState.value = PdfExportUiState.PreparingSnapshot
+            val collected = repository.collectSnapshot(forceRefreshStatic = false)
+            val freshSnapshot = mergeShizuku(collected, repository.shizukuStatusFlow.value)
+            _uiState.value = DiagnosticsUiState.Ready(freshSnapshot)
+
+            _pdfExportState.value = PdfExportUiState.WritingPdf
+            val generatedAtMillis = freshSnapshot.lastUpdatedMillis
+            val fileName = DeviceReportNaming.defaultFileName(generatedAtMillis)
+            val pdfBytes = withContext(Dispatchers.IO) {
+                val document = DeviceReportBuilder.build(
+                    snapshot = freshSnapshot,
+                    appVersion = BuildConfig.VERSION_NAME,
+                    generatedAtMillis = generatedAtMillis,
+                    integrityReport = integrityReport
+                )
+                DeviceReportPdfGenerator.generateBytes(document)
+            }
+            pendingPdfExport = PreparedPdfExport(fileName = fileName, pdfBytes = pdfBytes)
+            Result.success(fileName)
+        } catch (t: Throwable) {
+            pendingPdfExport = null
+            Result.failure(t)
+        } finally {
+            _pdfExportState.value = PdfExportUiState.Idle
+        }
+    }
+
+    fun clearPendingPdfExport() {
+        pendingPdfExport = null
+    }
+
+    suspend fun savePreparedPdfToUri(context: Context, uri: Uri): Result<String> {
+        val prepared = pendingPdfExport
+            ?: return Result.failure(IllegalStateException("Prepared PDF report is unavailable. Please try exporting again."))
+        return try {
+            _pdfExportState.value = PdfExportUiState.WritingPdf
+            DeviceReportPdfGenerator.writeBytesToUri(
+                context = context.applicationContext,
+                uri = uri,
+                pdfBytes = prepared.pdfBytes
+            ).map { prepared.fileName }
+        } finally {
+            pendingPdfExport = null
+            _pdfExportState.value = PdfExportUiState.Idle
+        }
     }
 
     override fun onCleared() {

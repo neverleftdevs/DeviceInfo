@@ -66,4 +66,13 @@
     <!-- Updates -->
     <string name="update_source_label">Official GitHub Releases (neverleftdevs/DeviceInfo)</string>
     <string name="update_install_permission_needed">Allow installing updates from DeviceInfo in Android settings to proceed with system-verified installation.</string>
+
+    <!-- PDF Report Export -->
+    <string name="export_report_title">Export Device Report (PDF)</string>
+    <string name="export_report_desc">Generate a local diagnostic PDF covering all device sections</string>
+    <string name="export_report_preparing">Preparing PDF report…</string>
+    <string name="export_report_saving">Writing PDF report…</string>
+    <string name="export_report_success">Saved report: %1$s</string>
+    <string name="export_report_cancelled">PDF export cancelled</string>
+    <string name="export_report_failed">Failed to export PDF report: %1$s</string>
 </resources>

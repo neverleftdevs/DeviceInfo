@@ -23,6 +23,7 @@ import com.example.model.RootStatusInfo
 import com.example.model.ShizukuConnectionState
 import com.example.model.ShizukuStatusInfo
 import com.example.model.StatusTone
+import com.example.util.AccessStatusToneMapper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
@@ -49,7 +50,12 @@ class DeviceInfoRepository(
 
     fun stopShizukuMonitoring() = shizukuMonitor.stopListening()
 
-    fun requestShizukuPermission(): Boolean = shizukuMonitor.requestPermission()
+    fun refreshShizuku(): ShizukuStatusInfo = shizukuMonitor.refresh(clearConnecting = true)
+
+    fun reconnectShizuku(): ShizukuStatusInfo = shizukuMonitor.reconnect()
+
+    fun requestShizukuPermission(): ShizukuMonitor.PermissionRequestDispatchResult =
+        shizukuMonitor.requestPermission()
 
     suspend fun collectSnapshot(forceRefreshStatic: Boolean = false): DeviceDiagnosticsSnapshot =
         withContext(Dispatchers.IO) {
@@ -99,7 +105,7 @@ class DeviceInfoRepository(
                 screenResolution = display.resolutionPx,
                 refreshRateHz = display.refreshRateHz,
                 rootSummary = root.headline,
-                rootTone = mapRootTone(root.state),
+                rootTone = mapRootTone(root),
                 shizukuSummary = shizuku.headline,
                 shizukuTone = mapShizukuTone(shizuku.state)
             )
@@ -124,19 +130,14 @@ class DeviceInfoRepository(
         integrityCollector.runFullCheck()
     }
 
-    fun mapRootTone(state: RootDetectionState): StatusTone = when (state) {
-        RootDetectionState.ROOT_ACCESS_AVAILABLE -> StatusTone.INFO
-        RootDetectionState.ROOT_DETECTED_NO_ACCESS -> StatusTone.WARNING
-        RootDetectionState.ROOT_MANAGER_ONLY -> StatusTone.WARNING
-        RootDetectionState.NOT_DETECTED -> StatusTone.POSITIVE
-        RootDetectionState.UNKNOWN -> StatusTone.NEUTRAL
-    }
+    fun mapRootTone(root: RootStatusInfo): StatusTone =
+        AccessStatusToneMapper.mapRootTone(root)
 
-    fun mapShizukuTone(state: ShizukuConnectionState): StatusTone = when (state) {
-        ShizukuConnectionState.AUTHORIZED_AND_ACCESSIBLE -> StatusTone.POSITIVE
-        ShizukuConnectionState.RUNNING_UNAUTHORIZED -> StatusTone.WARNING
-        ShizukuConnectionState.INSTALLED_NOT_RUNNING -> StatusTone.INFO
-        ShizukuConnectionState.NOT_INSTALLED -> StatusTone.NEUTRAL
-        ShizukuConnectionState.UNAVAILABLE -> StatusTone.CRITICAL
-    }
+    fun mapRootTone(
+        state: RootDetectionState,
+        rootAccessVerified: Boolean? = null
+    ): StatusTone = AccessStatusToneMapper.mapRootTone(state, rootAccessVerified)
+
+    fun mapShizukuTone(state: ShizukuConnectionState): StatusTone =
+        AccessStatusToneMapper.mapShizukuTone(state)
 }

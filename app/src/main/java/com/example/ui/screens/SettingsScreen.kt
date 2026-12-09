@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SystemUpdate
@@ -74,6 +75,8 @@ fun SettingsScreen(
     onOpenUpdates: () -> Unit,
     onOpenAbout: () -> Unit,
     onBack: () -> Unit,
+    isExportingReport: Boolean = false,
+    onExportReportPdf: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showPrivacyDialog by rememberSaveable { mutableStateOf(false) }
@@ -242,6 +245,21 @@ fun SettingsScreen(
                         subtitle = stringResource(R.string.settings_refresh_all_desc),
                         onClick = onRefreshAll,
                         testTag = "settings_refresh_all_row"
+                    )
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
+                    SettingsActionRow(
+                        icon = Icons.Outlined.PictureAsPdf,
+                        title = stringResource(R.string.export_report_title),
+                        subtitle = if (isExportingReport) {
+                            stringResource(R.string.export_report_preparing)
+                        } else {
+                            stringResource(R.string.export_report_desc)
+                        },
+                        onClick = { if (!isExportingReport) onExportReportPdf() },
+                        testTag = "settings_export_pdf_row"
                     )
                     HorizontalDivider(
                         thickness = 0.5.dp,

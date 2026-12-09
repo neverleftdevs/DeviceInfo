@@ -17,13 +17,17 @@ import java.util.concurrent.TimeUnit
  * Design principles:
  * 1. Never claims a device is rooted solely because a root manager APK is installed.
  * 2. Never executes `su` or privileged commands automatically during passive scans.
- * 3. Clearly separates: root access actually available, `su` binary detected without verified
- *    access, root manager installed only, not detected, and unknown.
+ * 3. Clearly separates root access availability from root manager detection.
+ * 4. When multiple root managers are installed, identifies only the active root management
+ *    solution when reliable evidence exists and never lists or arbitrarily picks a manager.
  */
 class RootDetector(private val context: Context) {
 
     @Volatile
     private var lastVerifiedRootAccess: Boolean? = null
+
+    @Volatile
+    private var lastSuVersionOutput: String? = null
 
     private val knownRootManagers = listOf(
         "Magisk" to "com.topjohnwu.magisk",
@@ -60,12 +64,16 @@ class RootDetector(private val context: Context) {
     )
 
     fun detectPassive(): RootStatusInfo {
-        return evaluateStatus(verifiedRootAccess = lastVerifiedRootAccess)
+        return evaluateStatus(
+            verifiedRootAccess = lastVerifiedRootAccess,
+            suVersionOutput = lastSuVersionOutput
+        )
     }
 
     /**
      * Must ONLY be called after explicit user action (e.g. tapping "Verify Root Access").
-     * Invokes `su -c id` with a strict timeout to check if uid=0 access is actually granted.
+     * Invokes `su -c id` with a strict timeout to check if uid=0 access is actually granted,
+     * and if granted queries `su -v` to help identify the active root implementation.
      */
     suspend fun verifyRootAccessExplicitly(): RootStatusInfo = withContext(Dispatchers.IO) {
         val granted = try {
@@ -83,11 +91,33 @@ class RootDetector(private val context: Context) {
         } catch (_: Throwable) {
             false
         }
+        val suVersion = if (granted) querySuVersion() else null
         lastVerifiedRootAccess = granted
-        evaluateStatus(verifiedRootAccess = granted)
+        lastSuVersionOutput = suVersion
+        evaluateStatus(
+            verifiedRootAccess = granted,
+            suVersionOutput = suVersion
+        )
     }
 
-    private fun evaluateStatus(verifiedRootAccess: Boolean?): RootStatusInfo {
+    private fun querySuVersion(): String? = runCatching {
+        val process = ProcessBuilder("su", "-v")
+            .redirectErrorStream(true)
+            .start()
+        val finished = process.waitFor(2, TimeUnit.SECONDS)
+        if (!finished) {
+            process.destroyForcibly()
+            null
+        } else {
+            val output = process.inputStream.bufferedReader().use { it.readText().trim() }
+            if (process.exitValue() == 0 && output.isNotEmpty()) output else null
+        }
+    }.getOrNull()
+
+    private fun evaluateStatus(
+        verifiedRootAccess: Boolean?,
+        suVersionOutput: String?
+    ): RootStatusInfo {
         return try {
             val suPaths = findSuBinaries()
             val suFound = suPaths.isNotEmpty()
@@ -95,9 +125,19 @@ class RootDetector(private val context: Context) {
                 runCatching { File(path).exists() }.getOrDefault(false)
             }
             val managers = findInstalledManagers()
-            val magiskInstalled = managers.any { it.name.contains("Magisk", ignoreCase = true) }
-            val kernelSuInstalled = managers.any { it.name.contains("KernelSU", ignoreCase = true) }
-            val aPatchInstalled = managers.any { it.name.contains("APatch", ignoreCase = true) }
+            val magiskInstalled = managers.any { canonicalManagerName(it) == MANAGER_MAGISK }
+            val kernelSuInstalled = managers.any { canonicalManagerName(it) == MANAGER_KERNELSU }
+            val aPatchInstalled = managers.any { canonicalManagerName(it) == MANAGER_APATCH }
+
+            val evidence = ActiveRootEvidence(
+                suVersionOutput = suVersionOutput,
+                suBinaryPaths = suPaths,
+                magiskMarkerPresent = hasAnyExistingPath(MAGISK_MARKER_PATHS),
+                kernelSuMarkerPresent = hasAnyExistingPath(KERNELSU_MARKER_PATHS),
+                aPatchMarkerPresent = hasAnyExistingPath(APATCH_MARKER_PATHS)
+            )
+            val resolvedManager = resolveRootManager(managers, evidence)
+            val installedSupportedFamilies = managers.mapNotNull(::canonicalManagerName).toSet()
             val testKeys = Build.TAGS?.contains("test-keys", ignoreCase = true) == true
 
             val notes = mutableListOf<String>()
@@ -111,8 +151,10 @@ class RootDetector(private val context: Context) {
             if (testKeys) {
                 notes.add("Build signed with test-keys (common on custom ROMs or AOSP builds; not proof of root).")
             }
-            if (managers.isNotEmpty() && !suFound && verifiedRootAccess != true) {
-                notes.add("Root manager app detected, but no su binary is visible to unprivileged apps (e.g., DenyList, unpatched boot image, or KernelSU default hide).")
+            if (installedSupportedFamilies.size > 1 && resolvedManager == MANAGER_NOT_DETECTED) {
+                notes.add("Multiple root manager packages were found, and the active root management solution could not be reliably determined.")
+            } else if (resolvedManager != MANAGER_NOT_DETECTED && !suFound && verifiedRootAccess != true) {
+                notes.add("Root manager detected, but no su binary is visible to unprivileged apps (e.g., DenyList, unpatched boot image, or KernelSU default hide).")
             }
 
             val (state, headline, explanation) = when {
@@ -147,6 +189,7 @@ class RootDetector(private val context: Context) {
                 magiskInstalled = magiskInstalled,
                 kernelSuInstalled = kernelSuInstalled,
                 aPatchInstalled = aPatchInstalled,
+                detectedRootManager = resolvedManager,
                 installedManagers = managers,
                 rootAccessVerified = verifiedRootAccess,
                 testKeysDetected = testKeys,
@@ -163,6 +206,7 @@ class RootDetector(private val context: Context) {
                 magiskInstalled = false,
                 kernelSuInstalled = false,
                 aPatchInstalled = false,
+                detectedRootManager = MANAGER_NOT_DETECTED,
                 installedManagers = emptyList(),
                 rootAccessVerified = null,
                 testKeysDetected = false,
@@ -170,6 +214,10 @@ class RootDetector(private val context: Context) {
                 checkNotes = listOf("Inspection interrupted by platform restriction.")
             )
         }
+    }
+
+    private fun hasAnyExistingPath(paths: List<String>): Boolean = paths.any { path ->
+        runCatching { File(path).exists() }.getOrDefault(false)
     }
 
     private fun findSuBinaries(): List<String> {
@@ -213,5 +261,112 @@ class RootDetector(private val context: Context) {
             }
         }
         return found
+    }
+
+    data class ActiveRootEvidence(
+        val suVersionOutput: String? = null,
+        val suBinaryPaths: List<String> = emptyList(),
+        val magiskMarkerPresent: Boolean = false,
+        val kernelSuMarkerPresent: Boolean = false,
+        val aPatchMarkerPresent: Boolean = false
+    )
+
+    companion object {
+        const val MANAGER_MAGISK = "Magisk"
+        const val MANAGER_KERNELSU = "KernelSU"
+        const val MANAGER_APATCH = "APatch"
+        const val MANAGER_NOT_DETECTED = "Not Detected"
+
+        private val MAGISK_MARKER_PATHS = listOf(
+            "/sbin/.magisk",
+            "/debug_ramdisk/.magisk",
+            "/dev/.magisk",
+            "/data/adb/magisk",
+            "/data/adb/magisk.db"
+        )
+
+        private val KERNELSU_MARKER_PATHS = listOf(
+            "/sys/kernel/ksu",
+            "/sys/module/kernelsu",
+            "/data/adb/ksu",
+            "/data/adb/ksud"
+        )
+
+        private val APATCH_MARKER_PATHS = listOf(
+            "/data/adb/ap",
+            "/data/adb/apd",
+            "/data/adb/apatch"
+        )
+
+        fun canonicalManagerName(match: RootManagerMatch): String? = when {
+            match.packageName in setOf(
+                "com.topjohnwu.magisk",
+                "io.github.vvb2060.magisk",
+                "io.github.huskydg.magisk"
+            ) || match.name.contains("Magisk", ignoreCase = true) -> MANAGER_MAGISK
+
+            match.packageName in setOf(
+                "me.weishu.kernelsu",
+                "com.rifsxd.ksunext"
+            ) || match.name.contains("KernelSU", ignoreCase = true) -> MANAGER_KERNELSU
+
+            match.packageName == "me.bmax.apatch" ||
+                match.name.contains("APatch", ignoreCase = true) -> MANAGER_APATCH
+
+            else -> null
+        }
+
+        fun identifyActiveManagerFromSuVersion(suVersionOutput: String?): String? {
+            val normalized = suVersionOutput?.trim()?.uppercase().orEmpty()
+            if (normalized.isEmpty()) return null
+            return when {
+                normalized.contains("MAGISK") -> MANAGER_MAGISK
+                normalized.contains("KERNELSU") || normalized.contains("KSU") -> MANAGER_KERNELSU
+                normalized.contains("APATCH") || normalized.contains("KERNELPATCH") -> MANAGER_APATCH
+                else -> null
+            }
+        }
+
+        fun resolveRootManager(
+            installedManagers: List<RootManagerMatch>,
+            evidence: ActiveRootEvidence
+        ): String {
+            identifyActiveManagerFromSuVersion(evidence.suVersionOutput)?.let { activeFromSu ->
+                return activeFromSu
+            }
+
+            val installedFamilies = installedManagers.mapNotNull(::canonicalManagerName).toSet()
+            if (installedFamilies.isEmpty()) {
+                return MANAGER_NOT_DETECTED
+            }
+            if (installedFamilies.size == 1) {
+                return installedFamilies.first()
+            }
+
+            // Multiple supported managers detected: only report one if passive evidence
+            // uniquely identifies it as the active root management solution.
+            val magiskActive = evidence.magiskMarkerPresent ||
+                evidence.suBinaryPaths.any { it.contains("magisk", ignoreCase = true) }
+            val kernelSuActive = evidence.kernelSuMarkerPresent ||
+                evidence.suBinaryPaths.any {
+                    it.contains("kernelsu", ignoreCase = true) || it.contains("ksu", ignoreCase = true)
+                }
+            val aPatchActive = evidence.aPatchMarkerPresent ||
+                evidence.suBinaryPaths.any {
+                    it.contains("apatch", ignoreCase = true) || it.contains("/adb/ap", ignoreCase = true)
+                }
+
+            val activeInstalledMatches = buildSet {
+                if (MANAGER_MAGISK in installedFamilies && magiskActive) add(MANAGER_MAGISK)
+                if (MANAGER_KERNELSU in installedFamilies && kernelSuActive) add(MANAGER_KERNELSU)
+                if (MANAGER_APATCH in installedFamilies && aPatchActive) add(MANAGER_APATCH)
+            }
+
+            return if (activeInstalledMatches.size == 1) {
+                activeInstalledMatches.first()
+            } else {
+                MANAGER_NOT_DETECTED
+            }
+        }
     }
 }

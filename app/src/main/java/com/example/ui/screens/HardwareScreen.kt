@@ -22,15 +22,10 @@ import androidx.compose.material.icons.outlined.DeveloperBoard
 import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,14 +37,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.model.CpuInfo
 import com.example.model.DisplayInfo
 import com.example.model.GpuInfo
 import com.example.model.HardwareInfo
 import com.example.model.RamInfo
-import com.example.model.SensorDetail
 import com.example.model.SpecRow
 import com.example.model.StatusTone
 import com.example.ui.components.CircularMetricGauge
@@ -60,7 +53,6 @@ import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.MonoCaptionStyle
-import com.example.ui.theme.MonoValueStyle
 import com.example.util.FormatUtils
 import java.util.Locale
 
@@ -86,8 +78,10 @@ fun HardwareScreen(
     val filteredSensors = remember(hardware.sensors, sensorQuery) {
         if (sensorQuery.isBlank()) hardware.sensors
         else hardware.sensors.filter {
-            it.name.contains(sensorQuery, ignoreCase = true) ||
+            it.displayName.contains(sensorQuery, ignoreCase = true) ||
                 it.typeName.contains(sensorQuery, ignoreCase = true) ||
+                it.rawName.contains(sensorQuery, ignoreCase = true) ||
+                (it.stringType?.contains(sensorQuery, ignoreCase = true) == true) ||
                 it.vendor.contains(sensorQuery, ignoreCase = true)
         }
     }
@@ -141,53 +135,13 @@ fun HardwareScreen(
 
         if (selectedFilter == HardwareFilter.ALL || selectedFilter == HardwareFilter.SENSORS) {
             item(key = "sensors_header") {
-                DiagnosticCard {
-                    SectionHeader(
-                        title = "Sensors",
-                        subtitle = "${hardware.sensors.size} hardware & composite sensors detected",
-                        icon = Icons.Outlined.Sensors,
-                        trailing = {
-                            StatusPill(
-                                text = "${hardware.sensors.size} total",
-                                tone = StatusTone.INFO
-                            )
-                        }
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = sensorQuery,
-                        onValueChange = { sensorQuery = it },
-                        placeholder = { Text("Filter by sensor name, type, or vendor") },
-                        leadingIcon = {
-                            Icon(imageVector = Icons.Outlined.Search, contentDescription = null)
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("sensor_search_input")
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    if (filteredSensors.isEmpty()) {
-                        Text(
-                            text = "No sensors match \"$sensorQuery\".",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 12.dp)
-                        )
-                    } else {
-                        filteredSensors.forEachIndexed { index, sensor ->
-                            SensorRowItem(sensor = sensor)
-                            if (index < filteredSensors.lastIndex) {
-                                HorizontalDivider(
-                                    thickness = 0.5.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                                    modifier = Modifier.padding(vertical = 10.dp)
-                                )
-                            }
-                        }
-                    }
-                }
+                SensorsSectionCard(
+                    totalCount = hardware.sensors.size,
+                    filteredSensors = filteredSensors,
+                    sensorQuery = sensorQuery,
+                    onSensorQueryChange = { sensorQuery = it },
+                    onCopy = onCopy
+                )
             }
         }
 
@@ -453,56 +407,5 @@ private fun DisplaySectionCard(display: DisplayInfo, onCopy: (String, String) ->
         rows.forEachIndexed { idx, row ->
             SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
         }
-    }
-}
-
-@Composable
-private fun SensorRowItem(sensor: SensorDetail) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                Text(
-                    text = sensor.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = sensor.vendor,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            StatusPill(text = sensor.typeName, tone = StatusTone.INFO)
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            SensorMetaChip("v${sensor.version}")
-            SensorMetaChip(String.format(Locale.US, "%.2f mA", sensor.powerMa))
-            if (sensor.isWakeUp) {
-                SensorMetaChip("Wake-up")
-            }
-        }
-    }
-}
-
-@Composable
-private fun SensorMetaChip(text: String) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
-    ) {
-        Text(
-            text = text,
-            style = MonoCaptionStyle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-        )
     }
 }

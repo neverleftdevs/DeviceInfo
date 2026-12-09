@@ -25,9 +25,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -131,12 +136,20 @@ fun SectionHeader(
     }
 }
 
+fun semanticIconForTone(tone: StatusTone): ImageVector = when (tone) {
+    StatusTone.POSITIVE -> Icons.Rounded.CheckCircle
+    StatusTone.WARNING -> Icons.Rounded.Warning
+    StatusTone.CRITICAL -> Icons.Rounded.Cancel
+    StatusTone.INFO -> Icons.Rounded.Info
+    StatusTone.NEUTRAL -> Icons.AutoMirrored.Rounded.HelpOutline
+}
+
 @Composable
 fun StatusPill(
     text: String,
     tone: StatusTone,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null
+    icon: ImageVector? = semanticIconForTone(tone)
 ) {
     val (accent, container, onContainer) = StatusColorsFor(tone)
     Surface(

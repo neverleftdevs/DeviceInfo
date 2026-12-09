@@ -3,8 +3,8 @@ package com.example.data.hardware
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorManager
-import android.os.Build
 import com.example.model.SensorDetail
+import com.example.util.SensorNameFormatter
 
 class SensorInfoCollector(private val context: Context) {
 
@@ -19,59 +19,38 @@ class SensorInfoCollector(private val context: Context) {
             ?: return emptyList()
 
         return sensorManager.getSensorList(Sensor.TYPE_ALL)
-            .map { sensor ->
-                SensorDetail(
-                    name = sensor.name.ifBlank { "Unnamed Sensor" },
-                    typeName = friendlySensorType(sensor),
-                    vendor = sensor.vendor.ifBlank { "Unknown" },
-                    version = sensor.version,
-                    powerMa = sensor.power,
-                    resolution = sensor.resolution,
-                    maxRange = sensor.maximumRange,
-                    isWakeUp = sensor.isWakeUpSensor
-                )
-            }
-            .sortedWith(compareBy<SensorDetail> { it.typeName }.thenBy { it.name })
+            .map { sensor -> mapSensor(sensor) }
+            .sortedWith(
+                compareBy<SensorDetail> { it.displayName }
+                    .thenBy { it.vendor }
+                    .thenBy { it.rawName }
+            )
             .also { cachedSensors = it }
     }
 
-    private fun friendlySensorType(sensor: Sensor): String {
-        return when (sensor.type) {
-            Sensor.TYPE_ACCELEROMETER -> "Accelerometer"
-            Sensor.TYPE_MAGNETIC_FIELD -> "Magnetometer"
-            Sensor.TYPE_GYROSCOPE -> "Gyroscope"
-            Sensor.TYPE_LIGHT -> "Ambient Light"
-            Sensor.TYPE_PRESSURE -> "Barometer"
-            Sensor.TYPE_PROXIMITY -> "Proximity"
-            Sensor.TYPE_GRAVITY -> "Gravity"
-            Sensor.TYPE_LINEAR_ACCELERATION -> "Linear Acceleration"
-            Sensor.TYPE_ROTATION_VECTOR -> "Rotation Vector"
-            Sensor.TYPE_RELATIVE_HUMIDITY -> "Humidity"
-            Sensor.TYPE_AMBIENT_TEMPERATURE -> "Ambient Temperature"
-            Sensor.TYPE_MAGNETIC_FIELD_UNCALIBRATED -> "Uncalibrated Magnetometer"
-            Sensor.TYPE_GAME_ROTATION_VECTOR -> "Game Rotation Vector"
-            Sensor.TYPE_GYROSCOPE_UNCALIBRATED -> "Uncalibrated Gyroscope"
-            Sensor.TYPE_SIGNIFICANT_MOTION -> "Significant Motion"
-            Sensor.TYPE_STEP_DETECTOR -> "Step Detector"
-            Sensor.TYPE_STEP_COUNTER -> "Step Counter"
-            Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR -> "Geomagnetic Rotation Vector"
-            Sensor.TYPE_HEART_RATE -> "Heart Rate"
-            Sensor.TYPE_POSE_6DOF -> "6DoF Pose"
-            Sensor.TYPE_STATIONARY_DETECT -> "Stationary Detect"
-            Sensor.TYPE_MOTION_DETECT -> "Motion Detect"
-            Sensor.TYPE_HEART_BEAT -> "Heart Beat"
-            Sensor.TYPE_ACCELEROMETER_UNCALIBRATED -> "Uncalibrated Accelerometer"
-            else -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && sensor.type == Sensor.TYPE_HINGE_ANGLE) {
-                    "Hinge Angle"
-                } else {
-                    sensor.stringType
-                        ?.substringAfterLast('.')
-                        ?.replace('_', ' ')
-                        ?.replaceFirstChar { it.uppercase() }
-                        ?: "Custom Sensor (${sensor.type})"
-                }
-            }
-        }
+    internal fun mapSensor(sensor: Sensor): SensorDetail {
+        val rawName = sensor.name?.trim()?.takeIf { it.isNotEmpty() } ?: "Unnamed Sensor"
+        val stringType = sensor.stringType?.trim()?.takeIf { it.isNotEmpty() }
+        val formatted = SensorNameFormatter.format(
+            type = sensor.type,
+            stringType = stringType,
+            rawName = rawName,
+            rawVendor = sensor.vendor,
+            isWakeUp = sensor.isWakeUpSensor
+        )
+
+        return SensorDetail(
+            displayName = formatted.displayName,
+            rawName = rawName,
+            typeName = formatted.typeName,
+            stringType = stringType,
+            rawType = sensor.type,
+            vendor = formatted.vendor,
+            version = sensor.version,
+            powerMa = sensor.power,
+            resolution = sensor.resolution,
+            maxRange = sensor.maximumRange,
+            isWakeUp = sensor.isWakeUpSensor
+        )
     }
 }

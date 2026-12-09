@@ -113,8 +113,11 @@ data class DisplayInfo(
 )
 
 data class SensorDetail(
-    val name: String,
+    val displayName: String,
+    val rawName: String,
     val typeName: String,
+    val stringType: String?,
+    val rawType: Int,
     val vendor: String,
     val version: Int,
     val powerMa: Float,
@@ -180,6 +183,7 @@ data class RootStatusInfo(
     val magiskInstalled: Boolean,
     val kernelSuInstalled: Boolean,
     val aPatchInstalled: Boolean,
+    val detectedRootManager: String = "Not Detected",
     val installedManagers: List<RootManagerMatch>,
     val rootAccessVerified: Boolean?,
     val testKeysDetected: Boolean,
@@ -188,11 +192,12 @@ data class RootStatusInfo(
 )
 
 enum class ShizukuConnectionState {
-    AUTHORIZED_AND_ACCESSIBLE,
-    RUNNING_UNAUTHORIZED,
-    INSTALLED_NOT_RUNNING,
+    CONNECTED,
+    PERMISSION_REQUIRED,
+    CONNECTING,
+    NOT_RUNNING,
     NOT_INSTALLED,
-    UNAVAILABLE
+    CONNECTION_FAILED
 }
 
 data class ShizukuStatusInfo(
@@ -201,17 +206,35 @@ data class ShizukuStatusInfo(
     val explanation: String,
     val isInstalled: Boolean,
     val installedVersion: String?,
+    val implementationName: String?,
+    val managerPackageName: String?,
     val isServiceRunning: Boolean,
     val apiVersion: Int?,
+    val serverUid: Int?,
     val permissionGranted: Boolean?,
     val binderAccessible: Boolean,
-    val isPreV11: Boolean
+    val isPreV11: Boolean,
+    val shouldShowRationale: Boolean,
+    val lastPermissionDenied: Boolean
 )
+
+enum class AdbAuthorizationState {
+    AUTHORIZED,
+    DISABLED,
+    ENABLED_NOT_AUTHORIZED,
+    ENABLED_AUTHORIZATION_RESTRICTED,
+    RESTRICTED,
+    UNKNOWN
+}
 
 data class AdbInfo(
     val usbDebuggingEnabled: Boolean?,
-    val wirelessDebuggingEnabled: Boolean?,
     val developerOptionsEnabled: Boolean?,
+    val authorizationState: AdbAuthorizationState,
+    val statusHeadline: String,
+    val statusTone: StatusTone,
+    val statusExplanation: String,
+    val usbConnectionSummary: String,
     val adbProperties: List<SpecRow>,
     val restrictionNotes: List<String>
 )

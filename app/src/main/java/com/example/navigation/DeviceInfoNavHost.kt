@@ -1,5 +1,7 @@
 package com.example.navigation
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +48,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -60,6 +63,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -67,7 +73,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
+import com.example.data.shizuku.ShizukuMonitor
 import com.example.model.DiagnosticsUiState
+import com.example.report.DeviceReportNaming
+import com.example.report.PdfExportUiState
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AccessScreen
 import com.example.ui.screens.BatteryStorageScreen
@@ -78,7 +87,9 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SystemScreen
 import com.example.ui.screens.UpdateScreen
 import com.example.util.ClipboardUtils
+import com.example.util.SettingsNavigator
 import com.example.viewmodel.DeviceInfoViewModel
+import com.example.viewmodel.IntegrityUiState
 import com.example.viewmodel.IntegrityViewModel
 import com.example.viewmodel.SettingsViewModel
 import com.example.viewmodel.UpdateViewModel
@@ -159,6 +170,8 @@ fun DeviceInfoApp(
     val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
     val isRefreshing by deviceInfoViewModel.isRefreshing.collectAsStateWithLifecycle()
     val isVerifyingRoot by deviceInfoViewModel.isVerifyingRoot.collectAsStateWithLifecycle()
+    val pdfExportState by deviceInfoViewModel.pdfExportState.collectAsStateWithLifecycle()
+    val isExportingReport = pdfExportState != PdfExportUiState.Idle
     val integrityState by integrityViewModel.uiState.collectAsStateWithLifecycle()
     val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
     val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
@@ -167,6 +180,83 @@ fun DeviceInfoApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    val createPdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(DeviceReportNaming.REPORT_MIME_TYPE)
+    ) { uri ->
+        if (uri == null) {
+            deviceInfoViewModel.clearPendingPdfExport()
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(context.getString(R.string.export_report_cancelled))
+            }
+        } else {
+            scope.launch {
+                val writeResult = deviceInfoViewModel.savePreparedPdfToUri(context, uri)
+                snackbarHostState.currentSnackbarData?.dismiss()
+                writeResult
+                    .onSuccess { fileName ->
+                        snackbarHostState.showSnackbar(
+                            context.getString(R.string.export_report_success, fileName)
+                        )
+                    }
+                    .onFailure { err ->
+                        snackbarHostState.showSnackbar(
+                            context.getString(
+                                R.string.export_report_failed,
+                                err.message ?: "Unable to write file"
+                            )
+                        )
+                    }
+            }
+        }
+    }
+
+    val onExportReportPdf: () -> Unit = {
+        if (!isExportingReport) {
+            scope.launch {
+                val readyIntegrity = (integrityState as? IntegrityUiState.Ready)?.report
+                val prepResult = deviceInfoViewModel.preparePdfExport(readyIntegrity)
+                prepResult
+                    .onSuccess { defaultFileName ->
+                        try {
+                            createPdfLauncher.launch(defaultFileName)
+                        } catch (t: Throwable) {
+                            deviceInfoViewModel.clearPendingPdfExport()
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            snackbarHostState.showSnackbar(
+                                context.getString(
+                                    R.string.export_report_failed,
+                                    t.message ?: "No document picker available"
+                                )
+                            )
+                        }
+                    }
+                    .onFailure { err ->
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(
+                            context.getString(
+                                R.string.export_report_failed,
+                                err.message ?: "Unable to generate PDF"
+                            )
+                        )
+                    }
+            }
+        }
+    }
+
+    // Immediately re-evaluate Shizuku binder & permission state whenever the app resumes
+    // (e.g., returning from Shizuku Manager after manual authorization or starting the service).
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                deviceInfoViewModel.onAppResumed()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Non-intrusive startup update check if enabled in Settings
     LaunchedEffect(settings.autoCheckUpdates) {
@@ -202,63 +292,14 @@ fun DeviceInfoApp(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             if (showPrimaryChrome && activeMainDestination != null) {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                text = activeMainDestination.title,
-                                style = MaterialTheme.typography.headlineSmall
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(
-                            onClick = { deviceInfoViewModel.refresh(forceRefreshStatic = false) },
-                            enabled = !isRefreshing,
-                            modifier = Modifier.testTag("topbar_refresh_button")
-                        ) {
-                            if (isRefreshing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Outlined.Refresh,
-                                    contentDescription = stringResource(R.string.action_refresh)
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = { navController.navigate(DeviceInfoRoutes.INTEGRITY) },
-                            modifier = Modifier.testTag("topbar_integrity_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.VerifiedUser,
-                                contentDescription = stringResource(R.string.action_integrity)
-                            )
-                        }
-                        IconButton(
-                            onClick = { navController.navigate(DeviceInfoRoutes.SETTINGS) },
-                            modifier = Modifier.testTag("topbar_settings_button")
-                        ) {
-                            BadgedBox(
-                                badge = {
-                                    if (hasUpdateBadge) {
-                                        Badge()
-                                    }
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Settings,
-                                    contentDescription = stringResource(R.string.action_settings)
-                                )
-                            }
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    )
+                DeviceInfoPrimaryTopBar(
+                    title = activeMainDestination.title,
+                    showIntegrityAction = activeMainDestination.route != DeviceInfoRoutes.OVERVIEW,
+                    isRefreshing = isRefreshing,
+                    hasUpdateBadge = hasUpdateBadge,
+                    onRefresh = { deviceInfoViewModel.refresh(forceRefreshStatic = false) },
+                    onOpenIntegrity = { navController.navigate(DeviceInfoRoutes.INTEGRITY) },
+                    onOpenSettings = { navController.navigate(DeviceInfoRoutes.SETTINGS) }
                 )
             }
         },
@@ -354,7 +395,9 @@ fun DeviceInfoApp(
                                 onNavigateToAccess = { navigateToMainTab(DeviceInfoRoutes.ACCESS) },
                                 onNavigateToIntegrity = { navController.navigate(DeviceInfoRoutes.INTEGRITY) },
                                 onNavigateToHardware = { navigateToMainTab(DeviceInfoRoutes.HARDWARE) },
-                                onNavigateToBatteryStorage = { navigateToMainTab(DeviceInfoRoutes.BATTERY_STORAGE) }
+                                onNavigateToBatteryStorage = { navigateToMainTab(DeviceInfoRoutes.BATTERY_STORAGE) },
+                                isExportingReport = isExportingReport,
+                                onExportReportPdf = onExportReportPdf
                             )
                         }
                     }
@@ -394,10 +437,51 @@ fun DeviceInfoApp(
                                 isVerifyingRoot = isVerifyingRoot,
                                 onVerifyRootAccess = { deviceInfoViewModel.verifyRootAccessExplicitly() },
                                 onRequestShizukuPermission = {
-                                    val dispatched = deviceInfoViewModel.requestShizukuPermission()
-                                    if (!dispatched) {
+                                    when (deviceInfoViewModel.requestShizukuPermission()) {
+                                        ShizukuMonitor.PermissionRequestDispatchResult.DISPATCHED,
+                                        ShizukuMonitor.PermissionRequestDispatchResult.ALREADY_GRANTED -> Unit
+                                        ShizukuMonitor.PermissionRequestDispatchResult.RATIONALE_REQUIRED_DISPATCHED -> {
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("If no prompt appears, authorize DeviceInfo in the Shizuku app.")
+                                            }
+                                        }
+                                        ShizukuMonitor.PermissionRequestDispatchResult.NOT_RUNNING -> {
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("Shizuku service is not running.")
+                                            }
+                                        }
+                                        ShizukuMonitor.PermissionRequestDispatchResult.UNSUPPORTED_PRE_V11 -> {
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("Installed Shizuku version is older than API v11.")
+                                            }
+                                        }
+                                        ShizukuMonitor.PermissionRequestDispatchResult.FAILED -> {
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("Failed to request Shizuku permission.")
+                                            }
+                                        }
+                                    }
+                                },
+                                onReconnectShizuku = { deviceInfoViewModel.reconnectShizuku() },
+                                onOpenShizukuApp = { pkg ->
+                                    val launchIntent = context.packageManager.getLaunchIntentForPackage(pkg)
+                                    if (launchIntent != null) {
+                                        context.startActivity(launchIntent)
+                                    } else {
                                         scope.launch {
-                                            snackbarHostState.showSnackbar("Shizuku binder is not ready to request permission.")
+                                            snackbarHostState.showSnackbar("Unable to launch Shizuku app.")
+                                        }
+                                    }
+                                },
+                                onOpenUsbDebuggingSettings = {
+                                    val result = SettingsNavigator.openUsbDebuggingSettings(
+                                        context = context,
+                                        developerOptionsEnabled = snapshot.access.adb.developerOptionsEnabled
+                                    )
+                                    result.feedbackMessage?.let { msg ->
+                                        scope.launch {
+                                            snackbarHostState.currentSnackbarData?.dismiss()
+                                            snackbarHostState.showSnackbar(msg)
                                         }
                                     }
                                 },
@@ -443,7 +527,9 @@ fun DeviceInfoApp(
                             },
                             onOpenUpdates = { navController.navigate(DeviceInfoRoutes.UPDATES) },
                             onOpenAbout = { navController.navigate(DeviceInfoRoutes.ABOUT) },
-                            onBack = { navController.popBackStack() }
+                            onBack = { navController.popBackStack() },
+                            isExportingReport = isExportingReport,
+                            onExportReportPdf = onExportReportPdf
                         )
                     }
 
@@ -516,4 +602,77 @@ private fun DiagnosticsStateHost(
         }
         is DiagnosticsUiState.Ready -> content(state.snapshot)
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DeviceInfoPrimaryTopBar(
+    title: String,
+    showIntegrityAction: Boolean,
+    isRefreshing: Boolean,
+    hasUpdateBadge: Boolean,
+    onRefresh: () -> Unit,
+    onOpenIntegrity: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    TopAppBar(
+        title = {
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall
+                )
+            }
+        },
+        actions = {
+            IconButton(
+                onClick = onRefresh,
+                enabled = !isRefreshing,
+                modifier = Modifier.testTag("topbar_refresh_button")
+            ) {
+                if (isRefreshing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.Refresh,
+                        contentDescription = stringResource(R.string.action_refresh)
+                    )
+                }
+            }
+            if (showIntegrityAction) {
+                IconButton(
+                    onClick = onOpenIntegrity,
+                    modifier = Modifier.testTag("topbar_integrity_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.VerifiedUser,
+                        contentDescription = stringResource(R.string.action_integrity)
+                    )
+                }
+            }
+            IconButton(
+                onClick = onOpenSettings,
+                modifier = Modifier.testTag("topbar_settings_button")
+            ) {
+                BadgedBox(
+                    badge = {
+                        if (hasUpdateBadge) {
+                            Badge()
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Settings,
+                        contentDescription = stringResource(R.string.action_settings)
+                    )
+                }
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    )
 }
