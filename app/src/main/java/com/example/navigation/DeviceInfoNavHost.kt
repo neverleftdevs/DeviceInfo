@@ -2,6 +2,17 @@ package com.example.navigation
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +44,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -86,6 +98,9 @@ import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SystemScreen
 import com.example.ui.screens.UpdateScreen
+import com.example.ui.theme.DeviceInfoMotion
+import com.example.ui.theme.LocalIsAmoledTheme
+import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.ClipboardUtils
 import com.example.util.SettingsNavigator
 import com.example.viewmodel.DeviceInfoViewModel
@@ -273,6 +288,11 @@ fun DeviceInfoApp(
         }
     }
 
+    val reducedMotion = rememberReducedMotionEnabled()
+    val mainTabOrder = remember {
+        mainDestinations.mapIndexed { index, destination -> destination.route to index }.toMap()
+    }
+
     val activeMainDestination = mainDestinations.firstOrNull { it.route == currentRoute }
     val showPrimaryChrome = activeMainDestination != null
     val useNavigationRail = widthSizeClass != WindowWidthSizeClass.Compact
@@ -305,19 +325,32 @@ fun DeviceInfoApp(
         },
         bottomBar = {
             if (showPrimaryChrome && !useNavigationRail) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                ) {
+                Column {
+                    if (LocalIsAmoledTheme.current) {
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                        )
+                    }
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ) {
                     mainDestinations.forEach { dest ->
                         val selected = currentRoute == dest.route
                         NavigationBarItem(
                             selected = selected,
                             onClick = { navigateToMainTab(dest.route) },
                             icon = {
-                                Icon(
-                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                    contentDescription = dest.title
-                                )
+                                AnimatedContent(
+                                    targetState = selected,
+                                    transitionSpec = { DeviceInfoMotion.iconSwapTransform(reducedMotion) },
+                                    label = "nav_bar_icon_${dest.route}"
+                                ) { isSelected ->
+                                    Icon(
+                                        imageVector = if (isSelected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = dest.title
+                                    )
+                                }
                             },
                             label = {
                                 Text(
@@ -334,6 +367,7 @@ fun DeviceInfoApp(
                             modifier = Modifier.testTag("nav_tab_${dest.route}")
                         )
                     }
+                }
                 }
             }
         }
@@ -355,10 +389,16 @@ fun DeviceInfoApp(
                             selected = selected,
                             onClick = { navigateToMainTab(dest.route) },
                             icon = {
-                                Icon(
-                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                    contentDescription = dest.title
-                                )
+                                AnimatedContent(
+                                    targetState = selected,
+                                    transitionSpec = { DeviceInfoMotion.iconSwapTransform(reducedMotion) },
+                                    label = "nav_rail_icon_${dest.route}"
+                                ) { isSelected ->
+                                    Icon(
+                                        imageVector = if (isSelected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = dest.title
+                                    )
+                                }
                             },
                             label = {
                                 Text(
@@ -380,6 +420,46 @@ fun DeviceInfoApp(
                 NavHost(
                     navController = navController,
                     startDestination = DeviceInfoRoutes.OVERVIEW,
+                    enterTransition = {
+                        val fromIdx = mainTabOrder[initialState.destination.route]
+                        val toIdx = mainTabOrder[targetState.destination.route]
+                        if (fromIdx != null && toIdx != null) {
+                            val dir = (toIdx - fromIdx).coerceIn(-1, 1)
+                            DeviceInfoMotion.topLevelTabEnter(dir, reducedMotion)
+                        } else {
+                            DeviceInfoMotion.hierarchicalEnter(reducedMotion)
+                        }
+                    },
+                    exitTransition = {
+                        val fromIdx = mainTabOrder[initialState.destination.route]
+                        val toIdx = mainTabOrder[targetState.destination.route]
+                        if (fromIdx != null && toIdx != null) {
+                            val dir = (toIdx - fromIdx).coerceIn(-1, 1)
+                            DeviceInfoMotion.topLevelTabExit(dir, reducedMotion)
+                        } else {
+                            DeviceInfoMotion.hierarchicalExit(reducedMotion)
+                        }
+                    },
+                    popEnterTransition = {
+                        val fromIdx = mainTabOrder[initialState.destination.route]
+                        val toIdx = mainTabOrder[targetState.destination.route]
+                        if (fromIdx != null && toIdx != null) {
+                            val dir = (toIdx - fromIdx).coerceIn(-1, 1)
+                            DeviceInfoMotion.topLevelTabEnter(dir, reducedMotion)
+                        } else {
+                            DeviceInfoMotion.hierarchicalPopEnter(reducedMotion)
+                        }
+                    },
+                    popExitTransition = {
+                        val fromIdx = mainTabOrder[initialState.destination.route]
+                        val toIdx = mainTabOrder[targetState.destination.route]
+                        if (fromIdx != null && toIdx != null) {
+                            val dir = (toIdx - fromIdx).coerceIn(-1, 1)
+                            DeviceInfoMotion.topLevelTabExit(dir, reducedMotion)
+                        } else {
+                            DeviceInfoMotion.hierarchicalPopExit(reducedMotion)
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxSize()
                         .widthIn(max = 860.dp)
@@ -561,46 +641,62 @@ private fun DiagnosticsStateHost(
     onRetry: () -> Unit,
     content: @Composable (com.example.model.DeviceDiagnosticsSnapshot) -> Unit
 ) {
-    when (state) {
-        is DiagnosticsUiState.Loading -> {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    CircularProgressIndicator()
-                    Text(
-                        text = "Reading device hardware & system telemetry...",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-        is DiagnosticsUiState.Error -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = state.message,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.error,
-                        textAlign = TextAlign.Center
-                    )
-                    Button(onClick = onRetry) {
-                        Text("Retry")
+    val reducedMotion = rememberReducedMotionEnabled()
+
+    // Key transition only on state type so periodic snapshot updates in Ready do not flicker
+    AnimatedContent(
+        targetState = state::class,
+        transitionSpec = { DeviceInfoMotion.stateCrossFade(reducedMotion) },
+        label = "diagnostics_state_transition"
+    ) { stateClass ->
+        when (stateClass) {
+            DiagnosticsUiState.Loading::class -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator()
+                        Text(
+                            text = "Reading device hardware & system telemetry...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
+            DiagnosticsUiState.Error::class -> {
+                val errorMessage = (state as? DiagnosticsUiState.Error)?.message
+                    ?: "Unable to collect device diagnostics."
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = errorMessage,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center
+                        )
+                        Button(onClick = onRetry) {
+                            Text("Retry")
+                        }
+                    }
+                }
+            }
+            else -> {
+                val readyState = state as? DiagnosticsUiState.Ready
+                if (readyState != null) {
+                    content(readyState.snapshot)
+                }
+            }
         }
-        is DiagnosticsUiState.Ready -> content(state.snapshot)
     }
 }
 
@@ -615,11 +711,39 @@ internal fun DeviceInfoPrimaryTopBar(
     onOpenIntegrity: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
+    val reducedMotion = rememberReducedMotionEnabled()
+
     TopAppBar(
         title = {
-            Column {
+            AnimatedContent(
+                targetState = title,
+                transitionSpec = {
+                    if (reducedMotion) {
+                        fadeIn(tween(DeviceInfoMotion.DURATION_FAST_MS))
+                            .togetherWith(fadeOut(tween(DeviceInfoMotion.DURATION_FAST_MS)))
+                    } else {
+                        (fadeIn(tween(DeviceInfoMotion.DURATION_STANDARD_MS)) +
+                            slideInVertically(
+                                animationSpec = tween(
+                                    DeviceInfoMotion.DURATION_STANDARD_MS,
+                                    easing = DeviceInfoMotion.EmphasizedDecelerate
+                                ),
+                                initialOffsetY = { it / 5 }
+                            ))
+                            .togetherWith(
+                                fadeOut(tween(DeviceInfoMotion.DURATION_FAST_MS)) +
+                                    slideOutVertically(
+                                        animationSpec = tween(DeviceInfoMotion.DURATION_FAST_MS),
+                                        targetOffsetY = { -it / 5 }
+                                    )
+                            )
+                            .using(SizeTransform(clip = false))
+                    }
+                },
+                label = "topbar_title"
+            ) { currentTitle ->
                 Text(
-                    text = title,
+                    text = currentTitle,
                     style = MaterialTheme.typography.headlineSmall
                 )
             }
@@ -630,19 +754,39 @@ internal fun DeviceInfoPrimaryTopBar(
                 enabled = !isRefreshing,
                 modifier = Modifier.testTag("topbar_refresh_button")
             ) {
-                if (isRefreshing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = stringResource(R.string.action_refresh)
-                    )
+                AnimatedContent(
+                    targetState = isRefreshing,
+                    transitionSpec = { DeviceInfoMotion.iconSwapTransform(reducedMotion) },
+                    label = "topbar_refresh_icon"
+                ) { refreshing ->
+                    if (refreshing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.Refresh,
+                            contentDescription = stringResource(R.string.action_refresh)
+                        )
+                    }
                 }
             }
-            if (showIntegrityAction) {
+            AnimatedVisibility(
+                visible = showIntegrityAction,
+                enter = if (reducedMotion) {
+                    fadeIn(tween(DeviceInfoMotion.DURATION_FAST_MS))
+                } else {
+                    fadeIn(tween(DeviceInfoMotion.DURATION_STANDARD_MS)) +
+                        scaleIn(initialScale = 0.85f, animationSpec = tween(DeviceInfoMotion.DURATION_STANDARD_MS))
+                },
+                exit = if (reducedMotion) {
+                    fadeOut(tween(DeviceInfoMotion.DURATION_FAST_MS))
+                } else {
+                    fadeOut(tween(DeviceInfoMotion.DURATION_FAST_MS)) +
+                        scaleOut(targetScale = 0.85f, animationSpec = tween(DeviceInfoMotion.DURATION_FAST_MS))
+                }
+            ) {
                 IconButton(
                     onClick = onOpenIntegrity,
                     modifier = Modifier.testTag("topbar_integrity_button")

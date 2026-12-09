@@ -4,12 +4,21 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.model.DiagnosticsUiState
 import com.example.navigation.DeviceInfoApp
+import com.example.ui.components.DeviceInfoSplitSplashOverlay
 import com.example.ui.theme.DeviceInfoTheme
 import com.example.viewmodel.DeviceInfoViewModel
 import com.example.viewmodel.IntegrityViewModel
@@ -20,40 +29,68 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
         val container = (application as DeviceInfoApplication).container
+        val settingsViewModel = ViewModelProvider(
+            this,
+            SettingsViewModel.factory(container.settingsRepository)
+        )[SettingsViewModel::class.java]
+        val deviceInfoViewModel = ViewModelProvider(
+            this,
+            DeviceInfoViewModel.factory(container.deviceInfoRepository)
+        )[DeviceInfoViewModel::class.java]
+        val integrityViewModel = ViewModelProvider(
+            this,
+            IntegrityViewModel.factory(container.deviceInfoRepository)
+        )[IntegrityViewModel::class.java]
+        val updateViewModel = ViewModelProvider(
+            this,
+            UpdateViewModel.factory(container.updateRepository)
+        )[UpdateViewModel::class.java]
+
+        val isColdLaunch = savedInstanceState == null
+        splashScreen.setKeepOnScreenCondition {
+            isColdLaunch && (
+                !settingsViewModel.hasLoadedSettings.value ||
+                    deviceInfoViewModel.uiState.value is DiagnosticsUiState.Loading
+                )
+        }
+        splashScreen.setOnExitAnimationListener { splashScreenProvider ->
+            splashScreenProvider.remove()
+        }
 
         setContent {
             val windowSizeClass = calculateWindowSizeClass(this)
-
-            val settingsViewModel: SettingsViewModel = viewModel(
-                factory = SettingsViewModel.factory(container.settingsRepository)
-            )
-            val deviceInfoViewModel: DeviceInfoViewModel = viewModel(
-                factory = DeviceInfoViewModel.factory(container.deviceInfoRepository)
-            )
-            val integrityViewModel: IntegrityViewModel = viewModel(
-                factory = IntegrityViewModel.factory(container.deviceInfoRepository)
-            )
-            val updateViewModel: UpdateViewModel = viewModel(
-                factory = UpdateViewModel.factory(container.updateRepository)
-            )
-
             val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
+            val hasLoadedSettings by settingsViewModel.hasLoadedSettings.collectAsStateWithLifecycle()
+            val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
+
+            var showSplashOverlay by rememberSaveable { mutableStateOf(isColdLaunch) }
+            val isAppReady = hasLoadedSettings && diagnosticsState !is DiagnosticsUiState.Loading
 
             DeviceInfoTheme(
                 themeMode = settings.themeMode,
                 dynamicColor = settings.dynamicColor
             ) {
-                DeviceInfoApp(
-                    widthSizeClass = windowSizeClass.widthSizeClass,
-                    deviceInfoViewModel = deviceInfoViewModel,
-                    integrityViewModel = integrityViewModel,
-                    settingsViewModel = settingsViewModel,
-                    updateViewModel = updateViewModel
-                )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    DeviceInfoApp(
+                        widthSizeClass = windowSizeClass.widthSizeClass,
+                        deviceInfoViewModel = deviceInfoViewModel,
+                        integrityViewModel = integrityViewModel,
+                        settingsViewModel = settingsViewModel,
+                        updateViewModel = updateViewModel
+                    )
+
+                    if (showSplashOverlay) {
+                        DeviceInfoSplitSplashOverlay(
+                            isAppReady = isAppReady,
+                            onSplashFinished = { showSplashOverlay = false }
+                        )
+                    }
+                }
             }
         }
     }

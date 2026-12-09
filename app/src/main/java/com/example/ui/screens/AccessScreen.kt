@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +49,8 @@ import com.example.ui.components.NoticeBanner
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
+import com.example.ui.theme.DeviceInfoMotion
+import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.AccessStatusToneMapper
 
 @Composable
@@ -103,7 +108,8 @@ fun AccessScreen(
                 root = access.root,
                 isVerifying = isVerifyingRoot,
                 onRequestVerify = { showRootConfirmDialog = true },
-                onCopy = onCopy
+                onCopy = onCopy,
+                modifier = Modifier.animateItem()
             )
         }
 
@@ -113,21 +119,24 @@ fun AccessScreen(
                 onRequestPermission = onRequestShizukuPermission,
                 onReconnect = onReconnectShizuku,
                 onOpenShizukuApp = onOpenShizukuApp,
-                onCopy = onCopy
+                onCopy = onCopy,
+                modifier = Modifier.animateItem()
             )
         }
 
         item(key = "adb_card") {
             AdbStatusCard(
                 adb = access.adb,
-                onCopy = onCopy
+                onCopy = onCopy,
+                modifier = Modifier.animateItem()
             )
         }
 
         item(key = "usb_debugging_guide_card") {
             UsbDebuggingGuideCard(
                 adb = access.adb,
-                onOpenUsbDebuggingSettings = onOpenUsbDebuggingSettings
+                onOpenUsbDebuggingSettings = onOpenUsbDebuggingSettings,
+                modifier = Modifier.animateItem()
             )
         }
 
@@ -140,8 +149,10 @@ private fun RootStatusCard(
     root: RootStatusInfo,
     isVerifying: Boolean,
     onRequestVerify: () -> Unit,
-    onCopy: (String, String) -> Unit
+    onCopy: (String, String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val reducedMotion = rememberReducedMotionEnabled()
     val rootAccessLabel = AccessStatusToneMapper.mapRootAccessCardLabel(root.rootAccessVerified)
     val rootAccessTone = AccessStatusToneMapper.mapRootAccessCardTone(root.rootAccessVerified)
     val rootManagerTone = AccessStatusToneMapper.mapRootManagerTone(
@@ -149,7 +160,11 @@ private fun RootStatusCard(
         rootAccessVerified = root.rootAccessVerified
     )
 
-    DiagnosticCard(modifier = Modifier.testTag("access_root_card")) {
+    DiagnosticCard(
+        modifier = modifier
+            .animateContentSize(DeviceInfoMotion.expandSizeSpec())
+            .testTag("access_root_card")
+    ) {
         SectionHeader(
             title = "Root Status",
             subtitle = "Passive detection & explicit verification",
@@ -164,40 +179,42 @@ private fun RootStatusCard(
         )
         Spacer(modifier = Modifier.height(12.dp))
 
-        val rows = buildList {
-            add(
-                SpecRow(
-                    label = "Root Access",
-                    value = rootAccessLabel,
-                    tone = rootAccessTone
+        val rows = remember(root, rootAccessLabel, rootAccessTone, rootManagerTone) {
+            buildList {
+                add(
+                    SpecRow(
+                        label = "Root Access",
+                        value = rootAccessLabel,
+                        tone = rootAccessTone
+                    )
                 )
-            )
-            add(
-                SpecRow(
-                    label = "Root Manager",
-                    value = root.detectedRootManager,
-                    tone = rootManagerTone
+                add(
+                    SpecRow(
+                        label = "Root Manager",
+                        value = root.detectedRootManager,
+                        tone = rootManagerTone
+                    )
                 )
-            )
-            add(
-                SpecRow(
-                    label = "su Binary",
-                    value = if (root.suBinaryFound) "Detected (${root.suBinaryPaths.size} path)" else "Not Found",
-                    note = root.suBinaryPaths.takeIf { it.isNotEmpty() }?.joinToString(", "),
-                    isMonospace = root.suBinaryFound,
-                    tone = when {
-                        !root.suBinaryFound -> StatusTone.CRITICAL
-                        root.rootAccessVerified == true -> StatusTone.POSITIVE
-                        else -> StatusTone.WARNING
-                    }
+                add(
+                    SpecRow(
+                        label = "su Binary",
+                        value = if (root.suBinaryFound) "Detected (${root.suBinaryPaths.size} path)" else "Not Found",
+                        note = root.suBinaryPaths.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                        isMonospace = root.suBinaryFound,
+                        tone = when {
+                            !root.suBinaryFound -> StatusTone.CRITICAL
+                            root.rootAccessVerified == true -> StatusTone.POSITIVE
+                            else -> StatusTone.WARNING
+                        }
+                    )
                 )
-            )
-            add(
-                SpecRow(
-                    label = "BusyBox Binary",
-                    value = if (root.busyBoxFound) "Detected" else "Not Found"
+                add(
+                    SpecRow(
+                        label = "BusyBox Binary",
+                        value = if (root.busyBoxFound) "Detected" else "Not Found"
+                    )
                 )
-            )
+            }
         }
 
         rows.forEachIndexed { idx, row ->
@@ -222,17 +239,28 @@ private fun RootStatusCard(
                 .fillMaxWidth()
                 .testTag("verify_root_access_button")
         ) {
-            if (isVerifying) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Checking Root Access...")
-            } else {
-                Icon(Icons.Outlined.Security, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Verify Root Access (Explicit)")
+            AnimatedContent(
+                targetState = isVerifying,
+                transitionSpec = { DeviceInfoMotion.stateCrossFade(reducedMotion) },
+                label = "verify_root_button_content"
+            ) { verifying ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    if (verifying) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Checking Root Access...")
+                    } else {
+                        Icon(Icons.Outlined.Security, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Verify Root Access (Explicit)")
+                    }
+                }
             }
         }
     }
@@ -244,11 +272,17 @@ private fun ShizukuStatusCard(
     onRequestPermission: () -> Unit,
     onReconnect: () -> Unit,
     onOpenShizukuApp: (String) -> Unit,
-    onCopy: (String, String) -> Unit
+    onCopy: (String, String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val reducedMotion = rememberReducedMotionEnabled()
     val tone = AccessStatusToneMapper.mapShizukuTone(shizuku.state)
 
-    DiagnosticCard(modifier = Modifier.testTag("access_shizuku_card")) {
+    DiagnosticCard(
+        modifier = modifier
+            .animateContentSize(DeviceInfoMotion.expandSizeSpec())
+            .testTag("access_shizuku_card")
+    ) {
         SectionHeader(
             title = "Shizuku Integration",
             subtitle = "Official dev.rikka.shizuku API",
@@ -263,165 +297,179 @@ private fun ShizukuStatusCard(
         )
         Spacer(modifier = Modifier.height(12.dp))
 
-        val rows = buildList {
-            add(
-                SpecRow(
-                    "Connection Status",
-                    shizuku.headline,
-                    tone = tone
-                )
-            )
-            add(
-                SpecRow(
-                    "Shizuku Installed",
-                    if (shizuku.isInstalled) {
-                        val impl = shizuku.implementationName ?: "Shizuku"
-                        val ver = shizuku.installedVersion?.let { " ($it)" }.orEmpty()
-                        "Yes — $impl$ver"
-                    } else {
-                        "No"
-                    },
-                    isMonospace = shizuku.isInstalled,
-                    tone = AccessStatusToneMapper.mapShizukuInstalledTone(shizuku)
-                )
-            )
-            add(
-                SpecRow(
-                    "Service Running",
-                    if (shizuku.isServiceRunning) "Running" else "Stopped",
-                    tone = AccessStatusToneMapper.mapShizukuServiceTone(shizuku)
-                )
-            )
-            add(
-                SpecRow(
-                    "API Version",
-                    shizuku.apiVersion?.let { "v$it" } ?: "Unavailable",
-                    isMonospace = shizuku.apiVersion != null
-                )
-            )
-            shizuku.serverUid?.let { uid ->
+        val rows = remember(shizuku, tone) {
+            buildList {
                 add(
                     SpecRow(
-                        "Server Privilege",
-                        if (uid == 0) "Root (uid=0)" else "ADB Shell (uid=$uid)",
-                        isMonospace = true,
-                        tone = if (shizuku.state == ShizukuConnectionState.CONNECTED) StatusTone.POSITIVE else null
+                        "Connection Status",
+                        shizuku.headline,
+                        tone = tone
+                    )
+                )
+                add(
+                    SpecRow(
+                        "Shizuku Installed",
+                        if (shizuku.isInstalled) {
+                            val impl = shizuku.implementationName ?: "Shizuku"
+                            val ver = shizuku.installedVersion?.let { " ($it)" }.orEmpty()
+                            "Yes — $impl$ver"
+                        } else {
+                            "No"
+                        },
+                        isMonospace = shizuku.isInstalled,
+                        tone = AccessStatusToneMapper.mapShizukuInstalledTone(shizuku)
+                    )
+                )
+                add(
+                    SpecRow(
+                        "Service Running",
+                        if (shizuku.isServiceRunning) "Running" else "Stopped",
+                        tone = AccessStatusToneMapper.mapShizukuServiceTone(shizuku)
+                    )
+                )
+                add(
+                    SpecRow(
+                        "API Version",
+                        shizuku.apiVersion?.let { "v$it" } ?: "Unavailable",
+                        isMonospace = shizuku.apiVersion != null
+                    )
+                )
+                shizuku.serverUid?.let { uid ->
+                    add(
+                        SpecRow(
+                            "Server Privilege",
+                            if (uid == 0) "Root (uid=0)" else "ADB Shell (uid=$uid)",
+                            isMonospace = true,
+                            tone = if (shizuku.state == ShizukuConnectionState.CONNECTED) StatusTone.POSITIVE else null
+                        )
+                    )
+                }
+                add(
+                    SpecRow(
+                        "App Permission",
+                        when (shizuku.permissionGranted) {
+                            true -> "Authorized"
+                            false -> "Permission Required"
+                            null -> if (shizuku.isServiceRunning) "Checking..." else "Unavailable (Service Stopped)"
+                        },
+                        tone = AccessStatusToneMapper.mapShizukuPermissionTone(shizuku)
+                    )
+                )
+                add(
+                    SpecRow(
+                        "Binder Accessibility",
+                        if (shizuku.binderAccessible) "Accessible (Ping OK)" else "Not Reachable",
+                        tone = AccessStatusToneMapper.mapShizukuBinderTone(shizuku)
                     )
                 )
             }
-            add(
-                SpecRow(
-                    "App Permission",
-                    when (shizuku.permissionGranted) {
-                        true -> "Authorized"
-                        false -> "Permission Required"
-                        null -> if (shizuku.isServiceRunning) "Checking..." else "Unavailable (Service Stopped)"
-                    },
-                    tone = AccessStatusToneMapper.mapShizukuPermissionTone(shizuku)
-                )
-            )
-            add(
-                SpecRow(
-                    "Binder Accessibility",
-                    if (shizuku.binderAccessible) "Accessible (Ping OK)" else "Not Reachable",
-                    tone = AccessStatusToneMapper.mapShizukuBinderTone(shizuku)
-                )
-            )
         }
         rows.forEachIndexed { idx, row ->
             SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
         }
 
-        when (shizuku.state) {
-            ShizukuConnectionState.PERMISSION_REQUIRED -> {
-                if (shizuku.shouldShowRationale || shizuku.lastPermissionDenied) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    NoticeBanner(
-                        text = "Authorization was denied or suppressed. You can tap Request Shizuku Permission again or grant DeviceInfo access directly in the Shizuku app.",
-                        tone = StatusTone.CRITICAL,
-                        icon = Icons.Outlined.Info
-                    )
-                }
-                Spacer(modifier = Modifier.height(14.dp))
-                Button(
-                    onClick = onRequestPermission,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("request_shizuku_permission_button")
-                ) {
-                    Icon(Icons.Outlined.Key, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Request Shizuku Permission")
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilledTonalButton(
-                        onClick = onReconnect,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("reconnect_shizuku_button")
-                    ) {
-                        Text("Refresh Status")
-                    }
-                    shizuku.managerPackageName?.let { pkg ->
-                        androidx.compose.material3.OutlinedButton(
-                            onClick = { onOpenShizukuApp(pkg) },
+        AnimatedContent(
+            targetState = shizuku.state,
+            transitionSpec = { DeviceInfoMotion.stateCrossFade(reducedMotion) },
+            label = "shizuku_action_state"
+        ) { currentState ->
+            when (currentState) {
+                ShizukuConnectionState.PERMISSION_REQUIRED -> {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        if (shizuku.shouldShowRationale || shizuku.lastPermissionDenied) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            NoticeBanner(
+                                text = "Authorization was denied or suppressed. You can tap Request Shizuku Permission again or grant DeviceInfo access directly in the Shizuku app.",
+                                tone = StatusTone.CRITICAL,
+                                icon = Icons.Outlined.Info
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Button(
+                            onClick = onRequestPermission,
                             modifier = Modifier
-                                .weight(1f)
-                                .testTag("open_shizuku_app_button")
+                                .fillMaxWidth()
+                                .testTag("request_shizuku_permission_button")
                         ) {
-                            Text("Open Shizuku")
+                            Icon(Icons.Outlined.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Request Shizuku Permission")
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = onReconnect,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("reconnect_shizuku_button")
+                            ) {
+                                Text("Refresh Status")
+                            }
+                            shizuku.managerPackageName?.let { pkg ->
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = { onOpenShizukuApp(pkg) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("open_shizuku_app_button")
+                                ) {
+                                    Text("Open Shizuku")
+                                }
+                            }
                         }
                     }
                 }
-            }
-            ShizukuConnectionState.CONNECTING -> {
-                Spacer(modifier = Modifier.height(14.dp))
-                FilledTonalButton(
-                    onClick = {},
-                    enabled = false,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Connecting to Shizuku...")
-                }
-            }
-            ShizukuConnectionState.NOT_RUNNING,
-            ShizukuConnectionState.CONNECTION_FAILED -> {
-                Spacer(modifier = Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilledTonalButton(
-                        onClick = onReconnect,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("reconnect_shizuku_button")
-                    ) {
-                        Text("Reconnect")
-                    }
-                    shizuku.managerPackageName?.let { pkg ->
-                        androidx.compose.material3.OutlinedButton(
-                            onClick = { onOpenShizukuApp(pkg) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("open_shizuku_app_button")
+                ShizukuConnectionState.CONNECTING -> {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        FilledTonalButton(
+                            onClick = {},
+                            enabled = false,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Open Shizuku")
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Connecting to Shizuku...")
                         }
                     }
                 }
+                ShizukuConnectionState.NOT_RUNNING,
+                ShizukuConnectionState.CONNECTION_FAILED -> {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = onReconnect,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("reconnect_shizuku_button")
+                            ) {
+                                Text("Reconnect")
+                            }
+                            shizuku.managerPackageName?.let { pkg ->
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = { onOpenShizukuApp(pkg) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("open_shizuku_app_button")
+                                ) {
+                                    Text("Open Shizuku")
+                                }
+                            }
+                        }
+                    }
+                }
+                ShizukuConnectionState.CONNECTED,
+                ShizukuConnectionState.NOT_INSTALLED -> Unit
             }
-            ShizukuConnectionState.CONNECTED,
-            ShizukuConnectionState.NOT_INSTALLED -> Unit
         }
     }
 }

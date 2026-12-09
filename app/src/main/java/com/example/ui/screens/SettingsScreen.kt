@@ -1,8 +1,18 @@
 package com.example.ui.screens
 
 import android.os.Build
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -35,15 +46,18 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
@@ -61,7 +76,13 @@ import com.example.model.ThemeMode
 import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
+import com.example.ui.theme.BackgroundAmoled
+import com.example.ui.theme.BackgroundDark
+import com.example.ui.theme.BackgroundLight
+import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.MonoCaptionStyle
+import com.example.ui.theme.pressableScale
+import com.example.ui.theme.rememberReducedMotionEnabled
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -156,7 +177,7 @@ fun SettingsScreen(
         ) {
             // Appearance
             item(key = "appearance") {
-                DiagnosticCard {
+                DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = stringResource(R.string.settings_appearance),
                         subtitle = "Material You & theme preference",
@@ -170,24 +191,20 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     val themeOptions = listOf(
-                        ThemeMode.SYSTEM to "System",
-                        ThemeMode.LIGHT to "Light",
-                        ThemeMode.DARK to "Dark"
+                        ThemeMode.SYSTEM to stringResource(R.string.settings_theme_system),
+                        ThemeMode.LIGHT to stringResource(R.string.settings_theme_light),
+                        ThemeMode.DARK to stringResource(R.string.settings_theme_dark),
+                        ThemeMode.AMOLED to stringResource(R.string.settings_theme_amoled)
                     )
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        themeOptions.forEachIndexed { idx, (mode, label) ->
-                            SegmentedButton(
-                                selected = settings.themeMode == mode,
-                                onClick = { onSelectTheme(mode) },
-                                shape = SegmentedButtonDefaults.itemShape(idx, themeOptions.size),
-                                modifier = Modifier.testTag("theme_option_${mode.name.lowercase()}")
-                            ) {
-                                Text(label)
-                            }
-                        }
-                    }
+                    ThemeModeSelector(
+                        options = themeOptions,
+                        selectedMode = settings.themeMode,
+                        onSelectTheme = onSelectTheme
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    ThemeModeSummaryRow(themeMode = settings.themeMode)
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     HorizontalDivider(
                         thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
@@ -210,10 +227,10 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = if (dynamicColorSupported) {
-                                    stringResource(R.string.settings_dynamic_color_desc)
-                                } else {
-                                    stringResource(R.string.settings_dynamic_color_unsupported)
+                                text = when {
+                                    !dynamicColorSupported -> stringResource(R.string.settings_dynamic_color_unsupported)
+                                    settings.themeMode == ThemeMode.AMOLED -> stringResource(R.string.settings_dynamic_color_amoled_desc)
+                                    else -> stringResource(R.string.settings_dynamic_color_desc)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -231,7 +248,7 @@ fun SettingsScreen(
 
             // Diagnostics & Updates
             item(key = "updates_diagnostics") {
-                DiagnosticCard {
+                DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = "Diagnostics & Updates",
                         subtitle = "Data refresh and official GitHub releases",
@@ -311,7 +328,7 @@ fun SettingsScreen(
 
             // About, Licenses & Privacy
             item(key = "about_info") {
-                DiagnosticCard {
+                DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = stringResource(R.string.settings_info_section),
                         subtitle = "neverleftdevs · Apache License 2.0",
@@ -356,6 +373,7 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .animateItem()
                         .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -384,11 +402,17 @@ private fun SettingsActionRow(
     testTag: String,
     badgeText: String? = null
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .pressableScale(interactionSource)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick
+            )
             .minimumInteractiveComponentSize()
             .padding(vertical = 12.dp, horizontal = 4.dp)
             .testTag(testTag),
@@ -412,16 +436,33 @@ private fun SettingsActionRow(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                AnimatedContent(
+                    targetState = subtitle,
+                    transitionSpec = {
+                        fadeIn(tween(DeviceInfoMotion.DURATION_FAST_MS))
+                            .togetherWith(fadeOut(tween(DeviceInfoMotion.DURATION_FAST_MS)))
+                    },
+                    label = "settings_subtitle_transition"
+                ) { currentSubtitle ->
+                    Text(
+                        text = currentSubtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
-        if (badgeText != null) {
-            Spacer(modifier = Modifier.width(8.dp))
-            StatusPill(text = badgeText, tone = StatusTone.POSITIVE)
+        AnimatedVisibility(
+            visible = badgeText != null,
+            enter = fadeIn(tween(DeviceInfoMotion.DURATION_FAST_MS)),
+            exit = fadeOut(tween(DeviceInfoMotion.DURATION_FAST_MS))
+        ) {
+            badgeText?.let { badge ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    StatusPill(text = badge, tone = StatusTone.POSITIVE)
+                }
+            }
         }
         Spacer(modifier = Modifier.width(4.dp))
         Icon(
@@ -429,5 +470,134 @@ private fun SettingsActionRow(
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemeModeSelector(
+    options: List<Pair<ThemeMode, String>>,
+    selectedMode: ThemeMode,
+    onSelectTheme: (ThemeMode) -> Unit
+) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        if (maxWidth >= 520.dp) {
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                options.forEachIndexed { idx, (mode, label) ->
+                    SegmentedButton(
+                        selected = selectedMode == mode,
+                        onClick = { onSelectTheme(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(idx, options.size),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("theme_option_${mode.name.lowercase()}")
+                    ) {
+                        Text(
+                            text = label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        } else {
+            val rows = options.chunked(2)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                rows.forEach { rowOptions ->
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        rowOptions.forEachIndexed { idx, (mode, label) ->
+                            SegmentedButton(
+                                selected = selectedMode == mode,
+                                onClick = { onSelectTheme(mode) },
+                                shape = SegmentedButtonDefaults.itemShape(idx, rowOptions.size),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("theme_option_${mode.name.lowercase()}")
+                            ) {
+                                Text(
+                                    text = label,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeModeSummaryRow(themeMode: ThemeMode) {
+    val reducedMotion = rememberReducedMotionEnabled()
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    ) {
+        AnimatedContent(
+            targetState = themeMode,
+            transitionSpec = { DeviceInfoMotion.stateCrossFade(reducedMotion) },
+            label = "theme_mode_summary"
+        ) { mode ->
+            val description = when (mode) {
+                ThemeMode.SYSTEM -> "Follows Android system Light or Dark appearance automatically"
+                ThemeMode.LIGHT -> "Bright canvas with crisp cobalt accents and soft tinted cards"
+                ThemeMode.DARK -> "Elevated slate-charcoal dark surfaces for comfortable low-light viewing"
+                ThemeMode.AMOLED -> "Pure black (#000000) background with deep outlined surfaces for OLED displays"
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ThemeModeSwatch(mode = mode)
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeModeSwatch(mode: ThemeMode) {
+    val borderColor = MaterialTheme.colorScheme.outline
+    Surface(
+        shape = CircleShape,
+        border = BorderStroke(1.dp, borderColor),
+        color = BackgroundLight,
+        modifier = Modifier.size(16.dp)
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            when (mode) {
+                ThemeMode.SYSTEM -> {
+                    drawArc(
+                        color = BackgroundLight,
+                        startAngle = 90f,
+                        sweepAngle = 180f,
+                        useCenter = true
+                    )
+                    drawArc(
+                        color = BackgroundDark,
+                        startAngle = 270f,
+                        sweepAngle = 180f,
+                        useCenter = true
+                    )
+                }
+                ThemeMode.LIGHT -> drawCircle(color = BackgroundLight)
+                ThemeMode.DARK -> drawCircle(color = BackgroundDark)
+                ThemeMode.AMOLED -> drawCircle(color = BackgroundAmoled)
+            }
+        }
     }
 }

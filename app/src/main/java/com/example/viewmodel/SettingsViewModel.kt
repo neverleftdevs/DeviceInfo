@@ -6,8 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.repository.SettingsRepository
 import com.example.model.AppSettings
 import com.example.model.ThemeMode
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -15,11 +18,16 @@ class SettingsViewModel(
     private val repository: SettingsRepository
 ) : ViewModel() {
 
-    val settings: StateFlow<AppSettings> = repository.settingsFlow.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = AppSettings()
-    )
+    private val _hasLoadedSettings = MutableStateFlow(false)
+    val hasLoadedSettings: StateFlow<Boolean> = _hasLoadedSettings.asStateFlow()
+
+    val settings: StateFlow<AppSettings> = repository.settingsFlow
+        .onEach { _hasLoadedSettings.value = true }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = AppSettings()
+        )
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { repository.setThemeMode(mode) }

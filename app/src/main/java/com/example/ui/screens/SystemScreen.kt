@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,7 +28,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.example.model.SystemInfo
 import com.example.ui.components.ExpandableDiagnosticCard
 import com.example.ui.components.SpecRowItem
+import com.example.ui.theme.pressableScale
 
 @Composable
 fun SystemScreen(
@@ -54,11 +58,18 @@ fun SystemScreen(
     ) {
         // Dedicated Android Integrity Check Entry Card
         item(key = "integrity_entry") {
+            val integrityInteraction = remember { MutableInteractionSource() }
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .animateItem()
+                    .pressableScale(interactionSource = integrityInteraction)
                     .clip(MaterialTheme.shapes.extraLarge)
-                    .clickable(onClick = onNavigateToIntegrity)
+                    .clickable(
+                        interactionSource = integrityInteraction,
+                        indication = ripple(),
+                        onClick = onNavigateToIntegrity
+                    )
                     .minimumInteractiveComponentSize()
                     .testTag("system_integrity_card"),
                 shape = MaterialTheme.shapes.extraLarge,

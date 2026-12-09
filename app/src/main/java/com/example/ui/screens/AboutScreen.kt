@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,7 +40,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +62,7 @@ import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.MonoCaptionStyle
+import com.example.ui.theme.pressableScale
 
 object NeverleftLinks {
     const val ORGANIZATION_URL = "https://github.com/neverleftdevs"
@@ -116,7 +120,9 @@ fun AboutScreen(
             // Hero Developer & App Identity Card
             item(key = "hero_identity") {
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateItem(),
                     shape = MaterialTheme.shapes.extraLarge,
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -159,22 +165,24 @@ fun AboutScreen(
 
             // Build & Identity Details
             item(key = "build_details") {
-                DiagnosticCard {
+                DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = "Application Identity",
                         subtitle = "Developer & build metadata",
                         icon = Icons.Outlined.Info
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    val rows = listOf(
-                        SpecRow("Application", "DeviceInfo"),
-                        SpecRow("Developer / Organization", "neverleftdevs"),
-                        SpecRow("Version Name", BuildConfig.VERSION_NAME, isMonospace = true),
-                        SpecRow("Version Code", BuildConfig.VERSION_CODE.toString(), isMonospace = true),
-                        SpecRow("Package Name", BuildConfig.APPLICATION_ID, isMonospace = true),
-                        SpecRow("Build Type", BuildConfig.BUILD_TYPE, isMonospace = true),
-                        SpecRow("License", "Apache License 2.0")
-                    )
+                    val rows = remember {
+                        listOf(
+                            SpecRow("Application", "DeviceInfo"),
+                            SpecRow("Developer / Organization", "neverleftdevs"),
+                            SpecRow("Version Name", BuildConfig.VERSION_NAME, isMonospace = true),
+                            SpecRow("Version Code", BuildConfig.VERSION_CODE.toString(), isMonospace = true),
+                            SpecRow("Package Name", BuildConfig.APPLICATION_ID, isMonospace = true),
+                            SpecRow("Build Type", BuildConfig.BUILD_TYPE, isMonospace = true),
+                            SpecRow("License", "Apache License 2.0")
+                        )
+                    }
                     rows.forEachIndexed { idx, row ->
                         SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
                     }
@@ -183,7 +191,7 @@ fun AboutScreen(
 
             // Introduction & Purpose
             item(key = "about_content") {
-                DiagnosticCard {
+                DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = "About DeviceInfo",
                         subtitle = "Open-source native Android diagnostics",
@@ -206,7 +214,7 @@ fun AboutScreen(
 
             // GitHub Links
             item(key = "links") {
-                DiagnosticCard {
+                DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = "Project Links",
                         subtitle = "neverleftdevs on GitHub",
@@ -214,13 +222,15 @@ fun AboutScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    val links = listOf(
-                        Triple(Icons.Outlined.Groups, "neverleftdevs GitHub Organization", NeverleftLinks.ORGANIZATION_URL),
-                        Triple(Icons.Outlined.Code, "DeviceInfo Repository", NeverleftLinks.REPOSITORY_URL),
-                        Triple(Icons.Outlined.BugReport, "Report an Issue", NeverleftLinks.ISSUES_URL),
-                        Triple(Icons.Outlined.Lightbulb, "Request a Feature", NeverleftLinks.FEATURE_REQUESTS_URL),
-                        Triple(Icons.Outlined.Description, "Apache License 2.0", NeverleftLinks.LICENSE_URL)
-                    )
+                    val links = remember {
+                        listOf(
+                            Triple(Icons.Outlined.Groups, "neverleftdevs GitHub Organization", NeverleftLinks.ORGANIZATION_URL),
+                            Triple(Icons.Outlined.Code, "DeviceInfo Repository", NeverleftLinks.REPOSITORY_URL),
+                            Triple(Icons.Outlined.BugReport, "Report an Issue", NeverleftLinks.ISSUES_URL),
+                            Triple(Icons.Outlined.Lightbulb, "Request a Feature", NeverleftLinks.FEATURE_REQUESTS_URL),
+                            Triple(Icons.Outlined.Description, "Apache License 2.0", NeverleftLinks.LICENSE_URL)
+                        )
+                    }
                     links.forEachIndexed { idx, (icon, label, url) ->
                         ExternalLinkRow(
                             icon = icon,
@@ -241,7 +251,7 @@ fun AboutScreen(
 
             // Privacy Statement
             item(key = "privacy") {
-                DiagnosticCard {
+                DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = "Privacy Statement",
                         subtitle = "Local-first diagnostics",
@@ -258,22 +268,24 @@ fun AboutScreen(
 
             // Third-Party Acknowledgements
             item(key = "acknowledgements") {
-                DiagnosticCard {
+                DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = "Third-Party Acknowledgements",
                         subtitle = "Libraries & open-source components",
                         icon = Icons.Outlined.Description
                     )
                     Spacer(modifier = Modifier.height(10.dp))
-                    val libs = listOf(
-                        "Jetpack Compose & Material 3" to "UI toolkit & Material You components (Apache 2.0)",
-                        "AndroidX Navigation, Lifecycle & DataStore" to "Navigation, state lifecycle & preferences (Apache 2.0)",
-                        "Kotlin & Coroutines" to "Language runtime & structured concurrency (Apache 2.0)",
-                        "Shizuku API (RikkaApps)" to "Official Shizuku binder integration (MIT / Apache 2.0)",
-                        "Google Play Integrity API" to "Official Play Integrity SDK",
-                        "Retrofit, OkHttp & Moshi" to "GitHub Releases networking & JSON parsing (Apache 2.0)",
-                        "Space Grotesk, Plus Jakarta Sans & JetBrains Mono" to "Typography families (SIL OFL 1.1)"
-                    )
+                    val libs = remember {
+                        listOf(
+                            "Jetpack Compose & Material 3" to "UI toolkit & Material You components (Apache 2.0)",
+                            "AndroidX Navigation, Lifecycle & DataStore" to "Navigation, state lifecycle & preferences (Apache 2.0)",
+                            "Kotlin & Coroutines" to "Language runtime & structured concurrency (Apache 2.0)",
+                            "Shizuku API (RikkaApps)" to "Official Shizuku binder integration (MIT / Apache 2.0)",
+                            "Google Play Integrity API" to "Official Play Integrity SDK",
+                            "Retrofit, OkHttp & Moshi" to "GitHub Releases networking & JSON parsing (Apache 2.0)",
+                            "Space Grotesk, Plus Jakarta Sans & JetBrains Mono" to "Typography families (SIL OFL 1.1)"
+                        )
+                    }
                     libs.forEachIndexed { idx, (name, desc) ->
                         Column(modifier = Modifier.padding(vertical = 8.dp)) {
                             Text(
@@ -310,11 +322,17 @@ private fun ExternalLinkRow(
     onClick: () -> Unit,
     testTag: String
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .pressableScale(interactionSource)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick
+            )
             .minimumInteractiveComponentSize()
             .padding(vertical = 12.dp, horizontal = 4.dp)
             .testTag(testTag),

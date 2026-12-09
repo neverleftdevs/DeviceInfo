@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -38,6 +42,8 @@ import com.example.ui.components.NoticeBanner
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
+import com.example.ui.theme.DeviceInfoMotion
+import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.AccessStatusToneMapper
 
 private data class GuideStep(
@@ -49,9 +55,16 @@ private data class GuideStep(
 @Composable
 fun AdbStatusCard(
     adb: AdbInfo,
-    onCopy: (String, String) -> Unit
+    onCopy: (String, String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    DiagnosticCard(modifier = Modifier.testTag("access_adb_card")) {
+    val reducedMotion = rememberReducedMotionEnabled()
+
+    DiagnosticCard(
+        modifier = modifier
+            .animateContentSize(DeviceInfoMotion.expandSizeSpec())
+            .testTag("access_adb_card")
+    ) {
         SectionHeader(
             title = "ADB & Debugging",
             subtitle = "USB debugging state, authorization & properties",
@@ -70,44 +83,52 @@ fun AdbStatusCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        if (adb.usbDebuggingEnabled == false) {
-            Spacer(modifier = Modifier.height(12.dp))
-            NoticeBanner(
-                text = "USB debugging is currently disabled. Follow the USB Debugging Guide below if you need to configure wired ADB access.",
-                tone = StatusTone.CRITICAL,
-                icon = Icons.Outlined.Info,
-                modifier = Modifier.testTag("adb_disabled_empty_state")
-            )
+        AnimatedVisibility(
+            visible = adb.usbDebuggingEnabled == false,
+            enter = DeviceInfoMotion.bannerEnter(reducedMotion),
+            exit = DeviceInfoMotion.bannerExit(reducedMotion)
+        ) {
+            Column {
+                Spacer(modifier = Modifier.height(12.dp))
+                NoticeBanner(
+                    text = "USB debugging is currently disabled. Follow the USB Debugging Guide below if you need to configure wired ADB access.",
+                    tone = StatusTone.CRITICAL,
+                    icon = Icons.Outlined.Info,
+                    modifier = Modifier.testTag("adb_disabled_empty_state")
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        val baseRows = listOf(
-            SpecRow(
-                label = "USB Debugging Toggle",
-                value = when (adb.usbDebuggingEnabled) {
-                    true -> "Enabled"
-                    false -> "Disabled"
-                    null -> "Restricted / Unavailable"
-                },
-                note = "System setting toggle only; does not prove a computer is connected",
-                tone = AccessStatusToneMapper.mapUsbDebuggingToggleTone(adb.usbDebuggingEnabled)
-            ),
-            SpecRow(
-                label = "Authorized USB Connection",
-                value = adb.usbConnectionSummary,
-                tone = AccessStatusToneMapper.mapAdbTone(adb.authorizationState)
-            ),
-            SpecRow(
-                label = "Developer Options",
-                value = when (adb.developerOptionsEnabled) {
-                    true -> "Enabled"
-                    false -> "Disabled"
-                    null -> "Restricted / Unavailable"
-                },
-                tone = AccessStatusToneMapper.mapDeveloperOptionsTone(adb.developerOptionsEnabled)
-            )
-        ) + adb.adbProperties
+        val baseRows = remember(adb) {
+            listOf(
+                SpecRow(
+                    label = "USB Debugging Toggle",
+                    value = when (adb.usbDebuggingEnabled) {
+                        true -> "Enabled"
+                        false -> "Disabled"
+                        null -> "Restricted / Unavailable"
+                    },
+                    note = "System setting toggle only; does not prove a computer is connected",
+                    tone = AccessStatusToneMapper.mapUsbDebuggingToggleTone(adb.usbDebuggingEnabled)
+                ),
+                SpecRow(
+                    label = "Authorized USB Connection",
+                    value = adb.usbConnectionSummary,
+                    tone = AccessStatusToneMapper.mapAdbTone(adb.authorizationState)
+                ),
+                SpecRow(
+                    label = "Developer Options",
+                    value = when (adb.developerOptionsEnabled) {
+                        true -> "Enabled"
+                        false -> "Disabled"
+                        null -> "Restricted / Unavailable"
+                    },
+                    tone = AccessStatusToneMapper.mapDeveloperOptionsTone(adb.developerOptionsEnabled)
+                )
+            ) + adb.adbProperties
+        }
 
         baseRows.forEachIndexed { idx, row ->
             SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < baseRows.lastIndex)
@@ -132,11 +153,17 @@ fun AdbStatusCard(
 @Composable
 fun UsbDebuggingGuideCard(
     adb: AdbInfo,
-    onOpenUsbDebuggingSettings: () -> Unit
+    onOpenUsbDebuggingSettings: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val reducedMotion = rememberReducedMotionEnabled()
     val (pillText, pillTone) = AccessStatusToneMapper.mapUsbGuideBadge(adb)
 
-    DiagnosticCard(modifier = Modifier.testTag("access_usb_debugging_guide_card")) {
+    DiagnosticCard(
+        modifier = modifier
+            .animateContentSize(DeviceInfoMotion.expandSizeSpec())
+            .testTag("access_usb_debugging_guide_card")
+    ) {
         SectionHeader(
             title = "USB Debugging Guide",
             subtitle = "Wired ADB setup & RSA trust",
@@ -150,19 +177,25 @@ fun UsbDebuggingGuideCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        if (adb.developerOptionsEnabled == false || adb.usbDebuggingEnabled == false) {
-            Spacer(modifier = Modifier.height(12.dp))
-            val emptyMessage = if (adb.developerOptionsEnabled == false) {
-                "Developer options are currently disabled. Unlock Build number in About phone first before enabling USB debugging."
-            } else {
-                "USB debugging is currently turned off. Follow the steps below to enable wired debugging when needed."
+        AnimatedVisibility(
+            visible = adb.developerOptionsEnabled == false || adb.usbDebuggingEnabled == false,
+            enter = DeviceInfoMotion.bannerEnter(reducedMotion),
+            exit = DeviceInfoMotion.bannerExit(reducedMotion)
+        ) {
+            Column {
+                Spacer(modifier = Modifier.height(12.dp))
+                val emptyMessage = if (adb.developerOptionsEnabled == false) {
+                    "Developer options are currently disabled. Unlock Build number in About phone first before enabling USB debugging."
+                } else {
+                    "USB debugging is currently turned off. Follow the steps below to enable wired debugging when needed."
+                }
+                NoticeBanner(
+                    text = emptyMessage,
+                    tone = StatusTone.CRITICAL,
+                    icon = Icons.Outlined.Info,
+                    modifier = Modifier.testTag("usb_guide_empty_state")
+                )
             }
-            NoticeBanner(
-                text = emptyMessage,
-                tone = StatusTone.CRITICAL,
-                icon = Icons.Outlined.Info,
-                modifier = Modifier.testTag("usb_guide_empty_state")
-            )
         }
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -199,42 +232,50 @@ fun UsbDebuggingGuideCard(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        if (adb.developerOptionsEnabled == false) {
-            FilledTonalButton(
-                onClick = onOpenUsbDebuggingSettings,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .testTag("open_usb_debugging_settings_button")
-            ) {
-                Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Open About Phone Settings")
+        AnimatedContent(
+            targetState = adb.developerOptionsEnabled == false,
+            transitionSpec = { DeviceInfoMotion.stateCrossFade(reducedMotion) },
+            label = "usb_guide_action_button"
+        ) { needsDevUnlock ->
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (needsDevUnlock) {
+                    FilledTonalButton(
+                        onClick = onOpenUsbDebuggingSettings,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("open_usb_debugging_settings_button")
+                    ) {
+                        Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Open About Phone Settings")
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Opens About phone so you can tap Build number 7 times.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Button(
+                        onClick = onOpenUsbDebuggingSettings,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("open_usb_debugging_settings_button")
+                    ) {
+                        Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Open Developer Options")
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Opens Android Developer options to toggle USB debugging or revoke authorizations.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Opens About phone so you can tap Build number 7 times.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else {
-            Button(
-                onClick = onOpenUsbDebuggingSettings,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .testTag("open_usb_debugging_settings_button")
-            ) {
-                Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Open Developer Options")
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Opens Android Developer options to toggle USB debugging or revoke authorizations.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }

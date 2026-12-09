@@ -111,25 +111,41 @@ fun HardwareScreen(
 
         if (selectedFilter == HardwareFilter.ALL || selectedFilter == HardwareFilter.CPU) {
             item(key = "cpu_card") {
-                CpuSectionCard(cpu = hardware.cpu, onCopy = onCopy)
+                CpuSectionCard(
+                    cpu = hardware.cpu,
+                    onCopy = onCopy,
+                    modifier = Modifier.animateItem()
+                )
             }
         }
 
         if (selectedFilter == HardwareFilter.ALL || selectedFilter == HardwareFilter.GPU) {
             item(key = "gpu_card") {
-                GpuSectionCard(gpu = hardware.gpu, onCopy = onCopy)
+                GpuSectionCard(
+                    gpu = hardware.gpu,
+                    onCopy = onCopy,
+                    modifier = Modifier.animateItem()
+                )
             }
         }
 
         if (selectedFilter == HardwareFilter.ALL || selectedFilter == HardwareFilter.RAM) {
             item(key = "ram_card") {
-                RamSectionCard(ram = hardware.ram, onCopy = onCopy)
+                RamSectionCard(
+                    ram = hardware.ram,
+                    onCopy = onCopy,
+                    modifier = Modifier.animateItem()
+                )
             }
         }
 
         if (selectedFilter == HardwareFilter.ALL || selectedFilter == HardwareFilter.DISPLAY) {
             item(key = "display_card") {
-                DisplaySectionCard(display = hardware.display, onCopy = onCopy)
+                DisplaySectionCard(
+                    display = hardware.display,
+                    onCopy = onCopy,
+                    modifier = Modifier.animateItem()
+                )
             }
         }
 
@@ -140,7 +156,8 @@ fun HardwareScreen(
                     filteredSensors = filteredSensors,
                     sensorQuery = sensorQuery,
                     onSensorQueryChange = { sensorQuery = it },
-                    onCopy = onCopy
+                    onCopy = onCopy,
+                    modifier = Modifier.animateItem()
                 )
             }
         }
@@ -150,8 +167,12 @@ fun HardwareScreen(
 }
 
 @Composable
-private fun CpuSectionCard(cpu: CpuInfo, onCopy: (String, String) -> Unit) {
-    DiagnosticCard(modifier = Modifier.testTag("hardware_cpu_card")) {
+private fun CpuSectionCard(
+    cpu: CpuInfo,
+    onCopy: (String, String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    DiagnosticCard(modifier = modifier.testTag("hardware_cpu_card")) {
         SectionHeader(
             title = "CPU",
             subtitle = cpu.processorModel,
@@ -162,21 +183,23 @@ private fun CpuSectionCard(cpu: CpuInfo, onCopy: (String, String) -> Unit) {
         )
         Spacer(modifier = Modifier.height(10.dp))
 
-        val rows = buildList {
-            add(SpecRow("Processor Model", cpu.processorModel))
-            cpu.socManufacturer?.let { add(SpecRow("SoC Manufacturer", it)) }
-            cpu.socModel?.let { add(SpecRow("SoC Model", it, isMonospace = true)) }
-            add(SpecRow("Architecture", cpu.architecture, isMonospace = true))
-            add(
-                SpecRow(
-                    "Supported ABIs",
-                    cpu.supportedAbis.joinToString(", ").ifBlank { "Unavailable" },
-                    isMonospace = true
+        val rows = remember(cpu) {
+            buildList {
+                add(SpecRow("Processor Model", cpu.processorModel))
+                cpu.socManufacturer?.let { add(SpecRow("SoC Manufacturer", it)) }
+                cpu.socModel?.let { add(SpecRow("SoC Model", it, isMonospace = true)) }
+                add(SpecRow("Architecture", cpu.architecture, isMonospace = true))
+                add(
+                    SpecRow(
+                        "Supported ABIs",
+                        cpu.supportedAbis.joinToString(", ").ifBlank { "Unavailable" },
+                        isMonospace = true
+                    )
                 )
-            )
-            add(SpecRow("CPU Cores", cpu.coreCount.toString(), isMonospace = true))
-            add(SpecRow("Hardware", cpu.hardware, isMonospace = true))
-            cpu.governor?.let { add(SpecRow("Scaling Governor", it, isMonospace = true)) }
+                add(SpecRow("CPU Cores", cpu.coreCount.toString(), isMonospace = true))
+                add(SpecRow("Hardware", cpu.hardware, isMonospace = true))
+                cpu.governor?.let { add(SpecRow("Scaling Governor", it, isMonospace = true)) }
+            }
         }
         rows.forEachIndexed { idx, row ->
             SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
@@ -241,8 +264,12 @@ private fun CpuSectionCard(cpu: CpuInfo, onCopy: (String, String) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GpuSectionCard(gpu: GpuInfo, onCopy: (String, String) -> Unit) {
-    DiagnosticCard(modifier = Modifier.testTag("hardware_gpu_card")) {
+private fun GpuSectionCard(
+    gpu: GpuInfo,
+    onCopy: (String, String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    DiagnosticCard(modifier = modifier.testTag("hardware_gpu_card")) {
         SectionHeader(
             title = "GPU & Graphics",
             subtitle = gpu.renderer,
@@ -256,18 +283,20 @@ private fun GpuSectionCard(gpu: GpuInfo, onCopy: (String, String) -> Unit) {
         )
         Spacer(modifier = Modifier.height(10.dp))
 
-        val rows = buildList {
-            add(SpecRow("GPU Renderer", gpu.renderer))
-            add(SpecRow("GPU Vendor", gpu.vendor))
-            add(SpecRow("OpenGL ES Version", gpu.openGlEsVersion, isMonospace = true))
-            gpu.glslVersion?.let { add(SpecRow("GLSL Version", it, isMonospace = true)) }
-            gpu.maxTextureSize?.let { add(SpecRow("Max Texture Size", "${it} × ${it} px", isMonospace = true)) }
-            add(
-                SpecRow(
-                    "Vulkan Support",
-                    gpu.vulkanLevel ?: if (gpu.vulkanSupported) "Supported" else "Not Supported"
+        val rows = remember(gpu) {
+            buildList {
+                add(SpecRow("GPU Renderer", gpu.renderer))
+                add(SpecRow("GPU Vendor", gpu.vendor))
+                add(SpecRow("OpenGL ES Version", gpu.openGlEsVersion, isMonospace = true))
+                gpu.glslVersion?.let { add(SpecRow("GLSL Version", it, isMonospace = true)) }
+                gpu.maxTextureSize?.let { add(SpecRow("Max Texture Size", "${it} × ${it} px", isMonospace = true)) }
+                add(
+                    SpecRow(
+                        "Vulkan Support",
+                        gpu.vulkanLevel ?: if (gpu.vulkanSupported) "Supported" else "Not Supported"
+                    )
                 )
-            )
+            }
         }
         rows.forEachIndexed { idx, row ->
             SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
@@ -297,8 +326,12 @@ private fun GpuSectionCard(gpu: GpuInfo, onCopy: (String, String) -> Unit) {
 }
 
 @Composable
-private fun RamSectionCard(ram: RamInfo, onCopy: (String, String) -> Unit) {
-    DiagnosticCard(modifier = Modifier.testTag("hardware_ram_card")) {
+private fun RamSectionCard(
+    ram: RamInfo,
+    onCopy: (String, String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    DiagnosticCard(modifier = modifier.testTag("hardware_ram_card")) {
         SectionHeader(
             title = "Memory (RAM)",
             subtitle = "${FormatUtils.formatBytesBinary(ram.usedBytes)} used of ${FormatUtils.formatBytesBinary(ram.totalBytes)}",
@@ -324,12 +357,14 @@ private fun RamSectionCard(ram: RamInfo, onCopy: (String, String) -> Unit) {
                 size = 92.dp
             )
             Column(modifier = Modifier.weight(1f)) {
-                val rows = listOf(
-                    SpecRow("Total RAM", FormatUtils.formatBytesBinary(ram.totalBytes), isMonospace = true),
-                    SpecRow("Used RAM", FormatUtils.formatBytesBinary(ram.usedBytes), isMonospace = true),
-                    SpecRow("Available RAM", FormatUtils.formatBytesBinary(ram.availableBytes), isMonospace = true),
-                    SpecRow("Low-Mem Threshold", FormatUtils.formatBytesBinary(ram.thresholdBytes), isMonospace = true)
-                )
+                val rows = remember(ram) {
+                    listOf(
+                        SpecRow("Total RAM", FormatUtils.formatBytesBinary(ram.totalBytes), isMonospace = true),
+                        SpecRow("Used RAM", FormatUtils.formatBytesBinary(ram.usedBytes), isMonospace = true),
+                        SpecRow("Available RAM", FormatUtils.formatBytesBinary(ram.availableBytes), isMonospace = true),
+                        SpecRow("Low-Mem Threshold", FormatUtils.formatBytesBinary(ram.thresholdBytes), isMonospace = true)
+                    )
+                }
                 rows.forEachIndexed { idx, row ->
                     SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
                 }
@@ -340,8 +375,12 @@ private fun RamSectionCard(ram: RamInfo, onCopy: (String, String) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DisplaySectionCard(display: DisplayInfo, onCopy: (String, String) -> Unit) {
-    DiagnosticCard(modifier = Modifier.testTag("hardware_display_card")) {
+private fun DisplaySectionCard(
+    display: DisplayInfo,
+    onCopy: (String, String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    DiagnosticCard(modifier = modifier.testTag("hardware_display_card")) {
         SectionHeader(
             title = "Display",
             subtitle = "${display.resolutionPx} · ${FormatUtils.formatRefreshRate(display.refreshRateHz)}",
@@ -355,54 +394,56 @@ private fun DisplaySectionCard(display: DisplayInfo, onCopy: (String, String) ->
         )
         Spacer(modifier = Modifier.height(10.dp))
 
-        val rows = buildList {
-            add(SpecRow("Screen Resolution", "${display.resolutionPx} px", isMonospace = true))
-            add(
-                SpecRow(
-                    "Pixel Density",
-                    "${display.densityDpi} dpi (${display.densityBucket})",
-                    isMonospace = true
-                )
-            )
-            add(SpecRow("Active Refresh Rate", FormatUtils.formatRefreshRate(display.refreshRateHz), isMonospace = true))
-            if (display.supportedRefreshRates.size > 1) {
+        val rows = remember(display) {
+            buildList {
+                add(SpecRow("Screen Resolution", "${display.resolutionPx} px", isMonospace = true))
                 add(
                     SpecRow(
-                        "Supported Refresh Rates",
-                        display.supportedRefreshRates.joinToString(", ") { FormatUtils.formatRefreshRate(it) },
+                        "Pixel Density",
+                        "${display.densityDpi} dpi (${display.densityBucket})",
                         isMonospace = true
                     )
                 )
+                add(SpecRow("Active Refresh Rate", FormatUtils.formatRefreshRate(display.refreshRateHz), isMonospace = true))
+                if (display.supportedRefreshRates.size > 1) {
+                    add(
+                        SpecRow(
+                            "Supported Refresh Rates",
+                            display.supportedRefreshRates.joinToString(", ") { FormatUtils.formatRefreshRate(it) },
+                            isMonospace = true
+                        )
+                    )
+                }
+                add(
+                    SpecRow(
+                        "Physical Density (X × Y)",
+                        String.format(Locale.US, "%.1f × %.1f dpi", display.xdpi, display.ydpi),
+                        isMonospace = true
+                    )
+                )
+                add(
+                    SpecRow(
+                        "Estimated Display Size",
+                        display.diagonalInches?.let {
+                            String.format(Locale.US, "%.2f inches diagonal", it)
+                        } ?: "Unavailable"
+                    )
+                )
+                add(
+                    SpecRow(
+                        "Wide Color Gamut",
+                        if (display.wideColorGamut) "Supported" else "Standard sRGB"
+                    )
+                )
+                add(
+                    SpecRow(
+                        "HDR Capabilities",
+                        if (display.hdrCapabilities.isNotEmpty()) display.hdrCapabilities.joinToString(", ")
+                        else if (display.hdrSupported) "HDR Supported"
+                        else "Not Supported"
+                    )
+                )
             }
-            add(
-                SpecRow(
-                    "Physical Density (X × Y)",
-                    String.format(Locale.US, "%.1f × %.1f dpi", display.xdpi, display.ydpi),
-                    isMonospace = true
-                )
-            )
-            add(
-                SpecRow(
-                    "Estimated Display Size",
-                    display.diagonalInches?.let {
-                        String.format(Locale.US, "%.2f inches diagonal", it)
-                    } ?: "Unavailable"
-                )
-            )
-            add(
-                SpecRow(
-                    "Wide Color Gamut",
-                    if (display.wideColorGamut) "Supported" else "Standard sRGB"
-                )
-            )
-            add(
-                SpecRow(
-                    "HDR Capabilities",
-                    if (display.hdrCapabilities.isNotEmpty()) display.hdrCapabilities.joinToString(", ")
-                    else if (display.hdrSupported) "HDR Supported"
-                    else "Not Supported"
-                )
-            )
         }
         rows.forEachIndexed { idx, row ->
             SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)

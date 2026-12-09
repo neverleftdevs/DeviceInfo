@@ -32,11 +32,13 @@
     <!-- Settings -->
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
-    <string name="settings_theme_system">Follow System</string>
+    <string name="settings_theme_system">System Default</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_amoled">AMOLED Black</string>
     <string name="settings_dynamic_color">Dynamic Colour (Material You)</string>
     <string name="settings_dynamic_color_desc">Match interface palette to your wallpaper on Android 12+</string>
+    <string name="settings_dynamic_color_amoled_desc">Match accent palette to your wallpaper on Android 12+ while keeping pure black OLED backgrounds</string>
     <string name="settings_dynamic_color_unsupported">Requires Android 12 (API 31) or higher</string>
     <string name="settings_diagnostics">Diagnostics</string>
     <string name="settings_refresh_all">Refresh all device data</string>
@@ -62,6 +64,11 @@
     <!-- Integrity -->
     <string name="integrity_disclaimer">Integrity indicators are informational diagnostics. A single failed, restricted, or unconfigured check does not mean a device is compromised.</string>
     <string name="play_integrity_not_configured_hint">Play Integrity verdict verification requires a Google Cloud Project Number configured in Play Console and a backend verification server. Locally decoded tokens are never treated as verified verdicts.</string>
+    <string name="integrity_run_check">Run Integrity Check</string>
+    <string name="integrity_rerun_check">Re-run Check</string>
+    <string name="integrity_running">Checking…</string>
+    <string name="integrity_retry_check">Retry Check</string>
+    <string name="integrity_error_note">An API or runtime error prevented diagnostics from completing. This is an execution error, not a failed device integrity verdict.</string>
 
     <!-- Updates -->
     <string name="update_source_label">Official GitHub Releases (neverleftdevs/DeviceInfo)</string>

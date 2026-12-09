@@ -1,56 +1,55 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.GppMaybe
-import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.model.IntegrityCheckItem
-import com.example.model.IntegrityCheckOutcome
 import com.example.model.IntegrityReport
 import com.example.model.StatusTone
-import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.NoticeBanner
-import com.example.ui.components.SectionHeader
-import com.example.ui.components.StatusColorsFor
-import com.example.ui.components.StatusPill
-import com.example.ui.theme.MonoCaptionStyle
-import com.example.ui.theme.MonoValueStyle
-import com.example.util.FormatUtils
+import com.example.ui.components.amoledCardBorder
+import com.example.ui.theme.DeviceInfoMotion
+import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.viewmodel.IntegrityUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,6 +60,10 @@ fun IntegrityScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val reducedMotion = rememberReducedMotionEnabled()
+    val isChecking = uiState is IntegrityUiState.Loading ||
+        (uiState is IntegrityUiState.Ready && uiState.isRefreshing)
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -80,12 +83,26 @@ fun IntegrityScreen(
                 actions = {
                     IconButton(
                         onClick = onRefresh,
+                        enabled = !isChecking,
                         modifier = Modifier.testTag("integrity_refresh_button")
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Refresh,
-                            contentDescription = stringResource(R.string.action_refresh)
-                        )
+                        AnimatedContent(
+                            targetState = isChecking,
+                            transitionSpec = { DeviceInfoMotion.iconSwapTransform(reducedMotion) },
+                            label = "integrity_topbar_refresh"
+                        ) { checking ->
+                            if (checking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = stringResource(R.string.action_refresh)
+                                )
+                            }
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -94,271 +111,270 @@ fun IntegrityScreen(
             )
         }
     ) { innerPadding ->
-        when (uiState) {
-            is IntegrityUiState.Loading -> {
-                Box(
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            AnimatedVisibility(
+                visible = uiState is IntegrityUiState.Ready && uiState.isRefreshing,
+                enter = DeviceInfoMotion.bannerEnter(reducedMotion),
+                exit = DeviceInfoMotion.bannerExit(reducedMotion)
+            ) {
+                LinearProgressIndicator(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator()
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "Running integrity diagnostics...",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-            is IntegrityUiState.Error -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    NoticeBanner(
-                        text = uiState.message,
-                        tone = StatusTone.CRITICAL,
-                        icon = Icons.Outlined.GppMaybe
-                    )
-                }
-            }
-            is IntegrityUiState.Ready -> {
-                IntegrityReportContent(
-                    report = uiState.report,
-                    modifier = Modifier.padding(innerPadding)
+                        .fillMaxWidth()
+                        .testTag("integrity_refreshing_indicator")
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun IntegrityReportContent(
-    report: IntegrityReport,
-    modifier: Modifier = Modifier
-) {
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("integrity_report_list"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Diagnostic Summary Strip
-        item(key = "summary") {
-            DiagnosticCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                SectionHeader(
-                    title = "Diagnostic Summary",
-                    subtitle = "Checked ${FormatUtils.formatTimestamp(report.checkedAtMillis)}",
-                    icon = Icons.Outlined.VerifiedUser
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SummaryMetricTile("Passed", report.passedCount, StatusTone.POSITIVE, Modifier.weight(1f))
-                    SummaryMetricTile("Caution", report.warningCount, StatusTone.WARNING, Modifier.weight(1f))
-                    SummaryMetricTile("Failed", report.failedCount, StatusTone.CRITICAL, Modifier.weight(1f))
-                    SummaryMetricTile("N/A", report.unavailableCount, StatusTone.NEUTRAL, Modifier.weight(1f))
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                NoticeBanner(
-                    text = stringResource(R.string.integrity_disclaimer),
-                    tone = StatusTone.INFO,
-                    icon = Icons.Outlined.Info
-                )
-            }
-        }
-
-        // Device Integrity Checks
-        item(key = "device_integrity") {
-            DiagnosticCard(modifier = Modifier.testTag("device_integrity_card")) {
-                SectionHeader(
-                    title = "Device Integrity",
-                    subtitle = "Local firmware, patch & boot state indicators",
-                    icon = Icons.Outlined.Policy
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                report.deviceChecks.forEachIndexed { index, item ->
-                    IntegrityCheckRow(item = item)
-                    if (index < report.deviceChecks.lastIndex) {
-                        HorizontalDivider(
-                            thickness = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                            modifier = Modifier.padding(vertical = 12.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        // Google Play Integrity API Section
-        item(key = "play_integrity") {
-            val pi = report.playIntegrity
-            val headerTone = when {
-                !pi.apiAvailable -> StatusTone.NEUTRAL
-                !pi.serverVerificationConfigured -> StatusTone.INFO
-                pi.tokenAcquired -> StatusTone.INFO
-                else -> StatusTone.WARNING
             }
 
-            DiagnosticCard(modifier = Modifier.testTag("play_integrity_card")) {
-                SectionHeader(
-                    title = "Google Play Integrity API",
-                    subtitle = "Official Play Integrity verdict status",
-                    icon = Icons.Outlined.VerifiedUser,
-                    trailing = {
-                        StatusPill(
-                            text = if (pi.serverVerificationConfigured) "Configured" else "Not Configured",
-                            tone = headerTone
-                        )
-                    }
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = pi.statusHeadline,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = pi.statusExplanation,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-
-                pi.verdicts.forEachIndexed { idx, verdict ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(
+            AnimatedContent(
+                targetState = uiState::class,
+                transitionSpec = { DeviceInfoMotion.stateCrossFade(reducedMotion) },
+                label = "integrity_ui_state_transition"
+            ) { stateClass ->
+                when (stateClass) {
+                    IntegrityUiState.Initial::class -> {
+                        val initialVerdict = IntegrityUiMapper.resolveOverallVerdict(IntegrityUiState.Initial)
+                        LazyColumn(
                             modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 10.dp)
+                                .fillMaxSize()
+                                .testTag("integrity_initial_state"),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            Text(
-                                text = verdict.name,
-                                style = MonoValueStyle,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = verdict.detail,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            item(key = "overview") {
+                                IntegrityOverviewPanel(
+                                    verdict = initialVerdict,
+                                    report = null,
+                                    isChecking = false,
+                                    onRunCheck = onRefresh
+                                )
+                            }
+                            item(key = "initial_hint") {
+                                Surface(
+                                    shape = MaterialTheme.shapes.large,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = amoledCardBorder(),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(20.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Security,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Text(
+                                            text = "Ready to Evaluate Integrity",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "Checks inspect Verified Boot, Bootloader Lock, firmware build tags, Security Patch level, Mainline Play System Update, and Play Integrity API availability.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Spacer(modifier = Modifier.height(14.dp))
+                                        Button(
+                                            onClick = onRefresh,
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("integrity_initial_run_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.PlayArrow,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(stringResource(R.string.integrity_run_check))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    IntegrityUiState.Loading::class -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp)
+                                .testTag("integrity_loading_state"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                CircularProgressIndicator()
+                                Text(
+                                    text = "Running integrity diagnostics…",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Inspecting Verified Boot, firmware build indicators, security patches, and Play Integrity.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+
+                    IntegrityUiState.Error::class -> {
+                        val errorState = uiState as? IntegrityUiState.Error
+                        val errorVerdict = IntegrityUiMapper.resolveOverallVerdict(
+                            errorState ?: IntegrityUiState.Error("Unable to complete integrity check.")
+                        )
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("integrity_error_state"),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            item(key = "overview") {
+                                IntegrityOverviewPanel(
+                                    verdict = errorVerdict,
+                                    report = null,
+                                    isChecking = false,
+                                    onRunCheck = onRefresh
+                                )
+                            }
+                            item(key = "error_panel") {
+                                Surface(
+                                    shape = MaterialTheme.shapes.large,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = amoledCardBorder(),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(18.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        NoticeBanner(
+                                            text = errorState?.message ?: "Unable to complete integrity check.",
+                                            tone = StatusTone.CRITICAL,
+                                            icon = Icons.Outlined.GppMaybe
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.integrity_error_note),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Button(
+                                            onClick = onRefresh,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("integrity_retry_button")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Refresh,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(stringResource(R.string.integrity_retry_check))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        val readyState = uiState as? IntegrityUiState.Ready
+                        if (readyState != null) {
+                            IntegrityReportDashboard(
+                                report = readyState.report,
+                                isChecking = readyState.isRefreshing,
+                                onRunCheck = onRefresh
                             )
                         }
-                        OutcomeBadge(verdict.outcome)
-                    }
-                    if (idx < pi.verdicts.lastIndex) {
-                        HorizontalDivider(
-                            thickness = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                        )
                     }
                 }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                NoticeBanner(
-                    text = stringResource(R.string.play_integrity_not_configured_hint),
-                    tone = StatusTone.NEUTRAL,
-                    icon = Icons.Outlined.Info
-                )
             }
         }
-
-        item { Spacer(modifier = Modifier.height(16.dp)) }
     }
 }
 
 @Composable
-private fun SummaryMetricTile(
-    label: String,
-    count: Int,
-    tone: StatusTone,
-    modifier: Modifier = Modifier
+private fun IntegrityReportDashboard(
+    report: IntegrityReport,
+    isChecking: Boolean,
+    onRunCheck: () -> Unit
 ) {
-    val (accent, container, onContainer) = StatusColorsFor(tone)
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = container
+    val verdict = remember(report) { IntegrityUiMapper.resolveReportVerdict(report) }
+    val groups = remember(report.deviceChecks) {
+        IntegrityUiMapper.groupDeviceChecks(report.deviceChecks)
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("integrity_report_list"),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.headlineSmall,
-                color = accent,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = onContainer
+        item(key = "overview") {
+            IntegrityOverviewPanel(
+                verdict = verdict,
+                report = report,
+                isChecking = isChecking,
+                onRunCheck = onRunCheck,
+                modifier = Modifier.animateItem()
             )
         }
-    }
-}
 
-@Composable
-private fun IntegrityCheckRow(item: IntegrityCheckItem) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 10.dp)
-            ) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = item.value,
-                    style = MonoCaptionStyle,
-                    color = MaterialTheme.colorScheme.primary
+        if (groups.deviceChecks.isNotEmpty()) {
+            item(key = "device_integrity") {
+                IntegrityGroupCard(
+                    title = "Device Integrity",
+                    subtitle = "Verified Boot state and bootloader lock indicators",
+                    icon = Icons.Outlined.Policy,
+                    checks = groups.deviceChecks,
+                    testTag = "device_integrity_card",
+                    modifier = Modifier.animateItem()
                 )
             }
-            OutcomeBadge(item.outcome)
         }
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = item.detail,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
 
-@Composable
-private fun OutcomeBadge(outcome: IntegrityCheckOutcome) {
-    val (label, tone) = when (outcome) {
-        IntegrityCheckOutcome.PASSED -> "Passed" to StatusTone.POSITIVE
-        IntegrityCheckOutcome.WARNING -> "Caution" to StatusTone.WARNING
-        IntegrityCheckOutcome.FAILED -> "Failed" to StatusTone.CRITICAL
-        IntegrityCheckOutcome.UNAVAILABLE -> "Unavailable" to StatusTone.NEUTRAL
-        IntegrityCheckOutcome.NOT_CONFIGURED -> "Not Configured" to StatusTone.INFO
+        if (groups.systemChecks.isNotEmpty()) {
+            item(key = "system_integrity") {
+                IntegrityGroupCard(
+                    title = "System Integrity",
+                    subtitle = "Firmware build tags, security patch level & Mainline module",
+                    icon = Icons.Outlined.Build,
+                    checks = groups.systemChecks,
+                    testTag = "system_integrity_card",
+                    modifier = Modifier.animateItem()
+                )
+            }
+        }
+
+        item(key = "play_integrity") {
+            GooglePlayIntegrityCard(
+                playIntegrity = report.playIntegrity,
+                playProtectCheck = groups.playProtectCheck,
+                modifier = Modifier.animateItem()
+            )
+        }
+
+        item { Spacer(modifier = Modifier.height(12.dp)) }
     }
-    StatusPill(text = label, tone = tone)
 }

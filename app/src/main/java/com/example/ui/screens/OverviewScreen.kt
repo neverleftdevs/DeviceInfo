@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +38,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,7 +58,11 @@ import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
+import com.example.ui.components.amoledCardBorder
+import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.MonoCaptionStyle
+import com.example.ui.theme.pressableScale
+import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.FormatUtils
 
 @Composable
@@ -70,6 +78,7 @@ fun OverviewScreen(
     modifier: Modifier = Modifier
 ) {
     val overview = snapshot.overview
+    val reducedMotion = rememberReducedMotionEnabled()
 
     LazyColumn(
         modifier = modifier
@@ -83,6 +92,7 @@ fun OverviewScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .animateItem()
                     .testTag("overview_hero_card"),
                 shape = MaterialTheme.shapes.extraLarge,
                 colors = CardDefaults.cardColors(
@@ -161,7 +171,7 @@ fun OverviewScreen(
 
         // Live Resource Gauges
         item(key = "gauges") {
-            DiagnosticCard {
+            DiagnosticCard(modifier = Modifier.animateItem()) {
                 SectionHeader(
                     title = "Live Telemetry",
                     subtitle = "Updated ${FormatUtils.formatTimestamp(snapshot.lastUpdatedMillis)}"
@@ -235,11 +245,17 @@ fun OverviewScreen(
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
+            val integrityInteraction = remember { MutableInteractionSource() }
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .pressableScale(interactionSource = integrityInteraction)
                     .clip(MaterialTheme.shapes.large)
-                    .clickable(onClick = onNavigateToIntegrity)
+                    .clickable(
+                        interactionSource = integrityInteraction,
+                        indication = ripple(),
+                        onClick = onNavigateToIntegrity
+                    )
                     .minimumInteractiveComponentSize()
                     .testTag("overview_integrity_banner"),
                 shape = MaterialTheme.shapes.large,
@@ -286,17 +302,28 @@ fun OverviewScreen(
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
+            val exportInteraction = remember { MutableInteractionSource() }
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .pressableScale(
+                        interactionSource = exportInteraction,
+                        enabled = !isExportingReport
+                    )
                     .clip(MaterialTheme.shapes.large)
-                    .clickable(enabled = !isExportingReport, onClick = onExportReportPdf)
+                    .clickable(
+                        interactionSource = exportInteraction,
+                        indication = ripple(),
+                        enabled = !isExportingReport,
+                        onClick = onExportReportPdf
+                    )
                     .minimumInteractiveComponentSize()
                     .testTag("overview_export_pdf_card"),
                 shape = MaterialTheme.shapes.large,
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                )
+                ),
+                border = amoledCardBorder()
             ) {
                 Row(
                     modifier = Modifier
@@ -322,28 +349,40 @@ fun OverviewScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            Text(
-                                text = if (isExportingReport) {
-                                    stringResource(R.string.export_report_preparing)
-                                } else {
-                                    stringResource(R.string.export_report_desc)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            AnimatedContent(
+                                targetState = isExportingReport,
+                                transitionSpec = { DeviceInfoMotion.stateCrossFade(reducedMotion) },
+                                label = "overview_export_subtitle"
+                            ) { exporting ->
+                                Text(
+                                    text = if (exporting) {
+                                        stringResource(R.string.export_report_preparing)
+                                    } else {
+                                        stringResource(R.string.export_report_desc)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
-                    if (isExportingReport) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = stringResource(R.string.export_report_title),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    AnimatedContent(
+                        targetState = isExportingReport,
+                        transitionSpec = { DeviceInfoMotion.iconSwapTransform(reducedMotion) },
+                        label = "overview_export_trailing"
+                    ) { exporting ->
+                        if (exporting) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = stringResource(R.string.export_report_title),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -351,39 +390,41 @@ fun OverviewScreen(
 
         // Complete Overview Specification List
         item(key = "overview_specs") {
-            val rows = listOf(
-                SpecRow("Manufacturer", overview.manufacturer),
-                SpecRow("Model", overview.model),
-                SpecRow("Device Name", overview.deviceName),
-                SpecRow("Android Version", overview.androidVersion),
-                SpecRow("API Level", overview.apiLevel.toString(), isMonospace = true),
-                SpecRow("Security Patch Level", overview.securityPatchLevel, isMonospace = true),
-                SpecRow("CPU Architecture", overview.cpuArchitecture, isMonospace = true),
-                SpecRow(
-                    "Total RAM",
-                    "${FormatUtils.formatBytesBinary(overview.totalRamBytes)} (${overview.ramUsagePercent}% used)",
-                    isMonospace = true
-                ),
-                SpecRow(
-                    "Internal Storage Usage",
-                    "${FormatUtils.formatStorageDecimal(overview.internalStorageUsedBytes)} / ${FormatUtils.formatStorageDecimal(overview.internalStorageTotalBytes)} (${overview.internalStoragePercent}%)",
-                    isMonospace = true
-                ),
-                SpecRow(
-                    "Battery Percentage",
-                    overview.batteryPercent?.let {
-                        "$it% · ${snapshot.battery.chargingStatus}"
-                    } ?: "Unavailable"
-                ),
-                SpecRow(
-                    "Screen Resolution",
-                    "${overview.screenResolution} @ ${FormatUtils.formatRefreshRate(overview.refreshRateHz)}",
-                    isMonospace = true
-                ),
-                SpecRow("Root Status", overview.rootSummary, tone = overview.rootTone),
-                SpecRow("Shizuku Status", overview.shizukuSummary, tone = overview.shizukuTone)
-            )
-            DiagnosticCard {
+            val rows = remember(overview, snapshot.battery.chargingStatus) {
+                listOf(
+                    SpecRow("Manufacturer", overview.manufacturer),
+                    SpecRow("Model", overview.model),
+                    SpecRow("Device Name", overview.deviceName),
+                    SpecRow("Android Version", overview.androidVersion),
+                    SpecRow("API Level", overview.apiLevel.toString(), isMonospace = true),
+                    SpecRow("Security Patch Level", overview.securityPatchLevel, isMonospace = true),
+                    SpecRow("CPU Architecture", overview.cpuArchitecture, isMonospace = true),
+                    SpecRow(
+                        "Total RAM",
+                        "${FormatUtils.formatBytesBinary(overview.totalRamBytes)} (${overview.ramUsagePercent}% used)",
+                        isMonospace = true
+                    ),
+                    SpecRow(
+                        "Internal Storage Usage",
+                        "${FormatUtils.formatStorageDecimal(overview.internalStorageUsedBytes)} / ${FormatUtils.formatStorageDecimal(overview.internalStorageTotalBytes)} (${overview.internalStoragePercent}%)",
+                        isMonospace = true
+                    ),
+                    SpecRow(
+                        "Battery Percentage",
+                        overview.batteryPercent?.let {
+                            "$it% · ${snapshot.battery.chargingStatus}"
+                        } ?: "Unavailable"
+                    ),
+                    SpecRow(
+                        "Screen Resolution",
+                        "${overview.screenResolution} @ ${FormatUtils.formatRefreshRate(overview.refreshRateHz)}",
+                        isMonospace = true
+                    ),
+                    SpecRow("Root Status", overview.rootSummary, tone = overview.rootTone),
+                    SpecRow("Shizuku Status", overview.shizukuSummary, tone = overview.shizukuTone)
+                )
+            }
+            DiagnosticCard(modifier = Modifier.animateItem()) {
                 SectionHeader(
                     title = "Device Summary",
                     subtitle = "Tap any value to copy",
@@ -457,10 +498,16 @@ private fun GaugeTile(
     onClick: () -> Unit,
     testTag: String
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
+            .pressableScale(interactionSource = interactionSource, pressedScale = 0.96f)
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick
+            )
             .padding(horizontal = 6.dp, vertical = 4.dp)
             .testTag(testTag),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -491,15 +538,22 @@ private fun QuickStatusCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Card(
         modifier = modifier
+            .pressableScale(interactionSource = interactionSource)
             .clip(MaterialTheme.shapes.large)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick
+            )
             .minimumInteractiveComponentSize(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        ),
+        border = amoledCardBorder()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(

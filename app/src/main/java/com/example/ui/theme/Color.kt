@@ -126,3 +126,59 @@ val DarkStatusColors = DiagnosticStatusColors(
     neutralContainer = Color(0xFF2B3038),
     onNeutralContainer = Color(0xFFE1E4EC)
 )
+
+// True AMOLED Black Palette (pure #000000 canvas + deep OLED surfaces with crisp borders)
+val PrimaryAmoled = Color(0xFFADC6FF)
+val OnPrimaryAmoled = Color(0xFF002A63)
+val PrimaryContainerAmoled = Color(0xFF0A264E)
+val OnPrimaryContainerAmoled = Color(0xFFDCE7FF)
+
+val SecondaryAmoled = Color(0xFF81D5C7)
+val OnSecondaryAmoled = Color(0xFF003731)
+val SecondaryContainerAmoled = Color(0xFF07332E)
+val OnSecondaryContainerAmoled = Color(0xFFA8F5E7)
+
+val TertiaryAmoled = Color(0xFFFFB77C)
+val OnTertiaryAmoled = Color(0xFF4C2700)
+val TertiaryContainerAmoled = Color(0xFF3E2000)
+val OnTertiaryContainerAmoled = Color(0xFFFFDCC2)
+
+val ErrorAmoled = Color(0xFFFFB4AB)
+val OnErrorAmoled = Color(0xFF690005)
+val ErrorContainerAmoled = Color(0xFF560006)
+val OnErrorContainerAmoled = Color(0xFFFFDAD6)
+
+val BackgroundAmoled = Color(0xFF000000)
+val OnBackgroundAmoled = Color(0xFFF3F5FA)
+val SurfaceAmoled = Color(0xFF000000)
+val OnSurfaceAmoled = Color(0xFFF3F5FA)
+val SurfaceVariantAmoled = Color(0xFF181C24)
+val OnSurfaceVariantAmoled = Color(0xFFB4BAC6)
+val OutlineAmoled = Color(0xFF7D8594)
+val OutlineVariantAmoled = Color(0xFF343B46)
+val SurfaceContainerLowestAmoled = Color(0xFF000000)
+val SurfaceContainerLowAmoled = Color(0xFF090B0E)
+val SurfaceContainerAmoled = Color(0xFF101318)
+val SurfaceContainerHighAmoled = Color(0xFF161A20)
+val SurfaceContainerHighestAmoled = Color(0xFF1E232B)
+val InverseSurfaceAmoled = Color(0xFFE9ECF4)
+val InverseOnSurfaceAmoled = Color(0xFF14171D)
+val InversePrimaryAmoled = Color(0xFF005AC1)
+
+val AmoledStatusColors = DiagnosticStatusColors(
+    positive = Color(0xFF72E8A8),
+    positiveContainer = Color(0xFF092E1B),
+    onPositiveContainer = Color(0xFFD8F7E6),
+    warning = Color(0xFFFFCE6B),
+    warningContainer = Color(0xFF382300),
+    onWarningContainer = Color(0xFFFFE8BE),
+    critical = Color(0xFFFFB4AB),
+    criticalContainer = Color(0xFF470004),
+    onCriticalContainer = Color(0xFFFFDAD6),
+    info = Color(0xFFADC6FF),
+    infoContainer = Color(0xFF072856),
+    onInfoContainer = Color(0xFFDCE7FF),
+    neutral = Color(0xFFB8BEC9),
+    neutralContainer = Color(0xFF1A1E25),
+    onNeutralContainer = Color(0xFFE6E9F2)
+)

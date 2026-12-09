@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +46,8 @@ import com.example.ui.components.NoticeBanner
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
+import com.example.ui.theme.DeviceInfoMotion
+import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.FormatUtils
 import java.util.Locale
 
@@ -62,6 +66,7 @@ fun BatteryStorageScreen(
     onCopy: (String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val reducedMotion = rememberReducedMotionEnabled()
     var selectedTab by rememberSaveable { mutableStateOf(PowerIoTab.BATTERY) }
 
     LazyColumn(
@@ -89,20 +94,21 @@ fun BatteryStorageScreen(
             }
         }
 
-        when (selectedTab) {
-            PowerIoTab.BATTERY -> {
-                item(key = "battery_section") {
-                    BatterySectionCard(battery = battery, onCopy = onCopy)
-                }
-            }
-            PowerIoTab.STORAGE -> {
-                item(key = "storage_section") {
-                    StorageSectionCard(storage = storage, onCopy = onCopy)
-                }
-            }
-            PowerIoTab.CONNECTIVITY -> {
-                item(key = "connectivity_section") {
-                    ConnectivitySectionCard(connectivity = connectivity, onCopy = onCopy)
+        item(key = "tab_content") {
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    DeviceInfoMotion.directionalTabTransform(
+                        forward = targetState.ordinal >= initialState.ordinal,
+                        reducedMotion = reducedMotion
+                    )
+                },
+                label = "power_io_tab_content"
+            ) { tab ->
+                when (tab) {
+                    PowerIoTab.BATTERY -> BatterySectionCard(battery = battery, onCopy = onCopy)
+                    PowerIoTab.STORAGE -> StorageSectionCard(storage = storage, onCopy = onCopy)
+                    PowerIoTab.CONNECTIVITY -> ConnectivitySectionCard(connectivity = connectivity, onCopy = onCopy)
                 }
             }
         }
@@ -166,44 +172,46 @@ private fun BatterySectionCard(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        val rows = buildList {
-            add(SpecRow("Battery Percentage", pct?.let { "$it%" } ?: "Unavailable", isMonospace = true))
-            add(SpecRow("Charging Status", battery.chargingStatus))
-            add(SpecRow("Charging Source", battery.chargingSource))
-            add(SpecRow("Temperature", FormatUtils.formatTemperature(battery.temperatureCelsius), isMonospace = true))
-            add(SpecRow("Voltage", FormatUtils.formatVoltage(battery.voltageMv), isMonospace = true))
-            add(SpecRow("Technology", battery.technology ?: "Unavailable"))
-            add(SpecRow("Battery Health", battery.health))
-            add(
-                SpecRow(
-                    label = "Battery Capacity",
-                    value = battery.capacityMah?.let {
-                        String.format(Locale.US, "%.0f mAh (Estimated)", it)
-                    } ?: "Unavailable",
-                    note = battery.capacityNote,
-                    isMonospace = battery.capacityMah != null
-                )
-            )
-            battery.currentNowMicroAmps?.let { ua ->
+        val rows = remember(battery, pct) {
+            buildList {
+                add(SpecRow("Battery Percentage", pct?.let { "$it%" } ?: "Unavailable", isMonospace = true))
+                add(SpecRow("Charging Status", battery.chargingStatus))
+                add(SpecRow("Charging Source", battery.chargingSource))
+                add(SpecRow("Temperature", FormatUtils.formatTemperature(battery.temperatureCelsius), isMonospace = true))
+                add(SpecRow("Voltage", FormatUtils.formatVoltage(battery.voltageMv), isMonospace = true))
+                add(SpecRow("Technology", battery.technology ?: "Unavailable"))
+                add(SpecRow("Battery Health", battery.health))
                 add(
                     SpecRow(
-                        label = "Instantaneous Current",
-                        value = String.format(Locale.US, "%.1f mA", ua / 1000.0),
-                        isMonospace = true
+                        label = "Battery Capacity",
+                        value = battery.capacityMah?.let {
+                            String.format(Locale.US, "%.0f mAh (Estimated)", it)
+                        } ?: "Unavailable",
+                        note = battery.capacityNote,
+                        isMonospace = battery.capacityMah != null
                     )
                 )
-            }
-            battery.chargeCounterMicroAh?.let { uah ->
-                add(
-                    SpecRow(
-                        label = "Charge Counter",
-                        value = String.format(Locale.US, "%.0f mAh", uah / 1000.0),
-                        isMonospace = true
+                battery.currentNowMicroAmps?.let { ua ->
+                    add(
+                        SpecRow(
+                            label = "Instantaneous Current",
+                            value = String.format(Locale.US, "%.1f mA", ua / 1000.0),
+                            isMonospace = true
+                        )
                     )
-                )
-            }
-            battery.cycleCount?.let { cycles ->
-                add(SpecRow("Charge Cycle Count", cycles.toString(), isMonospace = true))
+                }
+                battery.chargeCounterMicroAh?.let { uah ->
+                    add(
+                        SpecRow(
+                            label = "Charge Counter",
+                            value = String.format(Locale.US, "%.0f mAh", uah / 1000.0),
+                            isMonospace = true
+                        )
+                    )
+                }
+                battery.cycleCount?.let { cycles ->
+                    add(SpecRow("Charge Cycle Count", cycles.toString(), isMonospace = true))
+                }
             }
         }
 
@@ -239,29 +247,31 @@ private fun StorageSectionCard(
             )
             Spacer(modifier = Modifier.height(14.dp))
 
-            val rows = listOf(
-                SpecRow(
-                    "Total Internal Storage",
-                    FormatUtils.formatStorageDecimal(storage.internalTotalBytes),
-                    note = "${FormatUtils.formatBytesBinary(storage.internalTotalBytes)} (GiB)",
-                    isMonospace = true
-                ),
-                SpecRow(
-                    "Used Storage",
-                    FormatUtils.formatStorageDecimal(storage.internalUsedBytes),
-                    isMonospace = true
-                ),
-                SpecRow(
-                    "Available Storage",
-                    FormatUtils.formatStorageDecimal(storage.internalAvailableBytes),
-                    isMonospace = true
-                ),
-                SpecRow(
-                    "Usage Percentage",
-                    "${storage.internalUsagePercent}%",
-                    isMonospace = true
+            val rows = remember(storage) {
+                listOf(
+                    SpecRow(
+                        "Total Internal Storage",
+                        FormatUtils.formatStorageDecimal(storage.internalTotalBytes),
+                        note = "${FormatUtils.formatBytesBinary(storage.internalTotalBytes)} (GiB)",
+                        isMonospace = true
+                    ),
+                    SpecRow(
+                        "Used Storage",
+                        FormatUtils.formatStorageDecimal(storage.internalUsedBytes),
+                        isMonospace = true
+                    ),
+                    SpecRow(
+                        "Available Storage",
+                        FormatUtils.formatStorageDecimal(storage.internalAvailableBytes),
+                        isMonospace = true
+                    ),
+                    SpecRow(
+                        "Usage Percentage",
+                        "${storage.internalUsagePercent}%",
+                        isMonospace = true
+                    )
                 )
-            )
+            }
             rows.forEachIndexed { idx, row ->
                 SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
             }
@@ -339,44 +349,46 @@ private fun ConnectivitySectionCard(
         )
         Spacer(modifier = Modifier.height(10.dp))
 
-        val rows = buildList {
-            add(SpecRow("Connection Status", connectivity.connectionStatus, tone = tone))
-            add(SpecRow("Active Network Type", connectivity.activeTransport))
-            add(
-                SpecRow(
-                    "Wi-Fi Radio",
-                    when (connectivity.wifiEnabled) {
-                        true -> if (connectivity.wifiConnected) "Enabled (Connected)" else "Enabled (Idle)"
-                        false -> "Disabled"
-                        null -> "Unavailable"
-                    }
+        val rows = remember(connectivity, tone) {
+            buildList {
+                add(SpecRow("Connection Status", connectivity.connectionStatus, tone = tone))
+                add(SpecRow("Active Network Type", connectivity.activeTransport))
+                add(
+                    SpecRow(
+                        "Wi-Fi Radio",
+                        when (connectivity.wifiEnabled) {
+                            true -> if (connectivity.wifiConnected) "Enabled (Connected)" else "Enabled (Idle)"
+                            false -> "Disabled"
+                            null -> "Unavailable"
+                        }
+                    )
                 )
-            )
-            connectivity.wifiStandard?.let { add(SpecRow("Wi-Fi Standard", it)) }
-            connectivity.wifiLinkSpeedMbps?.let { add(SpecRow("Wi-Fi Link Speed", "$it Mbps", isMonospace = true)) }
-            connectivity.wifiFrequencyMhz?.let { freq ->
-                val band = when {
-                    freq >= 5900 -> "6 GHz"
-                    freq >= 4900 -> "5 GHz"
-                    else -> "2.4 GHz"
+                connectivity.wifiStandard?.let { add(SpecRow("Wi-Fi Standard", it)) }
+                connectivity.wifiLinkSpeedMbps?.let { add(SpecRow("Wi-Fi Link Speed", "$it Mbps", isMonospace = true)) }
+                connectivity.wifiFrequencyMhz?.let { freq ->
+                    val band = when {
+                        freq >= 5900 -> "6 GHz"
+                        freq >= 4900 -> "5 GHz"
+                        else -> "2.4 GHz"
+                    }
+                    add(SpecRow("Wi-Fi Frequency", "$freq MHz ($band)", isMonospace = true))
                 }
-                add(SpecRow("Wi-Fi Frequency", "$freq MHz ($band)", isMonospace = true))
+                connectivity.wifiRssiDbm?.let { add(SpecRow("Wi-Fi Signal Strength", "$it dBm", isMonospace = true)) }
+                add(SpecRow("IPv4 Address", connectivity.ipv4Address ?: "Unavailable", isMonospace = true))
+                add(SpecRow("IPv6 Address", connectivity.ipv6Address ?: "Unavailable", isMonospace = true))
+                connectivity.isMetered?.let {
+                    add(SpecRow("Metered Connection", if (it) "Yes" else "No (Unmetered)"))
+                }
+                add(SpecRow("VPN Active", if (connectivity.isVpnActive) "Yes" else "No"))
+                if (connectivity.downstreamBandwidthKbps != null || connectivity.upstreamBandwidthKbps != null) {
+                    val down = connectivity.downstreamBandwidthKbps?.let { "${it / 1000} Mbps" } ?: "—"
+                    val up = connectivity.upstreamBandwidthKbps?.let { "${it / 1000} Mbps" } ?: "—"
+                    add(SpecRow("Estimated Link Bandwidth", "↓ $down  ↑ $up", isMonospace = true))
+                }
+                add(SpecRow("Mobile Carrier", connectivity.mobileNetworkOperator ?: "Unavailable"))
+                add(SpecRow("SIM State", connectivity.simState ?: "Unavailable"))
+                connectivity.mobileNetworkType?.let { add(SpecRow("Mobile Network Type", it)) }
             }
-            connectivity.wifiRssiDbm?.let { add(SpecRow("Wi-Fi Signal Strength", "$it dBm", isMonospace = true)) }
-            add(SpecRow("IPv4 Address", connectivity.ipv4Address ?: "Unavailable", isMonospace = true))
-            add(SpecRow("IPv6 Address", connectivity.ipv6Address ?: "Unavailable", isMonospace = true))
-            connectivity.isMetered?.let {
-                add(SpecRow("Metered Connection", if (it) "Yes" else "No (Unmetered)"))
-            }
-            add(SpecRow("VPN Active", if (connectivity.isVpnActive) "Yes" else "No"))
-            if (connectivity.downstreamBandwidthKbps != null || connectivity.upstreamBandwidthKbps != null) {
-                val down = connectivity.downstreamBandwidthKbps?.let { "${it / 1000} Mbps" } ?: "—"
-                val up = connectivity.upstreamBandwidthKbps?.let { "${it / 1000} Mbps" } ?: "—"
-                add(SpecRow("Estimated Link Bandwidth", "↓ $down  ↑ $up", isMonospace = true))
-            }
-            add(SpecRow("Mobile Carrier", connectivity.mobileNetworkOperator ?: "Unavailable"))
-            add(SpecRow("SIM State", connectivity.simState ?: "Unavailable"))
-            connectivity.mobileNetworkType?.let { add(SpecRow("Mobile Network Type", it)) }
         }
 
         rows.forEachIndexed { idx, row ->

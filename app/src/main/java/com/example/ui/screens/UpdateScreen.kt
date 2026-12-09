@@ -2,7 +2,11 @@ package com.example.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -42,6 +46,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -64,7 +69,10 @@ import com.example.ui.components.NoticeBanner
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
+import com.example.ui.components.amoledCardBorder
+import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.MonoCaptionStyle
+import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.FormatUtils
 import java.io.File
 
@@ -105,6 +113,8 @@ fun UpdateScreen(
         }
     }
 
+    val reducedMotion = rememberReducedMotionEnabled()
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -122,17 +132,31 @@ fun UpdateScreen(
                     }
                 },
                 actions = {
+                    val isBusy = uiState is UpdateUiState.Checking ||
+                        uiState is UpdateUiState.Downloading ||
+                        uiState is UpdateUiState.Verifying
                     IconButton(
                         onClick = onCheckForUpdates,
-                        enabled = uiState !is UpdateUiState.Checking &&
-                            uiState !is UpdateUiState.Downloading &&
-                            uiState !is UpdateUiState.Verifying,
+                        enabled = !isBusy,
                         modifier = Modifier.testTag("updates_recheck_button")
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Refresh,
-                            contentDescription = "Check for updates"
-                        )
+                        AnimatedContent(
+                            targetState = uiState is UpdateUiState.Checking,
+                            transitionSpec = { DeviceInfoMotion.iconSwapTransform(reducedMotion) },
+                            label = "updates_refresh_icon"
+                        ) { checking ->
+                            if (checking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = "Check for updates"
+                                )
+                            }
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -151,7 +175,7 @@ fun UpdateScreen(
         ) {
             // Current Installed Version Card
             item(key = "installed_version") {
-                DiagnosticCard {
+                DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = "Installed Version",
                         subtitle = stringResource(R.string.update_source_label),
@@ -175,8 +199,25 @@ fun UpdateScreen(
 
             // Dynamic Update State Card
             item(key = "update_state") {
-                when (uiState) {
-                    is UpdateUiState.Idle, is UpdateUiState.Checking -> {
+                Box(modifier = Modifier.animateItem()) {
+                    AnimatedContent(
+                        targetState = uiState,
+                        contentKey = { state ->
+                            when (state) {
+                                is UpdateUiState.Idle, is UpdateUiState.Checking -> "checking"
+                                is UpdateUiState.UpToDate -> "up_to_date"
+                                is UpdateUiState.UpdateAvailable -> "available"
+                                is UpdateUiState.Downloading -> "downloading"
+                                is UpdateUiState.Verifying -> "verifying"
+                                is UpdateUiState.ReadyToInstall -> "ready_to_install"
+                                is UpdateUiState.Error -> "error"
+                            }
+                        },
+                        transitionSpec = { DeviceInfoMotion.stateCrossFade(reducedMotion) },
+                        label = "update_state_card_transition"
+                    ) { currentState ->
+                        when (currentState) {
+                            is UpdateUiState.Idle, is UpdateUiState.Checking -> {
                         DiagnosticCard {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -203,14 +244,14 @@ fun UpdateScreen(
                         DiagnosticCard {
                             SectionHeader(
                                 title = "Up to Date",
-                                subtitle = "Installed v${uiState.currentVersion}",
+                                subtitle = "Installed v${currentState.currentVersion}",
                                 icon = Icons.Outlined.CheckCircle,
                                 trailing = { StatusPill("Latest", StatusTone.POSITIVE) }
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = if (uiState.latestRelease != null) {
-                                    "You are running the latest stable release (v${uiState.latestRelease.versionName}, published ${FormatUtils.formatIsoDate(uiState.latestRelease.publishedAt)})."
+                                text = if (currentState.latestRelease != null) {
+                                    "You are running the latest stable release (v${currentState.latestRelease.versionName}, published ${FormatUtils.formatIsoDate(currentState.latestRelease.publishedAt)})."
                                 } else {
                                     "No newer stable GitHub release is available for neverleftdevs/DeviceInfo."
                                 },
@@ -232,7 +273,7 @@ fun UpdateScreen(
                                 }
                                 OutlinedButton(
                                     onClick = {
-                                        openUrl(uiState.latestRelease?.htmlUrl ?: UpdateRepository.GITHUB_RELEASES_URL)
+                                        openUrl(currentState.latestRelease?.htmlUrl ?: UpdateRepository.GITHUB_RELEASES_URL)
                                     },
                                     modifier = Modifier
                                         .weight(1f)
@@ -247,7 +288,7 @@ fun UpdateScreen(
                     }
 
                     is UpdateUiState.UpdateAvailable -> {
-                        val release = uiState.release
+                        val release = currentState.release
                         ReleaseDetailsCard(
                             release = release,
                             badgeText = "Update Available",
@@ -295,21 +336,30 @@ fun UpdateScreen(
                     }
 
                     is UpdateUiState.Downloading -> {
+                        val animatedProgress by animateFloatAsState(
+                            targetValue = currentState.progress.coerceIn(0f, 1f),
+                            animationSpec = if (reducedMotion) {
+                                tween(0)
+                            } else {
+                                DeviceInfoMotion.meterSpring()
+                            },
+                            label = "update_download_progress"
+                        )
                         DiagnosticCard {
                             SectionHeader(
-                                title = "Downloading v${uiState.release.versionName}",
-                                subtitle = uiState.release.apkFileName ?: "Release APK",
+                                title = "Downloading v${currentState.release.versionName}",
+                                subtitle = currentState.release.apkFileName ?: "Release APK",
                                 icon = Icons.Outlined.Download
                             )
                             Spacer(modifier = Modifier.height(14.dp))
-                            if (uiState.totalBytes > 0L) {
+                            if (currentState.totalBytes > 0L) {
                                 LinearProgressIndicator(
-                                    progress = { uiState.progress },
+                                    progress = { animatedProgress },
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "${FormatUtils.formatBytesBinary(uiState.downloadedBytes)} / ${FormatUtils.formatBytesBinary(uiState.totalBytes)} (${(uiState.progress * 100).toInt()}%)",
+                                    text = "${FormatUtils.formatBytesBinary(currentState.downloadedBytes)} / ${FormatUtils.formatBytesBinary(currentState.totalBytes)} (${(currentState.progress * 100).toInt()}%)",
                                     style = MonoCaptionStyle,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -317,7 +367,7 @@ fun UpdateScreen(
                                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "${FormatUtils.formatBytesBinary(uiState.downloadedBytes)} downloaded...",
+                                    text = "${FormatUtils.formatBytesBinary(currentState.downloadedBytes)} downloaded...",
                                     style = MonoCaptionStyle,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -339,7 +389,7 @@ fun UpdateScreen(
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     Text(
-                                        text = uiState.stage,
+                                        text = currentState.stage,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -350,7 +400,7 @@ fun UpdateScreen(
 
                     is UpdateUiState.ReadyToInstall -> {
                         ReleaseDetailsCard(
-                            release = uiState.release,
+                            release = currentState.release,
                             badgeText = "Verified",
                             badgeTone = StatusTone.POSITIVE
                         ) {
@@ -361,13 +411,13 @@ fun UpdateScreen(
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "SHA-256: ${uiState.verifiedSha256}",
+                                text = "SHA-256: ${currentState.verifiedSha256}",
                                 style = MonoCaptionStyle,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(14.dp))
 
-                            if (!uiState.canRequestInstall) {
+                            if (!currentState.canRequestInstall) {
                                 NoticeBanner(
                                     text = stringResource(R.string.update_install_permission_needed),
                                     tone = StatusTone.WARNING,
@@ -390,7 +440,7 @@ fun UpdateScreen(
                                 Button(
                                     onClick = {
                                         runCatching {
-                                            val file = File(uiState.apkPath)
+                                            val file = File(currentState.apkPath)
                                             context.startActivity(ApkInstaller.buildInstallApkIntent(context, file))
                                         }
                                     },
@@ -406,7 +456,7 @@ fun UpdateScreen(
 
                             Spacer(modifier = Modifier.height(10.dp))
                             OutlinedButton(
-                                onClick = { openUrl(uiState.release.htmlUrl) },
+                                onClick = { openUrl(currentState.release.htmlUrl) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
@@ -419,14 +469,14 @@ fun UpdateScreen(
                     is UpdateUiState.Error -> {
                         DiagnosticCard {
                             SectionHeader(
-                                title = uiState.title,
+                                title = currentState.title,
                                 subtitle = "Official GitHub Releases",
                                 icon = Icons.Outlined.ErrorOutline,
                                 trailing = { StatusPill("Error", StatusTone.WARNING) }
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = uiState.message,
+                                text = currentState.message,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -445,7 +495,7 @@ fun UpdateScreen(
                                 }
                                 OutlinedButton(
                                     onClick = {
-                                        openUrl(uiState.releaseUrl ?: UpdateRepository.GITHUB_RELEASES_URL)
+                                        openUrl(currentState.releaseUrl ?: UpdateRepository.GITHUB_RELEASES_URL)
                                     },
                                     modifier = Modifier
                                         .weight(1f)
@@ -459,11 +509,13 @@ fun UpdateScreen(
                         }
                     }
                 }
+                    }
+                }
             }
 
             // Security Guarantee Card
             item(key = "security_notes") {
-                DiagnosticCard {
+                DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = "Update Security Guarantees",
                         subtitle = "Verified before Android installer launches",
@@ -509,6 +561,7 @@ private fun ReleaseDetailsCard(
         Surface(
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
+            border = amoledCardBorder(0.55f),
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
