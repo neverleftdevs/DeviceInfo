@@ -4,14 +4,6 @@
     <string name="developer_display_name">Never Left</string>
     <string name="app_tagline">Precision Android Diagnostics</string>
 
-    <!-- Primary Navigation -->
-    <string name="nav_overview">Overview</string>
-    <string name="nav_hardware">Hardware</string>
-    <string name="nav_system">System</string>
-    <string name="nav_access">Access</string>
-    <string name="nav_battery_storage">Battery &amp; Storage</string>
-    <string name="nav_battery_storage_short">Power</string>
-
     <!-- Secondary Screens -->
     <string name="screen_integrity">Android Integrity</string>
     <string name="screen_settings">Settings</string>
@@ -23,12 +15,6 @@
     <string name="action_settings">Open settings</string>
     <string name="action_integrity">Open integrity check</string>
     <string name="action_back">Navigate back</string>
-    <string name="action_copy">Copy value</string>
-    <string name="copied_to_clipboard">Copied %1$s to clipboard</string>
-    <string name="value_unavailable">Unavailable</string>
-    <string name="value_restricted">Restricted by Android</string>
-    <string name="value_unknown">Unknown</string>
-    <string name="value_estimated">Estimated</string>
 
     <!-- Settings -->
     <string name="settings_appearance">Appearance</string>
@@ -41,10 +27,8 @@
     <string name="settings_dynamic_color_desc">Match interface palette to your wallpaper on Android 12+</string>
     <string name="settings_dynamic_color_amoled_desc">Match accent palette to your wallpaper on Android 12+ while keeping pure black OLED backgrounds</string>
     <string name="settings_dynamic_color_unsupported">Requires Android 12 (API 31) or higher</string>
-    <string name="settings_diagnostics">Diagnostics</string>
     <string name="settings_refresh_all">Refresh all device data</string>
     <string name="settings_refresh_all_desc">Re-read hardware, battery, storage, connectivity, and system access</string>
-    <string name="settings_updates_section">Updates</string>
     <string name="settings_check_updates">Check for updates</string>
     <string name="settings_check_updates_desc">Query official GitHub Releases for neverleftdevs/DeviceInfo</string>
     <string name="settings_auto_check_updates">Check on startup</string>
@@ -85,7 +69,6 @@
     <string name="export_report_title">Export Device Report (PDF)</string>
     <string name="export_report_desc">Generate a local diagnostic PDF covering all device sections</string>
     <string name="export_report_preparing">Preparing PDF report…</string>
-    <string name="export_report_saving">Writing PDF report…</string>
     <string name="export_report_success">Saved report: %1$s</string>
     <string name="export_report_cancelled">PDF export cancelled</string>
     <string name="export_report_failed">Failed to export PDF report: %1$s</string>

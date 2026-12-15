@@ -6,7 +6,6 @@ import com.example.model.ConnectivityInfo
 import com.example.model.DeviceDiagnosticsSnapshot
 import com.example.model.HardwareInfo
 import com.example.model.IntegrityReport
-import com.example.model.SpecRow
 import com.example.model.StatusTone
 import com.example.model.StorageInfo
 import com.example.model.SystemInfo

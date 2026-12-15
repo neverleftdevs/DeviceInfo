@@ -66,7 +66,6 @@ import com.example.ui.theme.AnimatedExpandChevron
 import com.example.ui.theme.AnimatedIntCounter
 import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.MonoCaptionStyle
-import com.example.ui.theme.MonoValueStyle
 import com.example.ui.theme.pressableScale
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.FormatUtils
