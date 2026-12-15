@@ -31,11 +31,6 @@ import com.example.model.CpuInfo
 import com.example.model.DisplayInfo
 import com.example.model.GpuInfo
 import com.example.model.HardwareInfo
-import com.example.model.IntegrityCheckItem
-import com.example.model.IntegrityCheckOutcome
-import com.example.model.IntegrityReport
-import com.example.model.PlayIntegrityReport
-import com.example.model.PlayIntegrityVerdict
 import com.example.model.RamInfo
 import com.example.model.ReleaseInfo
 import com.example.model.RootDetectionState
@@ -51,9 +46,8 @@ import com.example.ui.components.ExpandableDiagnosticCard
 import com.example.ui.screens.AccessScreen
 import com.example.ui.screens.BatteryStorageScreen
 import com.example.ui.screens.HardwareScreen
-import com.example.ui.screens.IntegrityOverviewPanel
-import com.example.ui.screens.IntegrityUiMapper
 import com.example.ui.screens.UpdateScreen
+import com.example.ui.theme.AnimatedIntCounter
 import com.example.ui.theme.DeviceInfoTheme
 import com.example.ui.theme.rememberReducedMotionEnabled
 import org.junit.Assert.assertFalse
@@ -400,7 +394,7 @@ class MotionAndNavigationTest {
     }
 
     @Test
-    fun `integrity overview counters update cleanly and reduced motion preference is respected`() {
+    fun `animated counters update cleanly and reduced motion preference is respected`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val originalScale = Settings.Global.getFloat(
             context.contentResolver,
@@ -411,47 +405,23 @@ class MotionAndNavigationTest {
         try {
             Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
 
-            val report = IntegrityReport(
-                checkedAtMillis = 1_700_000_000_000L,
-                deviceChecks = listOf(
-                    IntegrityCheckItem("a", "Verified Boot", "Green", "OK", IntegrityCheckOutcome.PASSED),
-                    IntegrityCheckItem("b", "Bootloader", "Locked", "OK", IntegrityCheckOutcome.PASSED)
-                ),
-                playIntegrity = PlayIntegrityReport(
-                    apiAvailable = true,
-                    cloudProjectConfigured = false,
-                    serverVerificationConfigured = false,
-                    tokenAcquired = false,
-                    statusHeadline = "Not Configured",
-                    statusExplanation = "Server required",
-                    verdicts = listOf(
-                        PlayIntegrityVerdict("MEETS_DEVICE_INTEGRITY", IntegrityCheckOutcome.NOT_CONFIGURED, "Pending")
-                    )
-                ),
-                passedCount = 2,
-                warningCount = 0,
-                failedCount = 0,
-                unavailableCount = 1
-            )
-            val verdict = IntegrityUiMapper.resolveReportVerdict(report)
+            var counterValue by mutableStateOf(2)
             var reducedMotionResult = false
 
             composeTestRule.setContent {
                 reducedMotionResult = rememberReducedMotionEnabled()
                 DeviceInfoTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false) {
-                    IntegrityOverviewPanel(
-                        verdict = verdict,
-                        report = report,
-                        isChecking = false,
-                        onRunCheck = {}
-                    )
+                    AnimatedIntCounter(count = counterValue)
                 }
             }
             composeTestRule.waitForIdle()
 
             assertTrue(reducedMotionResult)
-            composeTestRule.onNodeWithTag("integrity_overview_panel").assertIsDisplayed()
             composeTestRule.onNodeWithText("2").assertIsDisplayed()
+
+            counterValue = 5
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithText("5").assertIsDisplayed()
         } finally {
             Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, originalScale)
         }

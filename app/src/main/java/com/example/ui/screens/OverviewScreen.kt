@@ -26,7 +26,6 @@ import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -68,7 +67,6 @@ fun OverviewScreen(
     snapshot: DeviceDiagnosticsSnapshot,
     onCopy: (String, String) -> Unit,
     onNavigateToAccess: () -> Unit,
-    onNavigateToIntegrity: () -> Unit,
     onNavigateToHardware: () -> Unit,
     onNavigateToBatteryStorage: () -> Unit,
     isExportingReport: Boolean = false,
@@ -210,10 +208,10 @@ fun OverviewScreen(
             }
         }
 
-        // Access & Integrity Quick Status
+        // Access Quick Status
         item(key = "access_status", contentType = "access_status") {
             SectionHeader(
-                title = "System Access & Integrity",
+                title = "System Access",
                 subtitle = "Passive security & privilege status"
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -241,63 +239,6 @@ fun OverviewScreen(
                         .weight(1f)
                         .testTag("overview_shizuku_card")
                 )
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            val integrityInteraction = remember { MutableInteractionSource() }
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .pressableScale(interactionSource = integrityInteraction)
-                    .clip(MaterialTheme.shapes.large)
-                    .clickable(
-                        interactionSource = integrityInteraction,
-                        indication = ripple(),
-                        onClick = onNavigateToIntegrity
-                    )
-                    .minimumInteractiveComponentSize()
-                    .testTag("overview_integrity_banner"),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                )
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 15.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.VerifiedUser,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column {
-                            Text(
-                                text = "Android Integrity Check",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                            Text(
-                                text = "Verified Boot, Play System Update & Play Integrity API",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
-                            )
-                        }
-                    }
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = "Open Android Integrity Check",
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                }
             }
             Spacer(modifier = Modifier.height(12.dp))
             val exportInteraction = remember { MutableInteractionSource() }

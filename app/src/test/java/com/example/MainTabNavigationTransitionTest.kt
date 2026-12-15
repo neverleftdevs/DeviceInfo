@@ -26,8 +26,6 @@ import com.example.data.repository.UpdateRepository
 import com.example.data.root.RootDetector
 import com.example.data.shizuku.ShizukuMonitor
 import com.example.data.storage.StorageInfoCollector
-import com.example.data.system.IntegrityCollector
-import com.example.data.system.PlayIntegrityDataSource
 import com.example.data.system.SystemInfoCollector
 import com.example.model.DiagnosticsUiState
 import com.example.navigation.DeviceInfoApp
@@ -36,7 +34,6 @@ import com.example.navigation.mainDestinations
 import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.DeviceInfoTheme
 import com.example.viewmodel.DeviceInfoViewModel
-import com.example.viewmodel.IntegrityViewModel
 import com.example.viewmodel.SettingsViewModel
 import com.example.viewmodel.UpdateViewModel
 import org.junit.Assert.assertEquals
@@ -69,17 +66,12 @@ class MainTabNavigationTransitionTest {
             adbCollector = AdbInfoCollector(context),
             batteryCollector = BatteryInfoCollector(context),
             storageCollector = StorageInfoCollector(context),
-            connectivityCollector = ConnectivityInfoCollector(context),
-            integrityCollector = IntegrityCollector(
-                context = context,
-                playIntegrityDataSource = PlayIntegrityDataSource(context)
-            )
+            connectivityCollector = ConnectivityInfoCollector(context)
         )
         val settingsRepo = SettingsRepository(context)
         val updateRepo = UpdateRepository(context)
         return AppDeps(
             deviceInfoViewModel = DeviceInfoViewModel(repo),
-            integrityViewModel = IntegrityViewModel(repo, autoRunOnInit = false),
             settingsViewModel = SettingsViewModel(settingsRepo),
             updateViewModel = UpdateViewModel(updateRepo)
         )
@@ -87,7 +79,6 @@ class MainTabNavigationTransitionTest {
 
     private data class AppDeps(
         val deviceInfoViewModel: DeviceInfoViewModel,
-        val integrityViewModel: IntegrityViewModel,
         val settingsViewModel: SettingsViewModel,
         val updateViewModel: UpdateViewModel
     )
@@ -98,7 +89,6 @@ class MainTabNavigationTransitionTest {
                 DeviceInfoApp(
                     widthSizeClass = WindowWidthSizeClass.Compact,
                     deviceInfoViewModel = deps.deviceInfoViewModel,
-                    integrityViewModel = deps.integrityViewModel,
                     settingsViewModel = deps.settingsViewModel,
                     updateViewModel = deps.updateViewModel
                 )
@@ -145,7 +135,7 @@ class MainTabNavigationTransitionTest {
         )
         assertNull(
             DeviceInfoMotion.tabNavigationDirection(
-                DeviceInfoRoutes.INTEGRITY,
+                DeviceInfoRoutes.ABOUT,
                 DeviceInfoRoutes.SYSTEM,
                 tabOrder
             )

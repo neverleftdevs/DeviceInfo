@@ -21,7 +21,6 @@ import com.example.navigation.DeviceInfoApp
 import com.example.ui.components.DeviceInfoSplitSplashOverlay
 import com.example.ui.theme.DeviceInfoTheme
 import com.example.viewmodel.DeviceInfoViewModel
-import com.example.viewmodel.IntegrityViewModel
 import com.example.viewmodel.SettingsViewModel
 import com.example.viewmodel.UpdateViewModel
 
@@ -42,10 +41,6 @@ class MainActivity : ComponentActivity() {
             this,
             DeviceInfoViewModel.factory(container.deviceInfoRepository)
         )[DeviceInfoViewModel::class.java]
-        val integrityViewModel = ViewModelProvider(
-            this,
-            IntegrityViewModel.factory(container.deviceInfoRepository, autoRunOnInit = false)
-        )[IntegrityViewModel::class.java]
         val updateViewModel = ViewModelProvider(
             this,
             UpdateViewModel.factory(container.updateRepository)
@@ -79,7 +74,6 @@ class MainActivity : ComponentActivity() {
                     DeviceInfoApp(
                         widthSizeClass = windowSizeClass.widthSizeClass,
                         deviceInfoViewModel = deviceInfoViewModel,
-                        integrityViewModel = integrityViewModel,
                         settingsViewModel = settingsViewModel,
                         updateViewModel = updateViewModel
                     )

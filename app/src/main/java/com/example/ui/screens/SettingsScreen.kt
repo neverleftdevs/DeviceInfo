@@ -138,8 +138,7 @@ fun SettingsScreen(
                         "• Kotlin Coroutines (Apache 2.0)\n" +
                         "• Shizuku API & Provider (MIT / Apache 2.0)\n" +
                         "• Retrofit, OkHttp, Moshi (Apache 2.0)\n" +
-                        "• Space Grotesk, Plus Jakarta Sans, JetBrains Mono (SIL OFL 1.1)\n\n" +
-                        "Google Play Integrity API is provided under Google Play Core SDK Terms."
+                        "• Space Grotesk, Plus Jakarta Sans, JetBrains Mono (SIL OFL 1.1)"
                 )
             },
             confirmButton = {

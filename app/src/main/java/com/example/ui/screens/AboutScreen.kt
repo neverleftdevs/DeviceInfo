@@ -344,7 +344,6 @@ fun AboutScreen(
                             "AndroidX Navigation, Lifecycle & DataStore" to "Navigation, state lifecycle & preferences (Apache 2.0)",
                             "Kotlin & Coroutines" to "Language runtime & structured concurrency (Apache 2.0)",
                             "Shizuku API (RikkaApps)" to "Official Shizuku binder integration (MIT / Apache 2.0)",
-                            "Google Play Integrity API" to "Official Play Integrity SDK",
                             "Retrofit, OkHttp & Moshi" to "GitHub Releases networking & JSON parsing (Apache 2.0)",
                             "Space Grotesk, Plus Jakarta Sans & JetBrains Mono" to "Typography families (SIL OFL 1.1)"
                         )

@@ -10,7 +10,6 @@ import com.example.data.repository.DeviceInfoRepository
 import com.example.data.shizuku.ShizukuMonitor
 import com.example.model.DeviceDiagnosticsSnapshot
 import com.example.model.DiagnosticsUiState
-import com.example.model.IntegrityReport
 import com.example.model.ShizukuStatusInfo
 import com.example.report.DeviceReportBuilder
 import com.example.report.DeviceReportNaming
@@ -206,7 +205,7 @@ class DeviceInfoViewModel(
      * Collects the latest device snapshot, builds the structured diagnostic report, and
      * renders the PDF bytes before opening Android's Storage Access Framework picker.
      */
-    suspend fun preparePdfExport(integrityReport: IntegrityReport?): Result<String> {
+    suspend fun preparePdfExport(): Result<String> {
         if (_pdfExportState.value != PdfExportUiState.Idle) {
             return Result.failure(IllegalStateException("A PDF export is already in progress."))
         }
@@ -223,8 +222,7 @@ class DeviceInfoViewModel(
                 val document = DeviceReportBuilder.build(
                     snapshot = freshSnapshot,
                     appVersion = BuildConfig.VERSION_NAME,
-                    generatedAtMillis = generatedAtMillis,
-                    integrityReport = integrityReport
+                    generatedAtMillis = generatedAtMillis
                 )
                 DeviceReportPdfGenerator.generateBytes(document)
             }

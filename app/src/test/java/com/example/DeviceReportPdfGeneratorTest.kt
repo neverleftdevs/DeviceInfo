@@ -456,7 +456,6 @@ class DeviceReportPdfGeneratorTest {
                     snapshot = snapshot,
                     onCopy = { _, _ -> },
                     onNavigateToAccess = {},
-                    onNavigateToIntegrity = {},
                     onNavigateToHardware = {},
                     onNavigateToBatteryStorage = {},
                     isExportingReport = false,

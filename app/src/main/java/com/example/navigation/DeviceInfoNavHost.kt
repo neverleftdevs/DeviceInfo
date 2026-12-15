@@ -3,13 +3,10 @@ package com.example.navigation
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -38,7 +35,6 @@ import androidx.compose.material.icons.outlined.DeveloperBoard
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -94,7 +90,6 @@ import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AccessScreen
 import com.example.ui.screens.BatteryStorageScreen
 import com.example.ui.screens.HardwareScreen
-import com.example.ui.screens.IntegrityScreen
 import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SystemScreen
@@ -105,7 +100,6 @@ import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.ClipboardUtils
 import com.example.util.SettingsNavigator
 import com.example.viewmodel.DeviceInfoViewModel
-import com.example.viewmodel.IntegrityViewModel
 import com.example.viewmodel.SettingsViewModel
 import com.example.viewmodel.UpdateViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -119,7 +113,6 @@ object DeviceInfoRoutes {
     const val ACCESS = "access"
     const val BATTERY_STORAGE = "battery_storage"
 
-    const val INTEGRITY = "integrity"
     const val SETTINGS = "settings"
     const val UPDATES = "updates"
     const val ABOUT = "about"
@@ -176,7 +169,6 @@ val mainDestinations = listOf(
 fun DeviceInfoApp(
     widthSizeClass: WindowWidthSizeClass,
     deviceInfoViewModel: DeviceInfoViewModel,
-    integrityViewModel: IntegrityViewModel,
     settingsViewModel: SettingsViewModel,
     updateViewModel: UpdateViewModel
 ) {
@@ -228,7 +220,6 @@ fun DeviceInfoApp(
 
     val onExportReportPdf: () -> Unit = remember(
         deviceInfoViewModel,
-        integrityViewModel,
         createPdfLauncher,
         snackbarHostState,
         context
@@ -236,8 +227,7 @@ fun DeviceInfoApp(
         {
             if (deviceInfoViewModel.pdfExportState.value == PdfExportUiState.Idle) {
                 scope.launch {
-                    val readyIntegrity = integrityViewModel.awaitReportForExport()
-                    val prepResult = deviceInfoViewModel.preparePdfExport(readyIntegrity)
+                    val prepResult = deviceInfoViewModel.preparePdfExport()
                     prepResult
                         .onSuccess { defaultFileName ->
                             try {
@@ -333,9 +323,6 @@ fun DeviceInfoApp(
     val onRetryDiagnostics: () -> Unit = remember(deviceInfoViewModel) {
         { deviceInfoViewModel.refresh(forceRefreshStatic = true) }
     }
-    val onOpenIntegrity: () -> Unit = remember(navController) {
-        { navController.navigate(DeviceInfoRoutes.INTEGRITY) }
-    }
     val onOpenSettings: () -> Unit = remember(navController) {
         { navController.navigate(DeviceInfoRoutes.SETTINGS) }
     }
@@ -358,11 +345,9 @@ fun DeviceInfoApp(
             if (activeMainDestination != null) {
                 DeviceInfoPrimaryTopBar(
                     title = activeMainDestination.title,
-                    showIntegrityAction = activeMainDestination.route != DeviceInfoRoutes.OVERVIEW,
                     isRefreshing = isRefreshing,
                     hasUpdateBadge = hasUpdateBadge,
                     onRefresh = onRefresh,
-                    onOpenIntegrity = onOpenIntegrity,
                     onOpenSettings = onOpenSettings
                 )
             }
@@ -528,7 +513,6 @@ fun DeviceInfoApp(
                                 snapshot = snapshot,
                                 onCopy = onCopy,
                                 onNavigateToAccess = onNavigateToAccess,
-                                onNavigateToIntegrity = onOpenIntegrity,
                                 onNavigateToHardware = onNavigateToHardware,
                                 onNavigateToBatteryStorage = onNavigateToBatteryStorage,
                                 isExportingReport = pdfExportState != PdfExportUiState.Idle,
@@ -558,8 +542,7 @@ fun DeviceInfoApp(
                         ) { snapshot ->
                             SystemScreen(
                                 system = snapshot.system,
-                                onCopy = onCopy,
-                                onNavigateToIntegrity = onOpenIntegrity
+                                onCopy = onCopy
                             )
                         }
                     }
@@ -642,18 +625,6 @@ fun DeviceInfoApp(
                                 onCopy = onCopy
                             )
                         }
-                    }
-
-                    composable(DeviceInfoRoutes.INTEGRITY) {
-                        val integrityState by integrityViewModel.uiState.collectAsStateWithLifecycle()
-                        LaunchedEffect(integrityViewModel) {
-                            integrityViewModel.ensureLoaded()
-                        }
-                        IntegrityScreen(
-                            uiState = integrityState,
-                            onRefresh = { integrityViewModel.runCheck() },
-                            onBack = onNavigateBack
-                        )
                     }
 
                     composable(DeviceInfoRoutes.SETTINGS) {
@@ -773,11 +744,9 @@ private fun DiagnosticsStateHost(
 @Composable
 internal fun DeviceInfoPrimaryTopBar(
     title: String,
-    showIntegrityAction: Boolean,
     isRefreshing: Boolean,
     hasUpdateBadge: Boolean,
     onRefresh: () -> Unit,
-    onOpenIntegrity: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
@@ -839,31 +808,6 @@ internal fun DeviceInfoPrimaryTopBar(
                             contentDescription = stringResource(R.string.action_refresh)
                         )
                     }
-                }
-            }
-            AnimatedVisibility(
-                visible = showIntegrityAction,
-                enter = if (reducedMotion) {
-                    fadeIn(tween(DeviceInfoMotion.DURATION_FAST_MS))
-                } else {
-                    fadeIn(tween(DeviceInfoMotion.DURATION_STANDARD_MS)) +
-                        scaleIn(initialScale = 0.85f, animationSpec = tween(DeviceInfoMotion.DURATION_STANDARD_MS))
-                },
-                exit = if (reducedMotion) {
-                    fadeOut(tween(DeviceInfoMotion.DURATION_FAST_MS))
-                } else {
-                    fadeOut(tween(DeviceInfoMotion.DURATION_FAST_MS)) +
-                        scaleOut(targetScale = 0.85f, animationSpec = tween(DeviceInfoMotion.DURATION_FAST_MS))
-                }
-            ) {
-                IconButton(
-                    onClick = onOpenIntegrity,
-                    modifier = Modifier.testTag("topbar_integrity_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.VerifiedUser,
-                        contentDescription = stringResource(R.string.action_integrity)
-                    )
                 }
             }
             IconButton(

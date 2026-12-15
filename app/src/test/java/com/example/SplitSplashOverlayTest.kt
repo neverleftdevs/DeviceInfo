@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
@@ -95,7 +97,6 @@ class SplitSplashOverlayTest {
                         snapshot = snapshot,
                         onCopy = { _, _ -> },
                         onNavigateToAccess = {},
-                        onNavigateToIntegrity = {},
                         onNavigateToHardware = {},
                         onNavigateToBatteryStorage = {}
                     )
@@ -173,7 +174,8 @@ class SplitSplashOverlayTest {
         assertFalse(showSplash)
         composeTestRule.onNodeWithTag("splash_overlay").assertDoesNotExist()
         composeTestRule.onNodeWithTag("overview_screen_list").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Pixel 9 Pro").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("overview_hero_card").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Pixel 9 Pro").onFirst().assertIsDisplayed()
     }
 
     @Test

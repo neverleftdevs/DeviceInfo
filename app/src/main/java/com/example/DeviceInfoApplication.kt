@@ -15,8 +15,6 @@ import com.example.data.repository.UpdateRepository
 import com.example.data.root.RootDetector
 import com.example.data.shizuku.ShizukuMonitor
 import com.example.data.storage.StorageInfoCollector
-import com.example.data.system.IntegrityCollector
-import com.example.data.system.PlayIntegrityDataSource
 import com.example.data.system.SystemInfoCollector
 
 class DeviceInfoContainer(application: Application) {
@@ -36,11 +34,7 @@ class DeviceInfoContainer(application: Application) {
             adbCollector = AdbInfoCollector(application),
             batteryCollector = BatteryInfoCollector(application),
             storageCollector = StorageInfoCollector(application),
-            connectivityCollector = ConnectivityInfoCollector(application),
-            integrityCollector = IntegrityCollector(
-                context = application,
-                playIntegrityDataSource = PlayIntegrityDataSource(application)
-            )
+            connectivityCollector = ConnectivityInfoCollector(application)
         )
     }
 }

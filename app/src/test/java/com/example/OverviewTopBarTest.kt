@@ -23,7 +23,7 @@ class OverviewTopBarTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun `overview top bar displays DeviceInfo title with only refresh and settings actions`() {
+    fun `primary top bar displays title with refresh and settings actions across tabs`() {
         var refreshClicks = 0
         var settingsClicks = 0
 
@@ -31,11 +31,9 @@ class OverviewTopBarTest {
             DeviceInfoTheme {
                 DeviceInfoPrimaryTopBar(
                     title = "DeviceInfo",
-                    showIntegrityAction = false,
                     isRefreshing = false,
                     hasUpdateBadge = false,
                     onRefresh = { refreshClicks++ },
-                    onOpenIntegrity = {},
                     onOpenSettings = { settingsClicks++ }
                 )
             }
@@ -52,26 +50,30 @@ class OverviewTopBarTest {
     }
 
     @Test
-    fun `integrity route and secondary top bar integrity action remain intact`() {
-        var integrityClicks = 0
+    fun `secondary tab top bar keeps refresh and settings actions without integrity button`() {
+        var refreshClicks = 0
+        var settingsClicks = 0
 
         composeTestRule.setContent {
             DeviceInfoTheme {
                 DeviceInfoPrimaryTopBar(
                     title = "System",
-                    showIntegrityAction = true,
                     isRefreshing = false,
                     hasUpdateBadge = false,
-                    onRefresh = {},
-                    onOpenIntegrity = { integrityClicks++ },
-                    onOpenSettings = {}
+                    onRefresh = { refreshClicks++ },
+                    onOpenSettings = { settingsClicks++ }
                 )
             }
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("topbar_integrity_button").assertIsDisplayed().performClick()
-        assertEquals(1, integrityClicks)
-        assertEquals("integrity", DeviceInfoRoutes.INTEGRITY)
+        composeTestRule.onNodeWithText("System").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("topbar_refresh_button").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithTag("topbar_settings_button").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithTag("topbar_integrity_button").assertDoesNotExist()
+
+        assertEquals(1, refreshClicks)
+        assertEquals(1, settingsClicks)
+        assertEquals("system", DeviceInfoRoutes.SYSTEM)
     }
 }

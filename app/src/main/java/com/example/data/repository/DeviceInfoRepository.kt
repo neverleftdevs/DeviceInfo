@@ -11,12 +11,10 @@ import com.example.data.hardware.SensorInfoCollector
 import com.example.data.root.RootDetector
 import com.example.data.shizuku.ShizukuMonitor
 import com.example.data.storage.StorageInfoCollector
-import com.example.data.system.IntegrityCollector
 import com.example.data.system.SystemInfoCollector
 import com.example.model.AccessInfo
 import com.example.model.DeviceDiagnosticsSnapshot
 import com.example.model.HardwareInfo
-import com.example.model.IntegrityReport
 import com.example.model.OverviewInfo
 import com.example.model.RootDetectionState
 import com.example.model.RootStatusInfo
@@ -42,8 +40,7 @@ class DeviceInfoRepository(
     private val adbCollector: AdbInfoCollector,
     private val batteryCollector: BatteryInfoCollector,
     private val storageCollector: StorageInfoCollector,
-    private val connectivityCollector: ConnectivityInfoCollector,
-    private val integrityCollector: IntegrityCollector
+    private val connectivityCollector: ConnectivityInfoCollector
 ) {
 
     val shizukuStatusFlow: StateFlow<ShizukuStatusInfo> = shizukuMonitor.statusFlow
@@ -148,10 +145,6 @@ class DeviceInfoRepository(
 
     suspend fun verifyRootAccessExplicitly(): RootStatusInfo {
         return rootDetector.verifyRootAccessExplicitly()
-    }
-
-    suspend fun runIntegrityCheck(): IntegrityReport = withContext(Dispatchers.IO) {
-        integrityCollector.runFullCheck()
     }
 
     fun mapRootTone(root: RootStatusInfo): StatusTone =

@@ -24,8 +24,6 @@ import com.example.data.repository.UpdateRepository
 import com.example.data.root.RootDetector
 import com.example.data.shizuku.ShizukuMonitor
 import com.example.data.storage.StorageInfoCollector
-import com.example.data.system.IntegrityCollector
-import com.example.data.system.PlayIntegrityDataSource
 import com.example.data.system.SystemInfoCollector
 import com.example.model.AccessInfo
 import com.example.model.AdbAuthorizationState
@@ -85,11 +83,7 @@ class PerformanceAuditBenchmarkTest {
         adbCollector = AdbInfoCollector(context),
         batteryCollector = BatteryInfoCollector(context),
         storageCollector = StorageInfoCollector(context),
-        connectivityCollector = ConnectivityInfoCollector(context),
-        integrityCollector = IntegrityCollector(
-            context = context,
-            playIntegrityDataSource = PlayIntegrityDataSource(context)
-        )
+        connectivityCollector = ConnectivityInfoCollector(context)
     )
 
     @Test
@@ -188,7 +182,6 @@ class PerformanceAuditBenchmarkTest {
             snapshot = current,
             onCopy = { _, _ -> },
             onNavigateToAccess = {},
-            onNavigateToIntegrity = {},
             onNavigateToHardware = {},
             onNavigateToBatteryStorage = {}
         )
@@ -276,15 +269,13 @@ class PerformanceAuditBenchmarkTest {
             DeviceReportBuilder.build(
                 snapshot = snapshot,
                 appVersion = "1.1.0",
-                generatedAtMillis = 1_700_000_000_000L,
-                integrityReport = null
+                generatedAtMillis = 1_700_000_000_000L
             )
         }
         val doc = DeviceReportBuilder.build(
             snapshot = snapshot,
             appVersion = "1.1.0",
-            generatedAtMillis = 1_700_000_000_000L,
-            integrityReport = null
+            generatedAtMillis = 1_700_000_000_000L
         )
         val sessionFactory = {
             object : DeviceReportPdfGenerator.PdfDocumentSession {

@@ -11,11 +11,7 @@ import com.example.model.DeviceDiagnosticsSnapshot
 import com.example.model.DisplayInfo
 import com.example.model.GpuInfo
 import com.example.model.HardwareInfo
-import com.example.model.IntegrityCheckItem
-import com.example.model.IntegrityCheckOutcome
-import com.example.model.IntegrityReport
 import com.example.model.OverviewInfo
-import com.example.model.PlayIntegrityReport
 import com.example.model.RamInfo
 import com.example.model.RootDetectionState
 import com.example.model.RootManagerMatch
@@ -335,7 +331,6 @@ class DeviceReportBuilderTest {
             snapshot = snapshot,
             appVersion = "1.0.0",
             generatedAtMillis = snapshot.lastUpdatedMillis,
-            integrityReport = null,
             zoneId = ZoneId.of("UTC")
         )
 
@@ -366,8 +361,9 @@ class DeviceReportBuilderTest {
         assertEquals("Step Detector (Wake-up)", sensorContent.rows[1].displayName)
         assertEquals("Unavailable", sensorContent.rows[1].power)
 
-        // Section F: unrun integrity check explicitly marked Not checked
-        assertTrue(sectionRows["F"]!!["Android Integrity Check"]!!.startsWith("Not checked"))
+        // Section F: system rows exclude removed integrity check and preserve OS/boot telemetry
+        assertFalse(sectionRows["F"]!!.containsKey("Android Integrity Check"))
+        assertEquals("GREEN", sectionRows["F"]!!["Verified Boot State"])
 
         // Section G: root passive-only shows Not Available + Not checked verification + single Root Manager
         assertEquals("Not Available", sectionRows["G"]!!["Root Access"])
@@ -386,7 +382,7 @@ class DeviceReportBuilderTest {
     }
 
     @Test
-    fun `report includes verified integrity summary and empty sensor handling`() {
+    fun `report handles empty sensors, verified root, and API 35 cycle count without integrity section`() {
         val snapshot = sampleSnapshot(
             sensors = emptyList(),
             apiLevel = 35,
@@ -394,31 +390,11 @@ class DeviceReportBuilderTest {
             frequencyRestricted = false,
             cycleCount = null
         )
-        val integrity = IntegrityReport(
-            checkedAtMillis = 1_700_000_000_000L,
-            deviceChecks = listOf(
-                IntegrityCheckItem("boot", "Verified Boot", "GREEN", "Boot verified", IntegrityCheckOutcome.PASSED)
-            ),
-            playIntegrity = PlayIntegrityReport(
-                apiAvailable = true,
-                cloudProjectConfigured = false,
-                serverVerificationConfigured = false,
-                tokenAcquired = false,
-                statusHeadline = "Not Configured",
-                statusExplanation = "No cloud project",
-                verdicts = emptyList()
-            ),
-            passedCount = 1,
-            warningCount = 0,
-            failedCount = 0,
-            unavailableCount = 0
-        )
 
         val report = DeviceReportBuilder.build(
             snapshot = snapshot,
             appVersion = "1.0.0",
             generatedAtMillis = snapshot.lastUpdatedMillis,
-            integrityReport = integrity,
             zoneId = ZoneId.of("UTC")
         )
 
@@ -429,8 +405,8 @@ class DeviceReportBuilderTest {
 
         val fRows = (report.sections.first { it.code == "F" }.content as ReportSectionContent.KeyValueTable)
             .rows.associate { it.label to it.value }
-        assertTrue(fRows["Android Integrity Check"]!!.startsWith("Checked (1 passed"))
-        assertEquals("GREEN", fRows["Integrity · Verified Boot"])
+        assertFalse(fRows.keys.any { it.contains("Integrity", ignoreCase = true) })
+        assertEquals("Enforcing", fRows["SELinux Status"])
 
         val gRows = (report.sections.first { it.code == "G" }.content as ReportSectionContent.KeyValueTable)
             .rows.associate { it.label to it.value }

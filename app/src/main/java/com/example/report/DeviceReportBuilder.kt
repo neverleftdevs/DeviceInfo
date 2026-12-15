@@ -5,20 +5,18 @@ import com.example.model.BatteryInfo
 import com.example.model.ConnectivityInfo
 import com.example.model.DeviceDiagnosticsSnapshot
 import com.example.model.HardwareInfo
-import com.example.model.IntegrityReport
 import com.example.model.StatusTone
 import com.example.model.StorageInfo
 import com.example.model.SystemInfo
-import com.example.ui.screens.IntegrityUiMapper
 import com.example.util.AccessStatusToneMapper
 import com.example.util.FormatUtils
 import java.time.ZoneId
 import java.util.Locale
 
 /**
- * Pure mapper that transforms one consistent [DeviceDiagnosticsSnapshot] (plus an optional
- * [IntegrityReport] from the current session) into a structured [DeviceReportDocument] covering
- * all diagnostic sections A–J without duplicating platform collection logic or fabricating data.
+ * Pure mapper that transforms one consistent [DeviceDiagnosticsSnapshot] into a structured
+ * [DeviceReportDocument] covering all diagnostic sections A–J without duplicating platform
+ * collection logic or fabricating data.
  */
 object DeviceReportBuilder {
 
@@ -26,7 +24,6 @@ object DeviceReportBuilder {
         snapshot: DeviceDiagnosticsSnapshot,
         appVersion: String,
         generatedAtMillis: Long = System.currentTimeMillis(),
-        integrityReport: IntegrityReport? = null,
         zoneId: ZoneId = ZoneId.systemDefault()
     ): DeviceReportDocument {
         val overview = snapshot.overview
@@ -47,7 +44,7 @@ object DeviceReportBuilder {
             buildMemorySection(snapshot.hardware),
             buildDisplaySection(snapshot.hardware),
             buildSensorsSection(snapshot.hardware),
-            buildSystemAndIntegritySection(snapshot.system, integrityReport),
+            buildSystemSection(snapshot.system),
             buildAccessAndDebuggingSection(snapshot.access),
             buildBatterySection(snapshot.battery, snapshot.system.apiLevel),
             buildStorageSection(snapshot.storage),
@@ -379,9 +376,8 @@ object DeviceReportBuilder {
         )
     }
 
-    private fun buildSystemAndIntegritySection(
-        system: SystemInfo,
-        integrityReport: IntegrityReport?
+    private fun buildSystemSection(
+        system: SystemInfo
     ): ReportSection {
         val osItems = system.categoryItems("os_build")
         val kernelItems = system.categoryItems("kernel_boot")
@@ -488,80 +484,12 @@ object DeviceReportBuilder {
                     isMonospace = true
                 )
             )
-
-            if (integrityReport == null) {
-                add(
-                    ReportKeyValueRow(
-                        label = "Android Integrity Check",
-                        value = "Not checked (Integrity Check has not been run in this session)",
-                        tone = StatusTone.NEUTRAL
-                    )
-                )
-            } else {
-                val overallVerdict = IntegrityUiMapper.resolveReportVerdict(integrityReport)
-                val (playHeaderLabel, playHeaderTone) = IntegrityUiMapper.mapPlayIntegrityHeader(
-                    integrityReport.playIntegrity
-                )
-                add(
-                    ReportKeyValueRow(
-                        label = "Android Integrity Check",
-                        value = "Checked (${integrityReport.passedCount} passed, ${integrityReport.warningCount} warning, ${integrityReport.failedCount} failed, ${integrityReport.unavailableCount} unavailable · ${overallVerdict.label})",
-                        tone = overallVerdict.tone
-                    )
-                )
-                add(
-                    ReportKeyValueRow(
-                        label = "Local Security Diagnostics Summary",
-                        value = IntegrityUiMapper.formatLocalSummary(integrityReport),
-                        tone = when {
-                            integrityReport.localFailedCount > 0 -> StatusTone.CRITICAL
-                            integrityReport.localWarningCount > 0 -> StatusTone.WARNING
-                            integrityReport.localPassedCount > 0 -> StatusTone.POSITIVE
-                            else -> StatusTone.NEUTRAL
-                        }
-                    )
-                )
-                add(
-                    ReportKeyValueRow(
-                        label = "Play Integrity Status",
-                        value = "${integrityReport.playIntegrity.statusHeadline} ($playHeaderLabel)",
-                        tone = playHeaderTone
-                    )
-                )
-                add(
-                    ReportKeyValueRow(
-                        label = "Google Play Integrity Summary",
-                        value = IntegrityUiMapper.formatPlaySummary(integrityReport),
-                        tone = playHeaderTone
-                    )
-                )
-                integrityReport.deviceChecks.forEach { check ->
-                    val presentation = IntegrityUiMapper.mapOutcome(check.outcome, check.value)
-                    add(
-                        ReportKeyValueRow(
-                            label = "Integrity · ${check.title}",
-                            value = check.value,
-                            tone = presentation.tone
-                        )
-                    )
-                }
-                integrityReport.playIntegrity.verdicts.forEach { verdict ->
-                    val presentation = IntegrityUiMapper.mapOutcome(verdict.outcome, verdict.detail)
-                    add(
-                        ReportKeyValueRow(
-                            label = "Play Integrity · ${verdict.name}",
-                            value = presentation.label,
-                            tone = presentation.tone
-                        )
-                    )
-                }
-            }
         }
 
         return ReportSection(
             code = "F",
             title = "Android & System",
-            subtitle = "OS build, kernel, verified boot, runtime, and integrity",
+            subtitle = "OS build, kernel, verified boot, and runtime",
             content = ReportSectionContent.KeyValueTable(rows = rows)
         )
     }
