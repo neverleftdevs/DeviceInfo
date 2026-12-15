@@ -64,6 +64,8 @@
     <!-- Integrity -->
     <string name="integrity_disclaimer">Integrity indicators are informational diagnostics. A single failed, restricted, or unconfigured check does not mean a device is compromised.</string>
     <string name="play_integrity_not_configured_hint">Play Integrity verdict verification requires a Google Cloud Project Number configured in Play Console and a backend verification server. Locally decoded tokens are never treated as verified verdicts.</string>
+    <string name="play_integrity_network_unavailable_hint">Network connectivity is required to request and verify Google Play Integrity verdicts. Offline status is not a passing or failing integrity verdict.</string>
+    <string name="play_integrity_api_error_hint">Google Play Integrity encountered an API or verification error. Request failures are never treated as a passing verdict or assumed to prove device compromise.</string>
     <string name="integrity_run_check">Run Integrity Check</string>
     <string name="integrity_rerun_check">Re-run Check</string>
     <string name="integrity_running">Checking…</string>

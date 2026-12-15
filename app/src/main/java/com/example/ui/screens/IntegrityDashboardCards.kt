@@ -53,6 +53,7 @@ import com.example.R
 import com.example.model.IntegrityCheckItem
 import com.example.model.IntegrityReport
 import com.example.model.PlayIntegrityReport
+import com.example.model.PlayIntegrityRequestStatus
 import com.example.model.PlayIntegrityVerdict
 import com.example.model.StatusTone
 import com.example.ui.components.NoticeBanner
@@ -144,9 +145,10 @@ internal fun IntegrityOverviewPanel(
                                 color = accent,
                                 modifier = Modifier.testTag("integrity_overall_status_label")
                             )
-                            if (verdict.isPartialCoverage) {
+                            val badgeLabel = verdict.coverageBadge ?: if (verdict.isPartialCoverage) "Partial" else null
+                            if (badgeLabel != null) {
                                 StatusPill(
-                                    text = "Partial",
+                                    text = badgeLabel,
                                     tone = StatusTone.NEUTRAL,
                                     icon = null
                                 )
@@ -250,6 +252,32 @@ internal fun IntegrityOverviewPanel(
                         modifier = Modifier.weight(1f)
                     )
                 }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = amoledCardBorder(0.45f)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        BreakdownLine(
+                            label = "Local Security Diagnostics",
+                            value = IntegrityUiMapper.formatLocalSummary(report),
+                            testTag = "integrity_local_summary"
+                        )
+                        BreakdownLine(
+                            label = "Google Play Integrity",
+                            value = IntegrityUiMapper.formatPlaySummary(report),
+                            testTag = "integrity_play_summary"
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -312,6 +340,63 @@ private fun CompactCountChip(
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
+}
+
+@Composable
+private fun BreakdownLine(
+    label: String,
+    value: String,
+    testTag: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 8.dp)
+        )
+        Text(
+            text = value,
+            style = MonoCaptionStyle,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.testTag(testTag)
+        )
+    }
+}
+
+@Composable
+internal fun IntegrityCategoryDividerHeader(
+    title: String,
+    subtitle: String,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp)
+            .semantics { heading() }
+            .testTag(testTag),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -498,10 +583,10 @@ internal fun IntegrityCheckItemRow(
 @Composable
 internal fun GooglePlayIntegrityCard(
     playIntegrity: PlayIntegrityReport,
-    playProtectCheck: IntegrityCheckItem?,
     modifier: Modifier = Modifier
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
+    val requestStatus = IntegrityUiMapper.resolvePlayRequestStatus(playIntegrity)
     val (headerBadge, headerTone) = IntegrityUiMapper.mapPlayIntegrityHeader(playIntegrity)
     var apiDetailsExpanded by rememberSaveable("play_integrity_api_details") { mutableStateOf(false) }
     val apiToggleInteraction = remember { MutableInteractionSource() }
@@ -520,8 +605,8 @@ internal fun GooglePlayIntegrityCard(
                 .padding(18.dp)
         ) {
             SectionHeader(
-                title = "Google Play Integrity",
-                subtitle = "Play Integrity API verdicts & Store certification indicator",
+                title = "Play Integrity API",
+                subtitle = "Google-verified Basic, Device, and Strong Integrity verdicts",
                 icon = Icons.Outlined.VerifiedUser,
                 modifier = Modifier.semantics { heading() },
                 trailing = {
@@ -532,17 +617,7 @@ internal fun GooglePlayIntegrityCard(
                 }
             )
 
-            if (playProtectCheck != null) {
-                Spacer(modifier = Modifier.height(10.dp))
-                IntegrityCheckItemRow(item = playProtectCheck)
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                    modifier = Modifier.padding(vertical = 12.dp)
-                )
-            } else {
-                Spacer(modifier = Modifier.height(10.dp))
-            }
+            Spacer(modifier = Modifier.height(10.dp))
 
             Text(
                 text = playIntegrity.statusHeadline,
@@ -622,21 +697,44 @@ internal fun GooglePlayIntegrityCard(
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        TechnicalKvLine("Request Status", requestStatus.name)
                         TechnicalKvLine("Play Integrity API Ready", if (playIntegrity.apiAvailable) "Yes" else "No")
                         TechnicalKvLine("Cloud Project Configured", if (playIntegrity.cloudProjectConfigured) "Yes" else "No")
                         TechnicalKvLine("Backend Verification", if (playIntegrity.serverVerificationConfigured) "Configured" else "Not Configured")
                         TechnicalKvLine("Encrypted Token Issued", if (playIntegrity.tokenAcquired) "Yes" else "No")
+                        if (!playIntegrity.errorDetail.isNullOrBlank()) {
+                            TechnicalKvLine("Error Detail", playIntegrity.errorDetail)
+                        }
                     }
                 }
             }
 
-            if (!playIntegrity.serverVerificationConfigured) {
-                Spacer(modifier = Modifier.height(10.dp))
-                NoticeBanner(
-                    text = stringResource(R.string.play_integrity_not_configured_hint),
-                    tone = StatusTone.NEUTRAL,
-                    icon = Icons.Outlined.Info
-                )
+            when (requestStatus) {
+                PlayIntegrityRequestStatus.NOT_CONFIGURED -> {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    NoticeBanner(
+                        text = stringResource(R.string.play_integrity_not_configured_hint),
+                        tone = StatusTone.NEUTRAL,
+                        icon = Icons.Outlined.Info
+                    )
+                }
+                PlayIntegrityRequestStatus.NETWORK_UNAVAILABLE -> {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    NoticeBanner(
+                        text = stringResource(R.string.play_integrity_network_unavailable_hint),
+                        tone = StatusTone.WARNING,
+                        icon = Icons.Outlined.Info
+                    )
+                }
+                PlayIntegrityRequestStatus.API_ERROR -> {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    NoticeBanner(
+                        text = stringResource(R.string.play_integrity_api_error_hint),
+                        tone = StatusTone.CRITICAL,
+                        icon = Icons.Outlined.Info
+                    )
+                }
+                else -> Unit
             }
         }
     }
@@ -646,6 +744,7 @@ internal fun GooglePlayIntegrityCard(
 private fun PlayVerdictRow(verdict: PlayIntegrityVerdict) {
     val presentation = IntegrityUiMapper.mapOutcome(verdict.outcome, verdict.detail)
     val (accent, container, _) = StatusColorsFor(presentation.tone)
+    val friendlyTitle = IntegrityUiMapper.friendlyPlayVerdictTitle(verdict.name)
 
     Row(
         modifier = Modifier
@@ -680,9 +779,14 @@ private fun PlayVerdictRow(verdict: PlayIntegrityVerdict) {
             }
             Column {
                 Text(
-                    text = verdict.name,
-                    style = MonoValueStyle,
+                    text = friendlyTitle,
+                    style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = verdict.name,
+                    style = MonoCaptionStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(

@@ -10,6 +10,7 @@ import com.example.model.SpecRow
 import com.example.model.StatusTone
 import com.example.model.StorageInfo
 import com.example.model.SystemInfo
+import com.example.ui.screens.IntegrityUiMapper
 import com.example.util.AccessStatusToneMapper
 import com.example.util.FormatUtils
 import java.time.ZoneId
@@ -498,28 +499,60 @@ object DeviceReportBuilder {
                     )
                 )
             } else {
+                val overallVerdict = IntegrityUiMapper.resolveReportVerdict(integrityReport)
+                val (playHeaderLabel, playHeaderTone) = IntegrityUiMapper.mapPlayIntegrityHeader(
+                    integrityReport.playIntegrity
+                )
                 add(
                     ReportKeyValueRow(
                         label = "Android Integrity Check",
-                        value = "Checked (${integrityReport.passedCount} passed, ${integrityReport.warningCount} warning, ${integrityReport.failedCount} failed, ${integrityReport.unavailableCount} unavailable)",
+                        value = "Checked (${integrityReport.passedCount} passed, ${integrityReport.warningCount} warning, ${integrityReport.failedCount} failed, ${integrityReport.unavailableCount} unavailable · ${overallVerdict.label})",
+                        tone = overallVerdict.tone
+                    )
+                )
+                add(
+                    ReportKeyValueRow(
+                        label = "Local Security Diagnostics Summary",
+                        value = IntegrityUiMapper.formatLocalSummary(integrityReport),
                         tone = when {
-                            integrityReport.failedCount > 0 -> StatusTone.CRITICAL
-                            integrityReport.warningCount > 0 -> StatusTone.WARNING
-                            else -> StatusTone.POSITIVE
+                            integrityReport.localFailedCount > 0 -> StatusTone.CRITICAL
+                            integrityReport.localWarningCount > 0 -> StatusTone.WARNING
+                            integrityReport.localPassedCount > 0 -> StatusTone.POSITIVE
+                            else -> StatusTone.NEUTRAL
                         }
                     )
                 )
                 add(
                     ReportKeyValueRow(
                         label = "Play Integrity Status",
-                        value = integrityReport.playIntegrity.statusHeadline
+                        value = "${integrityReport.playIntegrity.statusHeadline} ($playHeaderLabel)",
+                        tone = playHeaderTone
+                    )
+                )
+                add(
+                    ReportKeyValueRow(
+                        label = "Google Play Integrity Summary",
+                        value = IntegrityUiMapper.formatPlaySummary(integrityReport),
+                        tone = playHeaderTone
                     )
                 )
                 integrityReport.deviceChecks.forEach { check ->
+                    val presentation = IntegrityUiMapper.mapOutcome(check.outcome, check.value)
                     add(
                         ReportKeyValueRow(
                             label = "Integrity · ${check.title}",
-                            value = check.value
+                            value = check.value,
+                            tone = presentation.tone
+                        )
+                    )
+                }
+                integrityReport.playIntegrity.verdicts.forEach { verdict ->
+                    val presentation = IntegrityUiMapper.mapOutcome(verdict.outcome, verdict.detail)
+                    add(
+                        ReportKeyValueRow(
+                            label = "Play Integrity · ${verdict.name}",
+                            value = presentation.label,
+                            tone = presentation.tone
                         )
                     )
                 }

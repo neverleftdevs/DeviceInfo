@@ -315,6 +315,15 @@ enum class IntegrityCheckOutcome {
     NOT_CONFIGURED
 }
 
+enum class PlayIntegrityRequestStatus {
+    NOT_CONFIGURED,
+    UNAVAILABLE,
+    NETWORK_UNAVAILABLE,
+    API_ERROR,
+    TOKEN_PENDING_SERVER,
+    VERIFIED
+}
+
 data class IntegrityCheckItem(
     val id: String,
     val title: String,
@@ -336,7 +345,9 @@ data class PlayIntegrityReport(
     val tokenAcquired: Boolean,
     val statusHeadline: String,
     val statusExplanation: String,
-    val verdicts: List<PlayIntegrityVerdict>
+    val verdicts: List<PlayIntegrityVerdict>,
+    val requestStatus: PlayIntegrityRequestStatus? = null,
+    val errorDetail: String? = null
 )
 
 data class IntegrityReport(
@@ -347,7 +358,37 @@ data class IntegrityReport(
     val warningCount: Int,
     val failedCount: Int,
     val unavailableCount: Int
-)
+) {
+    val localPassedCount: Int
+        get() = deviceChecks.count { it.outcome == IntegrityCheckOutcome.PASSED }
+
+    val localWarningCount: Int
+        get() = deviceChecks.count { it.outcome == IntegrityCheckOutcome.WARNING }
+
+    val localFailedCount: Int
+        get() = deviceChecks.count { it.outcome == IntegrityCheckOutcome.FAILED }
+
+    val localUnavailableCount: Int
+        get() = deviceChecks.count {
+            it.outcome == IntegrityCheckOutcome.UNAVAILABLE ||
+                it.outcome == IntegrityCheckOutcome.NOT_CONFIGURED
+        }
+
+    val playPassedCount: Int
+        get() = playIntegrity.verdicts.count { it.outcome == IntegrityCheckOutcome.PASSED }
+
+    val playWarningCount: Int
+        get() = playIntegrity.verdicts.count { it.outcome == IntegrityCheckOutcome.WARNING }
+
+    val playFailedCount: Int
+        get() = playIntegrity.verdicts.count { it.outcome == IntegrityCheckOutcome.FAILED }
+
+    val playUnavailableCount: Int
+        get() = playIntegrity.verdicts.count {
+            it.outcome == IntegrityCheckOutcome.UNAVAILABLE ||
+                it.outcome == IntegrityCheckOutcome.NOT_CONFIGURED
+        }
+}
 
 // --- In-App Updates ---
 data class ReleaseInfo(

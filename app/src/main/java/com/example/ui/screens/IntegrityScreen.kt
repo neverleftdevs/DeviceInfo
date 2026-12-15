@@ -179,7 +179,7 @@ fun IntegrityScreen(
                                         )
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = "Checks inspect Verified Boot, Bootloader Lock, firmware build tags, Security Patch level, Mainline Play System Update, and Play Integrity API availability.",
+                                            text = "Checks inspect local Verified Boot, Bootloader Lock, Boot State, SELinux, build tags, security patch, Mainline updates, and Google Play Integrity status.",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             textAlign = TextAlign.Center
@@ -341,13 +341,24 @@ private fun IntegrityReportDashboard(
             )
         }
 
-        if (groups.deviceChecks.isNotEmpty()) {
+        if (groups.bootChecks.isNotEmpty() || groups.systemChecks.isNotEmpty()) {
+            item(key = "local_section_label") {
+                IntegrityCategoryDividerHeader(
+                    title = "Local Security Diagnostics",
+                    subtitle = "On-device firmware and boot properties only (independent of Google Play Integrity)",
+                    testTag = "local_diagnostics_section_header",
+                    modifier = Modifier.animateItem()
+                )
+            }
+        }
+
+        if (groups.bootChecks.isNotEmpty()) {
             item(key = "device_integrity") {
                 IntegrityGroupCard(
-                    title = "Device Integrity",
-                    subtitle = "Verified Boot state and bootloader lock indicators",
+                    title = "Boot & Lock State",
+                    subtitle = "Verified Boot, Bootloader Lock, and Boot State",
                     icon = Icons.Outlined.Policy,
-                    checks = groups.deviceChecks,
+                    checks = groups.bootChecks,
                     testTag = "device_integrity_card",
                     modifier = Modifier.animateItem()
                 )
@@ -357,8 +368,8 @@ private fun IntegrityReportDashboard(
         if (groups.systemChecks.isNotEmpty()) {
             item(key = "system_integrity") {
                 IntegrityGroupCard(
-                    title = "System Integrity",
-                    subtitle = "Firmware build tags, security patch level & Mainline module",
+                    title = "Other Local Security Checks",
+                    subtitle = "SELinux, firmware build tags, security patch & Mainline",
                     icon = Icons.Outlined.Build,
                     checks = groups.systemChecks,
                     testTag = "system_integrity_card",
@@ -367,10 +378,18 @@ private fun IntegrityReportDashboard(
             }
         }
 
+        item(key = "play_section_label") {
+            IntegrityCategoryDividerHeader(
+                title = "Google Play Integrity",
+                subtitle = "Server-verified Google Play Integrity API verdicts",
+                testTag = "play_integrity_section_header",
+                modifier = Modifier.animateItem()
+            )
+        }
+
         item(key = "play_integrity") {
             GooglePlayIntegrityCard(
                 playIntegrity = report.playIntegrity,
-                playProtectCheck = groups.playProtectCheck,
                 modifier = Modifier.animateItem()
             )
         }
