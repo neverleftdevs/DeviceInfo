@@ -143,7 +143,7 @@ fun IntegrityScreen(
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            item(key = "overview") {
+                            item(key = "overview", contentType = "overview") {
                                 IntegrityOverviewPanel(
                                     verdict = initialVerdict,
                                     report = null,
@@ -151,7 +151,7 @@ fun IntegrityScreen(
                                     onRunCheck = onRefresh
                                 )
                             }
-                            item(key = "initial_hint") {
+                            item(key = "initial_hint", contentType = "initial_hint") {
                                 Surface(
                                     shape = MaterialTheme.shapes.large,
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -245,7 +245,7 @@ fun IntegrityScreen(
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            item(key = "overview") {
+                            item(key = "overview", contentType = "overview") {
                                 IntegrityOverviewPanel(
                                     verdict = errorVerdict,
                                     report = null,
@@ -253,7 +253,7 @@ fun IntegrityScreen(
                                     onRunCheck = onRefresh
                                 )
                             }
-                            item(key = "error_panel") {
+                            item(key = "error_panel", contentType = "error_panel") {
                                 Surface(
                                     shape = MaterialTheme.shapes.large,
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -331,7 +331,7 @@ private fun IntegrityReportDashboard(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item(key = "overview") {
+        item(key = "overview", contentType = "overview") {
             IntegrityOverviewPanel(
                 verdict = verdict,
                 report = report,
@@ -342,7 +342,7 @@ private fun IntegrityReportDashboard(
         }
 
         if (groups.bootChecks.isNotEmpty() || groups.systemChecks.isNotEmpty()) {
-            item(key = "local_section_label") {
+            item(key = "local_section_label", contentType = "section_header") {
                 IntegrityCategoryDividerHeader(
                     title = "Local Security Diagnostics",
                     subtitle = "On-device firmware and boot properties only (independent of Google Play Integrity)",
@@ -353,7 +353,7 @@ private fun IntegrityReportDashboard(
         }
 
         if (groups.bootChecks.isNotEmpty()) {
-            item(key = "device_integrity") {
+            item(key = "device_integrity", contentType = "integrity_group") {
                 IntegrityGroupCard(
                     title = "Boot & Lock State",
                     subtitle = "Verified Boot, Bootloader Lock, and Boot State",
@@ -366,7 +366,7 @@ private fun IntegrityReportDashboard(
         }
 
         if (groups.systemChecks.isNotEmpty()) {
-            item(key = "system_integrity") {
+            item(key = "system_integrity", contentType = "integrity_group") {
                 IntegrityGroupCard(
                     title = "Other Local Security Checks",
                     subtitle = "SELinux, firmware build tags, security patch & Mainline",
@@ -378,7 +378,7 @@ private fun IntegrityReportDashboard(
             }
         }
 
-        item(key = "play_section_label") {
+        item(key = "play_section_label", contentType = "section_header") {
             IntegrityCategoryDividerHeader(
                 title = "Google Play Integrity",
                 subtitle = "Server-verified Google Play Integrity API verdicts",
@@ -387,13 +387,13 @@ private fun IntegrityReportDashboard(
             )
         }
 
-        item(key = "play_integrity") {
+        item(key = "play_integrity", contentType = "play_integrity") {
             GooglePlayIntegrityCard(
                 playIntegrity = report.playIntegrity,
                 modifier = Modifier.animateItem()
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }
     }
 }

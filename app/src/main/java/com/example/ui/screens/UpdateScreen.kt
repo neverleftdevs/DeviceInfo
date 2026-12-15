@@ -174,7 +174,7 @@ fun UpdateScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Current Installed Version Card
-            item(key = "installed_version") {
+            item(key = "installed_version", contentType = "update_card") {
                 DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = "Installed Version",
@@ -198,7 +198,7 @@ fun UpdateScreen(
             }
 
             // Dynamic Update State Card
-            item(key = "update_state") {
+            item(key = "update_state", contentType = "update_state") {
                 Box(modifier = Modifier.animateItem()) {
                     AnimatedContent(
                         targetState = uiState,
@@ -514,7 +514,7 @@ fun UpdateScreen(
             }
 
             // Security Guarantee Card
-            item(key = "security_notes") {
+            item(key = "security_notes", contentType = "update_card") {
                 DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = "Update Security Guarantees",

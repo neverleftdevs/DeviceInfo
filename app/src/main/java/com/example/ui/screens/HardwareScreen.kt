@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeveloperBoard
@@ -93,12 +94,16 @@ fun HardwareScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item(key = "filter_bar") {
+        item(key = "filter_bar", contentType = "filter_bar") {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                items(HardwareFilter.entries) { filter ->
+                items(
+                    items = HardwareFilter.entries,
+                    key = { it.name },
+                    contentType = { "filter_chip" }
+                ) { filter ->
                     FilterChip(
                         selected = selectedFilter == filter,
                         onClick = { selectedFilter = filter },
@@ -110,7 +115,7 @@ fun HardwareScreen(
         }
 
         if (selectedFilter == HardwareFilter.ALL || selectedFilter == HardwareFilter.CPU) {
-            item(key = "cpu_card") {
+            item(key = "cpu_card", contentType = "cpu_card") {
                 CpuSectionCard(
                     cpu = hardware.cpu,
                     onCopy = onCopy,
@@ -120,7 +125,7 @@ fun HardwareScreen(
         }
 
         if (selectedFilter == HardwareFilter.ALL || selectedFilter == HardwareFilter.GPU) {
-            item(key = "gpu_card") {
+            item(key = "gpu_card", contentType = "gpu_card") {
                 GpuSectionCard(
                     gpu = hardware.gpu,
                     onCopy = onCopy,
@@ -130,7 +135,7 @@ fun HardwareScreen(
         }
 
         if (selectedFilter == HardwareFilter.ALL || selectedFilter == HardwareFilter.RAM) {
-            item(key = "ram_card") {
+            item(key = "ram_card", contentType = "ram_card") {
                 RamSectionCard(
                     ram = hardware.ram,
                     onCopy = onCopy,
@@ -140,7 +145,7 @@ fun HardwareScreen(
         }
 
         if (selectedFilter == HardwareFilter.ALL || selectedFilter == HardwareFilter.DISPLAY) {
-            item(key = "display_card") {
+            item(key = "display_card", contentType = "display_card") {
                 DisplaySectionCard(
                     display = hardware.display,
                     onCopy = onCopy,
@@ -150,19 +155,37 @@ fun HardwareScreen(
         }
 
         if (selectedFilter == HardwareFilter.ALL || selectedFilter == HardwareFilter.SENSORS) {
-            item(key = "sensors_header") {
-                SensorsSectionCard(
+            item(key = "sensors_header", contentType = "sensors_header") {
+                SensorsHeaderCard(
                     totalCount = hardware.sensors.size,
-                    filteredSensors = filteredSensors,
+                    filteredCount = filteredSensors.size,
                     sensorQuery = sensorQuery,
                     onSensorQueryChange = { sensorQuery = it },
-                    onCopy = onCopy,
                     modifier = Modifier.animateItem()
                 )
             }
+
+            if (filteredSensors.isNotEmpty()) {
+                itemsIndexed(
+                    items = filteredSensors,
+                    key = { index, sensor ->
+                        "sensor_${sensor.rawType}_${sensor.rawName}_${sensor.isWakeUp}_$index"
+                    },
+                    contentType = { _, _ -> "sensor_entry" }
+                ) { index, sensor ->
+                    val stableKey = "${sensor.rawType}_${sensor.rawName}_${sensor.isWakeUp}_$index"
+                    SensorEntryCard(
+                        sensor = sensor,
+                        onCopy = onCopy,
+                        itemKey = stableKey
+                    )
+                }
+            }
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item(key = "bottom_spacer", contentType = "spacer") {
+            Spacer(modifier = Modifier.height(12.dp))
+        }
     }
 }
 

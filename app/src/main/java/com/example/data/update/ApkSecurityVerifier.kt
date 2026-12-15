@@ -19,6 +19,16 @@ import java.security.MessageDigest
  */
 object ApkSecurityVerifier {
 
+    private val SHA256_HEX_REGEX = Regex("^[a-fA-F0-9]{64}$")
+    private val DIGEST_ALGORITHM_REGEX = Regex("^[a-z0-9][a-z0-9._-]*$")
+
+    sealed interface DigestParseResult {
+        data class Valid(val sha256Hex: String) : DigestParseResult
+        data object Missing : DigestParseResult
+        data class UnsupportedAlgorithm(val algorithm: String) : DigestParseResult
+        data object InvalidFormat : DigestParseResult
+    }
+
     private val allowedDownloadHosts = setOf(
         "github.com",
         "objects.githubusercontent.com",
@@ -37,6 +47,38 @@ object ApkSecurityVerifier {
         return host in allowedDownloadHosts
     }
 
+    fun isValidSha256Hex(value: String?): Boolean {
+        return !value.isNullOrBlank() && SHA256_HEX_REGEX.matches(value.trim())
+    }
+
+    /**
+     * Parses GitHub's native asset `digest` string (expected format: `"sha256:<64-char hex>"`).
+     */
+    fun parseGitHubAssetDigest(rawDigest: String?): DigestParseResult {
+        if (rawDigest.isNullOrBlank()) return DigestParseResult.Missing
+        val trimmed = rawDigest.trim()
+        val separatorIndex = trimmed.indexOf(':')
+        if (separatorIndex <= 0 || separatorIndex == trimmed.lastIndex) {
+            return DigestParseResult.InvalidFormat
+        }
+        val algorithm = trimmed.substring(0, separatorIndex).trim().lowercase()
+        val hashPart = trimmed.substring(separatorIndex + 1).trim()
+        if (!DIGEST_ALGORITHM_REGEX.matches(algorithm)) {
+            return DigestParseResult.InvalidFormat
+        }
+        if (algorithm != "sha256") {
+            return DigestParseResult.UnsupportedAlgorithm(algorithm)
+        }
+        if (!SHA256_HEX_REGEX.matches(hashPart)) {
+            return DigestParseResult.InvalidFormat
+        }
+        return DigestParseResult.Valid(hashPart.lowercase())
+    }
+
+    fun extractValidGitHubSha256Digest(rawDigest: String?): String? {
+        return (parseGitHubAssetDigest(rawDigest) as? DigestParseResult.Valid)?.sha256Hex
+    }
+
     fun computeSha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().buffered().use { input ->
@@ -48,6 +90,14 @@ object ApkSecurityVerifier {
             }
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    fun verifyFileSha256(file: File, expectedSha256Hex: String?): Pair<Boolean, String> {
+        val computed = computeSha256(file)
+        if (!isValidSha256Hex(expectedSha256Hex)) {
+            return false to computed
+        }
+        return computed.equals(expectedSha256Hex!!.trim(), ignoreCase = true) to computed
     }
 
     /**
@@ -65,7 +115,7 @@ object ApkSecurityVerifier {
                 pm.getPackageArchiveInfo(
                     apkFile.absolutePath,
                     PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
-                )
+                ) ?: pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
             } else {

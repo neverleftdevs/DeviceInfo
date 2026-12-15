@@ -37,6 +37,12 @@ class IntegrityViewModel(
         }
     }
 
+    fun ensureLoaded() {
+        if (_uiState.value is IntegrityUiState.Initial) {
+            runCheck()
+        }
+    }
+
     fun runCheck() {
         if (activeCheckJob?.isActive == true) return
         activeCheckJob = viewModelScope.launch {
@@ -57,12 +63,25 @@ class IntegrityViewModel(
         }
     }
 
+    suspend fun awaitReportForExport(): IntegrityReport? {
+        val current = _uiState.value
+        if (current is IntegrityUiState.Ready) return current.report
+        if (current is IntegrityUiState.Initial || current is IntegrityUiState.Error) {
+            runCheck()
+        }
+        activeCheckJob?.join()
+        return (_uiState.value as? IntegrityUiState.Ready)?.report
+    }
+
     companion object {
-        fun factory(repository: DeviceInfoRepository): ViewModelProvider.Factory =
+        fun factory(
+            repository: DeviceInfoRepository,
+            autoRunOnInit: Boolean = true
+        ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return IntegrityViewModel(repository) as T
+                    return IntegrityViewModel(repository, autoRunOnInit = autoRunOnInit) as T
                 }
             }
     }

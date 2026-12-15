@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -246,14 +248,19 @@ fun SpecRowItem(
     onCopy: ((String, String) -> Unit)? = null,
     showDivider: Boolean = true
 ) {
-    val reducedMotion = rememberReducedMotionEnabled()
     val interactionSource = remember { MutableInteractionSource() }
-    val targetValueColor = if (row.tone != null) StatusColorsFor(row.tone).first else MaterialTheme.colorScheme.onSurface
-    val valueColor by animateColorAsState(
-        targetValue = targetValueColor,
-        animationSpec = if (reducedMotion) tween(0) else tween(DeviceInfoMotion.DURATION_STANDARD_MS),
-        label = "spec_row_color"
-    )
+    val valueColor = if (row.tone != null) {
+        val reducedMotion = rememberReducedMotionEnabled()
+        val targetValueColor = StatusColorsFor(row.tone).first
+        val animated by animateColorAsState(
+            targetValue = targetValueColor,
+            animationSpec = if (reducedMotion) tween(0) else tween(DeviceInfoMotion.DURATION_STANDARD_MS),
+            label = "spec_row_color"
+        )
+        animated
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
     val clickableModifier = if (onCopy != null) {
         Modifier
             .fillMaxWidth()
@@ -436,12 +443,12 @@ fun CircularMetricGauge(
     modifier: Modifier = Modifier
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
-    val animatedProgress by animateFloatAsState(
+    val animatedProgressState = animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
         animationSpec = if (reducedMotion) tween(0) else DeviceInfoMotion.meterSpring(),
         label = "metric_gauge"
     )
-    val animatedAccent by animateColorAsState(
+    val animatedAccentState = animateColorAsState(
         targetValue = accentColor,
         animationSpec = if (reducedMotion) tween(0) else tween(DeviceInfoMotion.DURATION_STANDARD_MS),
         label = "metric_gauge_accent"
@@ -465,9 +472,9 @@ fun CircularMetricGauge(
                 style = Stroke(width = strokePx, cap = StrokeCap.Round)
             )
             drawArc(
-                color = animatedAccent,
+                color = animatedAccentState.value,
                 startAngle = 135f,
-                sweepAngle = 270f * animatedProgress,
+                sweepAngle = 270f * animatedProgressState.value,
                 useCenter = false,
                 topLeft = Offset(inset, inset),
                 size = arcSize,
@@ -499,31 +506,36 @@ fun ExpressiveLinearMeter(
     modifier: Modifier = Modifier
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
-    val animatedProgress by animateFloatAsState(
+    val animatedProgressState = animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
         animationSpec = if (reducedMotion) tween(0) else DeviceInfoMotion.meterSpring(),
         label = "linear_meter"
     )
-    val animatedAccent by animateColorAsState(
+    val animatedAccentState = animateColorAsState(
         targetValue = accentColor,
         animationSpec = if (reducedMotion) tween(0) else tween(DeviceInfoMotion.DURATION_STANDARD_MS),
         label = "linear_meter_accent"
     )
-    Box(
+    Spacer(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(50))
-            .background(trackColor)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(animatedProgress)
-                .height(height)
-                .clip(RoundedCornerShape(50))
-                .background(animatedAccent)
-        )
-    }
+            .drawBehind {
+                val corner = CornerRadius(this.size.height / 2f, this.size.height / 2f)
+                drawRoundRect(
+                    color = trackColor,
+                    cornerRadius = corner
+                )
+                val fillWidth = (this.size.width * animatedProgressState.value).coerceIn(0f, this.size.width)
+                if (fillWidth > 0f) {
+                    drawRoundRect(
+                        color = animatedAccentState.value,
+                        size = Size(fillWidth, this.size.height),
+                        cornerRadius = corner
+                    )
+                }
+            }
+    )
 }
 
 @Composable

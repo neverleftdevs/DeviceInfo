@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">DeviceInfo</string>
     <string name="developer_name">neverleftdevs</string>
+    <string name="developer_display_name">Never Left</string>
     <string name="app_tagline">Precision Android Diagnostics</string>
 
     <!-- Primary Navigation -->
@@ -50,11 +51,15 @@
     <string name="settings_auto_check_updates_desc">Non-intrusively check for stable releases in the background when app starts</string>
     <string name="settings_info_section">Information &amp; Privacy</string>
     <string name="settings_about">About DeviceInfo</string>
-    <string name="settings_about_desc">Developer identity, version, GitHub links, and acknowledgements</string>
+    <string name="settings_about_desc">Developer identity, installed version, GitHub &amp; Instagram links</string>
     <string name="settings_licenses">Open-source licenses</string>
     <string name="settings_licenses_desc">Apache License 2.0 and third-party notices</string>
     <string name="settings_privacy">Privacy commitment</string>
     <string name="settings_privacy_desc">100% local diagnostics with zero analytics or telemetry</string>
+    <string name="social_github">GitHub</string>
+    <string name="social_instagram">Instagram</string>
+    <string name="cd_social_github">Open DeviceInfo on GitHub</string>
+    <string name="cd_social_instagram">Open @pnwylf on Instagram</string>
 
     <!-- Privacy & About -->
     <string name="privacy_statement_full">DeviceInfo processes all hardware, system, sensor, battery, storage, root, Shizuku, ADB, and connectivity diagnostics strictly on your device. No personal information or device telemetry is collected, tracked, or transmitted to external servers. There are no analytics, crash-reporting trackers, or advertising SDKs. Network access is used exclusively when you choose to check GitHub Releases for app updates or invoke Google Play Integrity checks.</string>

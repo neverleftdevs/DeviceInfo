@@ -2,10 +2,13 @@ package com.example.ui.theme
 
 import android.app.Activity
 import android.content.Context
+import android.database.ContentObserver
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FiniteAnimationSpec
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
@@ -16,10 +19,16 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -190,25 +199,45 @@ fun DeviceInfoTheme(
     val isAmoled = themeMode == ThemeMode.AMOLED
 
     val context = LocalContext.current
-    val targetColorScheme = resolveDeviceInfoColorScheme(
-        context = context,
-        themeMode = themeMode,
-        systemDark = systemDark,
-        dynamicColor = dynamicColor
-    )
+    var reducedMotion by remember(context) {
+        mutableStateOf(readReducedMotionFromSettings(context))
+    }
+    DisposableEffect(context) {
+        val resolver = context.contentResolver
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                reducedMotion = readReducedMotionFromSettings(context)
+            }
+        }
+        runCatching {
+            resolver.registerContentObserver(
+                Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+                false,
+                observer
+            )
+        }
+        onDispose {
+            runCatching { resolver.unregisterContentObserver(observer) }
+        }
+    }
+
+    val targetColorScheme = remember(context, themeMode, systemDark, dynamicColor) {
+        resolveDeviceInfoColorScheme(
+            context = context,
+            themeMode = themeMode,
+            systemDark = systemDark,
+            dynamicColor = dynamicColor
+        )
+    }
     val targetStatusColors = when {
         isAmoled -> AmoledStatusColors
         darkTheme -> DarkStatusColors
         else -> LightStatusColors
     }
 
-    val reducedMotion = rememberReducedMotionEnabled()
-    val colorScheme = rememberAnimatedColorScheme(
-        target = targetColorScheme,
-        reducedMotion = reducedMotion
-    )
-    val statusColors = rememberAnimatedStatusColors(
-        target = targetStatusColors,
+    val (colorScheme, statusColors) = rememberAnimatedThemePalette(
+        targetColorScheme = targetColorScheme,
+        targetStatusColors = targetStatusColors,
         reducedMotion = reducedMotion
     )
 
@@ -228,7 +257,8 @@ fun DeviceInfoTheme(
 
     CompositionLocalProvider(
         LocalStatusColors provides statusColors,
-        LocalIsAmoledTheme provides isAmoled
+        LocalIsAmoledTheme provides isAmoled,
+        LocalReducedMotionEnabled provides reducedMotion
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -240,103 +270,127 @@ fun DeviceInfoTheme(
 }
 
 @Composable
-private fun rememberAnimatedColorScheme(
-    target: ColorScheme,
+private fun rememberAnimatedThemePalette(
+    targetColorScheme: ColorScheme,
+    targetStatusColors: DiagnosticStatusColors,
     reducedMotion: Boolean
+): Pair<ColorScheme, DiagnosticStatusColors> {
+    var fromColorScheme by remember { mutableStateOf(targetColorScheme) }
+    var fromStatusColors by remember { mutableStateOf(targetStatusColors) }
+    var settledColorScheme by remember { mutableStateOf(targetColorScheme) }
+    var settledStatusColors by remember { mutableStateOf(targetStatusColors) }
+    val progress = remember { Animatable(1f) }
+
+    LaunchedEffect(targetColorScheme, targetStatusColors, reducedMotion) {
+        if (settledColorScheme === targetColorScheme && settledStatusColors == targetStatusColors) {
+            return@LaunchedEffect
+        }
+        if (reducedMotion) {
+            fromColorScheme = targetColorScheme
+            fromStatusColors = targetStatusColors
+            settledColorScheme = targetColorScheme
+            settledStatusColors = targetStatusColors
+            progress.snapTo(1f)
+        } else {
+            val currentT = progress.value
+            fromColorScheme = if (currentT >= 1f) {
+                settledColorScheme
+            } else {
+                lerpColorScheme(fromColorScheme, settledColorScheme, currentT)
+            }
+            fromStatusColors = if (currentT >= 1f) {
+                settledStatusColors
+            } else {
+                lerpStatusColors(fromStatusColors, settledStatusColors, currentT)
+            }
+            settledColorScheme = targetColorScheme
+            settledStatusColors = targetStatusColors
+            progress.snapTo(0f)
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = DeviceInfoMotion.DURATION_STANDARD_MS,
+                    easing = DeviceInfoMotion.StandardEasing
+                )
+            )
+            fromColorScheme = targetColorScheme
+            fromStatusColors = targetStatusColors
+        }
+    }
+
+    val fraction = progress.value
+    if (reducedMotion || fraction >= 1f || (fromColorScheme === targetColorScheme && fromStatusColors == targetStatusColors)) {
+        return targetColorScheme to targetStatusColors
+    }
+    return lerpColorScheme(fromColorScheme, targetColorScheme, fraction) to
+        lerpStatusColors(fromStatusColors, targetStatusColors, fraction)
+}
+
+private fun lerpColorScheme(
+    start: ColorScheme,
+    stop: ColorScheme,
+    fraction: Float
 ): ColorScheme {
-    val spec: FiniteAnimationSpec<Color> = if (reducedMotion) {
-        tween(durationMillis = 0)
-    } else {
-        tween(
-            durationMillis = DeviceInfoMotion.DURATION_STANDARD_MS,
-            easing = DeviceInfoMotion.StandardEasing
-        )
-    }
-
-    @Composable
-    fun anim(value: Color, label: String): Color {
-        val state by animateColorAsState(targetValue = value, animationSpec = spec, label = label)
-        return state
-    }
-
-    val background = anim(target.background, "theme_bg")
-    val surface = anim(target.surface, "theme_surface")
-    val surfaceContainerHighest = anim(target.surfaceContainerHighest, "theme_sc_highest")
-
-    return target.copy(
-        primary = anim(target.primary, "theme_primary"),
-        onPrimary = anim(target.onPrimary, "theme_on_primary"),
-        primaryContainer = anim(target.primaryContainer, "theme_primary_c"),
-        onPrimaryContainer = anim(target.onPrimaryContainer, "theme_on_primary_c"),
-        secondary = anim(target.secondary, "theme_secondary"),
-        onSecondary = anim(target.onSecondary, "theme_on_secondary"),
-        secondaryContainer = anim(target.secondaryContainer, "theme_secondary_c"),
-        onSecondaryContainer = anim(target.onSecondaryContainer, "theme_on_secondary_c"),
-        tertiary = anim(target.tertiary, "theme_tertiary"),
-        onTertiary = anim(target.onTertiary, "theme_on_tertiary"),
-        tertiaryContainer = anim(target.tertiaryContainer, "theme_tertiary_c"),
-        onTertiaryContainer = anim(target.onTertiaryContainer, "theme_on_tertiary_c"),
-        error = anim(target.error, "theme_error"),
-        onError = anim(target.onError, "theme_on_error"),
-        errorContainer = anim(target.errorContainer, "theme_error_c"),
-        onErrorContainer = anim(target.onErrorContainer, "theme_on_error_c"),
+    val background = lerp(start.background, stop.background, fraction)
+    val surface = lerp(start.surface, stop.surface, fraction)
+    val surfaceContainerHighest = lerp(start.surfaceContainerHighest, stop.surfaceContainerHighest, fraction)
+    return stop.copy(
+        primary = lerp(start.primary, stop.primary, fraction),
+        onPrimary = lerp(start.onPrimary, stop.onPrimary, fraction),
+        primaryContainer = lerp(start.primaryContainer, stop.primaryContainer, fraction),
+        onPrimaryContainer = lerp(start.onPrimaryContainer, stop.onPrimaryContainer, fraction),
+        secondary = lerp(start.secondary, stop.secondary, fraction),
+        onSecondary = lerp(start.onSecondary, stop.onSecondary, fraction),
+        secondaryContainer = lerp(start.secondaryContainer, stop.secondaryContainer, fraction),
+        onSecondaryContainer = lerp(start.onSecondaryContainer, stop.onSecondaryContainer, fraction),
+        tertiary = lerp(start.tertiary, stop.tertiary, fraction),
+        onTertiary = lerp(start.onTertiary, stop.onTertiary, fraction),
+        tertiaryContainer = lerp(start.tertiaryContainer, stop.tertiaryContainer, fraction),
+        onTertiaryContainer = lerp(start.onTertiaryContainer, stop.onTertiaryContainer, fraction),
+        error = lerp(start.error, stop.error, fraction),
+        onError = lerp(start.onError, stop.onError, fraction),
+        errorContainer = lerp(start.errorContainer, stop.errorContainer, fraction),
+        onErrorContainer = lerp(start.onErrorContainer, stop.onErrorContainer, fraction),
         background = background,
-        onBackground = anim(target.onBackground, "theme_on_bg"),
+        onBackground = lerp(start.onBackground, stop.onBackground, fraction),
         surface = surface,
-        onSurface = anim(target.onSurface, "theme_on_surface"),
-        surfaceVariant = anim(target.surfaceVariant, "theme_surface_var"),
-        onSurfaceVariant = anim(target.onSurfaceVariant, "theme_on_surface_var"),
+        onSurface = lerp(start.onSurface, stop.onSurface, fraction),
+        surfaceVariant = lerp(start.surfaceVariant, stop.surfaceVariant, fraction),
+        onSurfaceVariant = lerp(start.onSurfaceVariant, stop.onSurfaceVariant, fraction),
         surfaceDim = background,
         surfaceBright = surfaceContainerHighest,
-        surfaceContainerLowest = anim(target.surfaceContainerLowest, "theme_sc_lowest"),
-        surfaceContainerLow = anim(target.surfaceContainerLow, "theme_sc_low"),
-        surfaceContainer = anim(target.surfaceContainer, "theme_sc"),
-        surfaceContainerHigh = anim(target.surfaceContainerHigh, "theme_sc_high"),
+        surfaceContainerLowest = lerp(start.surfaceContainerLowest, stop.surfaceContainerLowest, fraction),
+        surfaceContainerLow = lerp(start.surfaceContainerLow, stop.surfaceContainerLow, fraction),
+        surfaceContainer = lerp(start.surfaceContainer, stop.surfaceContainer, fraction),
+        surfaceContainerHigh = lerp(start.surfaceContainerHigh, stop.surfaceContainerHigh, fraction),
         surfaceContainerHighest = surfaceContainerHighest,
-        outline = anim(target.outline, "theme_outline"),
-        outlineVariant = anim(target.outlineVariant, "theme_outline_var"),
-        inverseSurface = anim(target.inverseSurface, "theme_inv_surface"),
-        inverseOnSurface = anim(target.inverseOnSurface, "theme_inv_on_surface"),
-        inversePrimary = anim(target.inversePrimary, "theme_inv_primary"),
-        surfaceTint = anim(target.surfaceTint, "theme_surface_tint")
+        outline = lerp(start.outline, stop.outline, fraction),
+        outlineVariant = lerp(start.outlineVariant, stop.outlineVariant, fraction),
+        inverseSurface = lerp(start.inverseSurface, stop.inverseSurface, fraction),
+        inverseOnSurface = lerp(start.inverseOnSurface, stop.inverseOnSurface, fraction),
+        inversePrimary = lerp(start.inversePrimary, stop.inversePrimary, fraction),
+        surfaceTint = lerp(start.surfaceTint, stop.surfaceTint, fraction)
     )
 }
 
-@Composable
-private fun rememberAnimatedStatusColors(
-    target: DiagnosticStatusColors,
-    reducedMotion: Boolean
-): DiagnosticStatusColors {
-    val spec: FiniteAnimationSpec<Color> = if (reducedMotion) {
-        tween(durationMillis = 0)
-    } else {
-        tween(
-            durationMillis = DeviceInfoMotion.DURATION_STANDARD_MS,
-            easing = DeviceInfoMotion.StandardEasing
-        )
-    }
-
-    @Composable
-    fun anim(value: Color, label: String): Color {
-        val state by animateColorAsState(targetValue = value, animationSpec = spec, label = label)
-        return state
-    }
-
-    return DiagnosticStatusColors(
-        positive = anim(target.positive, "status_pos"),
-        positiveContainer = anim(target.positiveContainer, "status_pos_c"),
-        onPositiveContainer = anim(target.onPositiveContainer, "status_on_pos_c"),
-        warning = anim(target.warning, "status_warn"),
-        warningContainer = anim(target.warningContainer, "status_warn_c"),
-        onWarningContainer = anim(target.onWarningContainer, "status_on_warn_c"),
-        critical = anim(target.critical, "status_crit"),
-        criticalContainer = anim(target.criticalContainer, "status_crit_c"),
-        onCriticalContainer = anim(target.onCriticalContainer, "status_on_crit_c"),
-        info = anim(target.info, "status_info"),
-        infoContainer = anim(target.infoContainer, "status_info_c"),
-        onInfoContainer = anim(target.onInfoContainer, "status_on_info_c"),
-        neutral = anim(target.neutral, "status_neut"),
-        neutralContainer = anim(target.neutralContainer, "status_neut_c"),
-        onNeutralContainer = anim(target.onNeutralContainer, "status_on_neut_c")
-    )
-}
+private fun lerpStatusColors(
+    start: DiagnosticStatusColors,
+    stop: DiagnosticStatusColors,
+    fraction: Float
+): DiagnosticStatusColors = DiagnosticStatusColors(
+    positive = lerp(start.positive, stop.positive, fraction),
+    positiveContainer = lerp(start.positiveContainer, stop.positiveContainer, fraction),
+    onPositiveContainer = lerp(start.onPositiveContainer, stop.onPositiveContainer, fraction),
+    warning = lerp(start.warning, stop.warning, fraction),
+    warningContainer = lerp(start.warningContainer, stop.warningContainer, fraction),
+    onWarningContainer = lerp(start.onWarningContainer, stop.onWarningContainer, fraction),
+    critical = lerp(start.critical, stop.critical, fraction),
+    criticalContainer = lerp(start.criticalContainer, stop.criticalContainer, fraction),
+    onCriticalContainer = lerp(start.onCriticalContainer, stop.onCriticalContainer, fraction),
+    info = lerp(start.info, stop.info, fraction),
+    infoContainer = lerp(start.infoContainer, stop.infoContainer, fraction),
+    onInfoContainer = lerp(start.onInfoContainer, stop.onInfoContainer, fraction),
+    neutral = lerp(start.neutral, stop.neutral, fraction),
+    neutralContainer = lerp(start.neutralContainer, stop.neutralContainer, fraction),
+    onNeutralContainer = lerp(start.onNeutralContainer, stop.onNeutralContainer, fraction)
+)

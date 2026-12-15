@@ -76,7 +76,7 @@ fun BatteryStorageScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item(key = "segmented_switcher") {
+        item(key = "segmented_switcher", contentType = "segmented_switcher") {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 PowerIoTab.entries.forEachIndexed { index, tab ->
                     SegmentedButton(
@@ -94,7 +94,7 @@ fun BatteryStorageScreen(
             }
         }
 
-        item(key = "tab_content") {
+        item(key = "tab_content", contentType = "tab_content") {
             AnimatedContent(
                 targetState = selectedTab,
                 transitionSpec = {
@@ -113,7 +113,7 @@ fun BatteryStorageScreen(
             }
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }
     }
 }
 

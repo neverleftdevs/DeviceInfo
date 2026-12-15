@@ -88,7 +88,7 @@ fun OverviewScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Expressive Device Hero Card
-        item(key = "hero") {
+        item(key = "hero", contentType = "hero") {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -170,7 +170,7 @@ fun OverviewScreen(
         }
 
         // Live Resource Gauges
-        item(key = "gauges") {
+        item(key = "gauges", contentType = "gauges") {
             DiagnosticCard(modifier = Modifier.animateItem()) {
                 SectionHeader(
                     title = "Live Telemetry",
@@ -213,7 +213,7 @@ fun OverviewScreen(
         }
 
         // Access & Integrity Quick Status
-        item(key = "access_status") {
+        item(key = "access_status", contentType = "access_status") {
             SectionHeader(
                 title = "System Access & Integrity",
                 subtitle = "Passive security & privilege status"
@@ -389,7 +389,7 @@ fun OverviewScreen(
         }
 
         // Complete Overview Specification List
-        item(key = "overview_specs") {
+        item(key = "overview_specs", contentType = "overview_specs") {
             val rows = remember(overview, snapshot.battery.chargingStatus) {
                 listOf(
                     SpecRow("Manufacturer", overview.manufacturer),
@@ -441,7 +441,7 @@ fun OverviewScreen(
             }
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }
     }
 }
 

@@ -67,6 +67,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -104,10 +105,11 @@ import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.ClipboardUtils
 import com.example.util.SettingsNavigator
 import com.example.viewmodel.DeviceInfoViewModel
-import com.example.viewmodel.IntegrityUiState
 import com.example.viewmodel.IntegrityViewModel
 import com.example.viewmodel.SettingsViewModel
 import com.example.viewmodel.UpdateViewModel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 object DeviceInfoRoutes {
@@ -182,14 +184,10 @@ fun DeviceInfoApp(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: DeviceInfoRoutes.OVERVIEW
 
-    val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
     val isRefreshing by deviceInfoViewModel.isRefreshing.collectAsStateWithLifecycle()
-    val isVerifyingRoot by deviceInfoViewModel.isVerifyingRoot.collectAsStateWithLifecycle()
-    val pdfExportState by deviceInfoViewModel.pdfExportState.collectAsStateWithLifecycle()
-    val isExportingReport = pdfExportState != PdfExportUiState.Idle
-    val integrityState by integrityViewModel.uiState.collectAsStateWithLifecycle()
-    val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
-    val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
+    val autoCheckUpdates by remember(settingsViewModel) {
+        settingsViewModel.settings.map { it.autoCheckUpdates }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false)
     val hasUpdateBadge by updateViewModel.hasUpdateBadge.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -228,45 +226,55 @@ fun DeviceInfoApp(
         }
     }
 
-    val onExportReportPdf: () -> Unit = {
-        if (!isExportingReport) {
-            scope.launch {
-                val readyIntegrity = (integrityState as? IntegrityUiState.Ready)?.report
-                val prepResult = deviceInfoViewModel.preparePdfExport(readyIntegrity)
-                prepResult
-                    .onSuccess { defaultFileName ->
-                        try {
-                            createPdfLauncher.launch(defaultFileName)
-                        } catch (t: Throwable) {
-                            deviceInfoViewModel.clearPendingPdfExport()
+    val onExportReportPdf: () -> Unit = remember(
+        deviceInfoViewModel,
+        integrityViewModel,
+        createPdfLauncher,
+        snackbarHostState,
+        context
+    ) {
+        {
+            if (deviceInfoViewModel.pdfExportState.value == PdfExportUiState.Idle) {
+                scope.launch {
+                    val readyIntegrity = integrityViewModel.awaitReportForExport()
+                    val prepResult = deviceInfoViewModel.preparePdfExport(readyIntegrity)
+                    prepResult
+                        .onSuccess { defaultFileName ->
+                            try {
+                                createPdfLauncher.launch(defaultFileName)
+                            } catch (t: Throwable) {
+                                deviceInfoViewModel.clearPendingPdfExport()
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar(
+                                    context.getString(
+                                        R.string.export_report_failed,
+                                        t.message ?: "No document picker available"
+                                    )
+                                )
+                            }
+                        }
+                        .onFailure { err ->
                             snackbarHostState.currentSnackbarData?.dismiss()
                             snackbarHostState.showSnackbar(
                                 context.getString(
                                     R.string.export_report_failed,
-                                    t.message ?: "No document picker available"
+                                    err.message ?: "Unable to generate PDF"
                                 )
                             )
                         }
-                    }
-                    .onFailure { err ->
-                        snackbarHostState.currentSnackbarData?.dismiss()
-                        snackbarHostState.showSnackbar(
-                            context.getString(
-                                R.string.export_report_failed,
-                                err.message ?: "Unable to generate PDF"
-                            )
-                        )
-                    }
+                }
             }
         }
     }
 
-    // Immediately re-evaluate Shizuku binder & permission state whenever the app resumes
-    // (e.g., returning from Shizuku Manager after manual authorization or starting the service).
-    DisposableEffect(lifecycleOwner) {
+    // Track foreground state for periodic polling and re-check Shizuku on resume.
+    DisposableEffect(lifecycleOwner, deviceInfoViewModel) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                deviceInfoViewModel.onAppResumed()
+            when (event) {
+                Lifecycle.Event.ON_START -> deviceInfoViewModel.setForegroundActive(true)
+                Lifecycle.Event.ON_STOP -> deviceInfoViewModel.setForegroundActive(false)
+                Lifecycle.Event.ON_RESUME -> deviceInfoViewModel.onAppResumed()
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -274,11 +282,11 @@ fun DeviceInfoApp(
     }
 
     // Non-intrusive startup update check if enabled in Settings
-    LaunchedEffect(settings.autoCheckUpdates) {
-        updateViewModel.checkOnStartupIfEnabled(settings.autoCheckUpdates)
+    LaunchedEffect(autoCheckUpdates) {
+        updateViewModel.checkOnStartupIfEnabled(autoCheckUpdates)
     }
 
-    val onCopy: (String, String) -> Unit = remember(context) {
+    val onCopy: (String, String) -> Unit = remember(context, snackbarHostState) {
         { label, value ->
             ClipboardUtils.copyText(context, label, value)
             scope.launch {
@@ -297,13 +305,49 @@ fun DeviceInfoApp(
     val showPrimaryChrome = activeMainDestination != null
     val useNavigationRail = widthSizeClass != WindowWidthSizeClass.Compact
 
-    fun navigateToMainTab(route: String) {
-        navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
+    val navigateToMainTab: (String) -> Unit = remember(navController) {
+        { route ->
+            if (navController.currentDestination?.route != route) {
+                navController.navigate(route) {
+                    popUpTo(navController.graph.findStartDestination().id) {
+                        saveState = true
+                    }
+                    launchSingleTop = true
+                    restoreState = true
+                }
             }
-            launchSingleTop = true
-            restoreState = true
+        }
+    }
+    val onNavigateToAccess: () -> Unit = remember(navigateToMainTab) {
+        { navigateToMainTab(DeviceInfoRoutes.ACCESS) }
+    }
+    val onNavigateToHardware: () -> Unit = remember(navigateToMainTab) {
+        { navigateToMainTab(DeviceInfoRoutes.HARDWARE) }
+    }
+    val onNavigateToBatteryStorage: () -> Unit = remember(navigateToMainTab) {
+        { navigateToMainTab(DeviceInfoRoutes.BATTERY_STORAGE) }
+    }
+    val onRefresh: () -> Unit = remember(deviceInfoViewModel) {
+        { deviceInfoViewModel.refresh(forceRefreshStatic = false) }
+    }
+    val onRetryDiagnostics: () -> Unit = remember(deviceInfoViewModel) {
+        { deviceInfoViewModel.refresh(forceRefreshStatic = true) }
+    }
+    val onOpenIntegrity: () -> Unit = remember(navController) {
+        { navController.navigate(DeviceInfoRoutes.INTEGRITY) }
+    }
+    val onOpenSettings: () -> Unit = remember(navController) {
+        { navController.navigate(DeviceInfoRoutes.SETTINGS) }
+    }
+    val onNavigateBack: () -> Unit = remember(navController) {
+        { navController.popBackStack() }
+    }
+    val onLinkOpenFailed: (String) -> Unit = remember(snackbarHostState) {
+        { message ->
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(message)
+            }
         }
     }
 
@@ -311,15 +355,15 @@ fun DeviceInfoApp(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            if (showPrimaryChrome && activeMainDestination != null) {
+            if (activeMainDestination != null) {
                 DeviceInfoPrimaryTopBar(
                     title = activeMainDestination.title,
                     showIntegrityAction = activeMainDestination.route != DeviceInfoRoutes.OVERVIEW,
                     isRefreshing = isRefreshing,
                     hasUpdateBadge = hasUpdateBadge,
-                    onRefresh = { deviceInfoViewModel.refresh(forceRefreshStatic = false) },
-                    onOpenIntegrity = { navController.navigate(DeviceInfoRoutes.INTEGRITY) },
-                    onOpenSettings = { navController.navigate(DeviceInfoRoutes.SETTINGS) }
+                    onRefresh = onRefresh,
+                    onOpenIntegrity = onOpenIntegrity,
+                    onOpenSettings = onOpenSettings
                 )
             }
         },
@@ -421,40 +465,48 @@ fun DeviceInfoApp(
                     navController = navController,
                     startDestination = DeviceInfoRoutes.OVERVIEW,
                     enterTransition = {
-                        val fromIdx = mainTabOrder[initialState.destination.route]
-                        val toIdx = mainTabOrder[targetState.destination.route]
-                        if (fromIdx != null && toIdx != null) {
-                            val dir = (toIdx - fromIdx).coerceIn(-1, 1)
+                        val dir = DeviceInfoMotion.tabNavigationDirection(
+                            fromRoute = initialState.destination.route,
+                            toRoute = targetState.destination.route,
+                            tabOrder = mainTabOrder
+                        )
+                        if (dir != null) {
                             DeviceInfoMotion.topLevelTabEnter(dir, reducedMotion)
                         } else {
                             DeviceInfoMotion.hierarchicalEnter(reducedMotion)
                         }
                     },
                     exitTransition = {
-                        val fromIdx = mainTabOrder[initialState.destination.route]
-                        val toIdx = mainTabOrder[targetState.destination.route]
-                        if (fromIdx != null && toIdx != null) {
-                            val dir = (toIdx - fromIdx).coerceIn(-1, 1)
+                        val dir = DeviceInfoMotion.tabNavigationDirection(
+                            fromRoute = initialState.destination.route,
+                            toRoute = targetState.destination.route,
+                            tabOrder = mainTabOrder
+                        )
+                        if (dir != null) {
                             DeviceInfoMotion.topLevelTabExit(dir, reducedMotion)
                         } else {
                             DeviceInfoMotion.hierarchicalExit(reducedMotion)
                         }
                     },
                     popEnterTransition = {
-                        val fromIdx = mainTabOrder[initialState.destination.route]
-                        val toIdx = mainTabOrder[targetState.destination.route]
-                        if (fromIdx != null && toIdx != null) {
-                            val dir = (toIdx - fromIdx).coerceIn(-1, 1)
+                        val dir = DeviceInfoMotion.tabNavigationDirection(
+                            fromRoute = initialState.destination.route,
+                            toRoute = targetState.destination.route,
+                            tabOrder = mainTabOrder
+                        )
+                        if (dir != null) {
                             DeviceInfoMotion.topLevelTabEnter(dir, reducedMotion)
                         } else {
                             DeviceInfoMotion.hierarchicalPopEnter(reducedMotion)
                         }
                     },
                     popExitTransition = {
-                        val fromIdx = mainTabOrder[initialState.destination.route]
-                        val toIdx = mainTabOrder[targetState.destination.route]
-                        if (fromIdx != null && toIdx != null) {
-                            val dir = (toIdx - fromIdx).coerceIn(-1, 1)
+                        val dir = DeviceInfoMotion.tabNavigationDirection(
+                            fromRoute = initialState.destination.route,
+                            toRoute = targetState.destination.route,
+                            tabOrder = mainTabOrder
+                        )
+                        if (dir != null) {
                             DeviceInfoMotion.topLevelTabExit(dir, reducedMotion)
                         } else {
                             DeviceInfoMotion.hierarchicalPopExit(reducedMotion)
@@ -463,29 +515,33 @@ fun DeviceInfoApp(
                     modifier = Modifier
                         .fillMaxSize()
                         .widthIn(max = 860.dp)
+                        .clipToBounds()
                 ) {
                     composable(DeviceInfoRoutes.OVERVIEW) {
+                        val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
+                        val pdfExportState by deviceInfoViewModel.pdfExportState.collectAsStateWithLifecycle()
                         DiagnosticsStateHost(
                             state = diagnosticsState,
-                            onRetry = { deviceInfoViewModel.refresh(forceRefreshStatic = true) }
+                            onRetry = onRetryDiagnostics
                         ) { snapshot ->
                             OverviewScreen(
                                 snapshot = snapshot,
                                 onCopy = onCopy,
-                                onNavigateToAccess = { navigateToMainTab(DeviceInfoRoutes.ACCESS) },
-                                onNavigateToIntegrity = { navController.navigate(DeviceInfoRoutes.INTEGRITY) },
-                                onNavigateToHardware = { navigateToMainTab(DeviceInfoRoutes.HARDWARE) },
-                                onNavigateToBatteryStorage = { navigateToMainTab(DeviceInfoRoutes.BATTERY_STORAGE) },
-                                isExportingReport = isExportingReport,
+                                onNavigateToAccess = onNavigateToAccess,
+                                onNavigateToIntegrity = onOpenIntegrity,
+                                onNavigateToHardware = onNavigateToHardware,
+                                onNavigateToBatteryStorage = onNavigateToBatteryStorage,
+                                isExportingReport = pdfExportState != PdfExportUiState.Idle,
                                 onExportReportPdf = onExportReportPdf
                             )
                         }
                     }
 
                     composable(DeviceInfoRoutes.HARDWARE) {
+                        val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
                         DiagnosticsStateHost(
                             state = diagnosticsState,
-                            onRetry = { deviceInfoViewModel.refresh(forceRefreshStatic = true) }
+                            onRetry = onRetryDiagnostics
                         ) { snapshot ->
                             HardwareScreen(
                                 hardware = snapshot.hardware,
@@ -495,22 +551,25 @@ fun DeviceInfoApp(
                     }
 
                     composable(DeviceInfoRoutes.SYSTEM) {
+                        val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
                         DiagnosticsStateHost(
                             state = diagnosticsState,
-                            onRetry = { deviceInfoViewModel.refresh(forceRefreshStatic = true) }
+                            onRetry = onRetryDiagnostics
                         ) { snapshot ->
                             SystemScreen(
                                 system = snapshot.system,
                                 onCopy = onCopy,
-                                onNavigateToIntegrity = { navController.navigate(DeviceInfoRoutes.INTEGRITY) }
+                                onNavigateToIntegrity = onOpenIntegrity
                             )
                         }
                     }
 
                     composable(DeviceInfoRoutes.ACCESS) {
+                        val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
+                        val isVerifyingRoot by deviceInfoViewModel.isVerifyingRoot.collectAsStateWithLifecycle()
                         DiagnosticsStateHost(
                             state = diagnosticsState,
-                            onRetry = { deviceInfoViewModel.refresh(forceRefreshStatic = true) }
+                            onRetry = onRetryDiagnostics
                         ) { snapshot ->
                             AccessScreen(
                                 access = snapshot.access,
@@ -571,9 +630,10 @@ fun DeviceInfoApp(
                     }
 
                     composable(DeviceInfoRoutes.BATTERY_STORAGE) {
+                        val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
                         DiagnosticsStateHost(
                             state = diagnosticsState,
-                            onRetry = { deviceInfoViewModel.refresh(forceRefreshStatic = true) }
+                            onRetry = onRetryDiagnostics
                         ) { snapshot ->
                             BatteryStorageScreen(
                                 battery = snapshot.battery,
@@ -585,14 +645,20 @@ fun DeviceInfoApp(
                     }
 
                     composable(DeviceInfoRoutes.INTEGRITY) {
+                        val integrityState by integrityViewModel.uiState.collectAsStateWithLifecycle()
+                        LaunchedEffect(integrityViewModel) {
+                            integrityViewModel.ensureLoaded()
+                        }
                         IntegrityScreen(
                             uiState = integrityState,
                             onRefresh = { integrityViewModel.runCheck() },
-                            onBack = { navController.popBackStack() }
+                            onBack = onNavigateBack
                         )
                     }
 
                     composable(DeviceInfoRoutes.SETTINGS) {
+                        val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
+                        val pdfExportState by deviceInfoViewModel.pdfExportState.collectAsStateWithLifecycle()
                         SettingsScreen(
                             settings = settings,
                             hasUpdateBadge = hasUpdateBadge,
@@ -607,26 +673,29 @@ fun DeviceInfoApp(
                             },
                             onOpenUpdates = { navController.navigate(DeviceInfoRoutes.UPDATES) },
                             onOpenAbout = { navController.navigate(DeviceInfoRoutes.ABOUT) },
-                            onBack = { navController.popBackStack() },
-                            isExportingReport = isExportingReport,
-                            onExportReportPdf = onExportReportPdf
+                            onBack = onNavigateBack,
+                            isExportingReport = pdfExportState != PdfExportUiState.Idle,
+                            onExportReportPdf = onExportReportPdf,
+                            onLinkOpenFailed = onLinkOpenFailed
                         )
                     }
 
                     composable(DeviceInfoRoutes.UPDATES) {
+                        val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
                         UpdateScreen(
                             uiState = updateState,
                             onCheckForUpdates = { updateViewModel.checkForUpdates(silent = false) },
                             onDownloadAndVerify = { updateViewModel.downloadAndVerify(it) },
                             onRefreshInstallPermission = { updateViewModel.refreshInstallPermission(context) },
-                            onBack = { navController.popBackStack() }
+                            onBack = onNavigateBack
                         )
                     }
 
                     composable(DeviceInfoRoutes.ABOUT) {
                         AboutScreen(
                             onCopy = onCopy,
-                            onBack = { navController.popBackStack() }
+                            onBack = onNavigateBack,
+                            onLinkOpenFailed = onLinkOpenFailed
                         )
                     }
                 }

@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.annotation.DrawableRes
 import com.example.BuildConfig
 import com.example.R
 import com.example.model.SpecRow
@@ -63,10 +64,13 @@ import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.ui.theme.pressableScale
+import com.example.util.ExternalLinkOpener
+import com.example.util.InstalledAppVersionReader
 
 object NeverleftLinks {
     const val ORGANIZATION_URL = "https://github.com/neverleftdevs"
-    const val REPOSITORY_URL = "https://github.com/neverleftdevs/DeviceInfo"
+    const val REPOSITORY_URL = ExternalLinkOpener.GITHUB_URL
+    const val INSTAGRAM_URL = ExternalLinkOpener.INSTAGRAM_URL
     const val ISSUES_URL = "https://github.com/neverleftdevs/DeviceInfo/issues"
     const val FEATURE_REQUESTS_URL = "https://github.com/neverleftdevs/DeviceInfo/issues/new"
     const val LICENSE_URL = "https://github.com/neverleftdevs/DeviceInfo/blob/main/LICENSE"
@@ -77,13 +81,20 @@ object NeverleftLinks {
 fun AboutScreen(
     onCopy: (String, String) -> Unit,
     onBack: () -> Unit,
+    onLinkOpenFailed: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val installedVersion = remember(context) { InstalledAppVersionReader.read(context) }
 
-    fun openExternal(url: String) {
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    fun openExternal(url: String, preferredAppPackage: String? = null) {
+        val result = ExternalLinkOpener.openUrl(
+            context = context,
+            url = url,
+            preferredAppPackage = preferredAppPackage
+        )
+        if (!result.launched) {
+            onLinkOpenFailed(result.feedbackMessage ?: "No compatible app or browser found to open this link.")
         }
     }
 
@@ -118,7 +129,7 @@ fun AboutScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Hero Developer & App Identity Card
-            item(key = "hero_identity") {
+            item(key = "hero_identity", contentType = "hero_identity") {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -150,12 +161,18 @@ fun AboutScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         StatusPill(
-                            text = "by ${stringResource(R.string.developer_name)}",
+                            text = "by ${stringResource(R.string.developer_display_name)}",
                             tone = StatusTone.INFO
                         )
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "v${BuildConfig.VERSION_NAME} (Code ${BuildConfig.VERSION_CODE}) · ${BuildConfig.BUILD_TYPE}",
+                            text = stringResource(R.string.app_tagline),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "v${installedVersion.versionName} (Code ${installedVersion.versionCode}) · ${BuildConfig.BUILD_TYPE}",
                             style = MonoCaptionStyle,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                         )
@@ -164,21 +181,25 @@ fun AboutScreen(
             }
 
             // Build & Identity Details
-            item(key = "build_details") {
+            item(key = "build_details", contentType = "about_card") {
                 DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = "Application Identity",
-                        subtitle = "Developer & build metadata",
+                        subtitle = "Developer & installed package metadata",
                         icon = Icons.Outlined.Info
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    val rows = remember {
+                    val developerDisplayName = stringResource(R.string.developer_display_name)
+                    val organizationName = stringResource(R.string.developer_name)
+                    val appName = stringResource(R.string.app_name)
+                    val rows = remember(installedVersion, context.packageName, developerDisplayName, organizationName, appName) {
                         listOf(
-                            SpecRow("Application", "DeviceInfo"),
-                            SpecRow("Developer / Organization", "neverleftdevs"),
-                            SpecRow("Version Name", BuildConfig.VERSION_NAME, isMonospace = true),
-                            SpecRow("Version Code", BuildConfig.VERSION_CODE.toString(), isMonospace = true),
-                            SpecRow("Package Name", BuildConfig.APPLICATION_ID, isMonospace = true),
+                            SpecRow("Application", appName),
+                            SpecRow("Developer", developerDisplayName),
+                            SpecRow("Organization", organizationName),
+                            SpecRow("Installed Version", installedVersion.versionName, isMonospace = true),
+                            SpecRow("Version Code", installedVersion.versionCode.toString(), isMonospace = true),
+                            SpecRow("Package Name", context.packageName, isMonospace = true),
                             SpecRow("Build Type", BuildConfig.BUILD_TYPE, isMonospace = true),
                             SpecRow("License", "Apache License 2.0")
                         )
@@ -190,7 +211,7 @@ fun AboutScreen(
             }
 
             // Introduction & Purpose
-            item(key = "about_content") {
+            item(key = "about_content", contentType = "about_card") {
                 DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = "About DeviceInfo",
@@ -212,32 +233,76 @@ fun AboutScreen(
                 }
             }
 
-            // GitHub Links
-            item(key = "links") {
+            // Project & Social Links
+            item(key = "links", contentType = "about_card") {
                 DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
-                        title = "Project Links",
-                        subtitle = "neverleftdevs on GitHub",
+                        title = "Project & Social Links",
+                        subtitle = "Never Left · neverleftdevs",
                         icon = Icons.Outlined.Groups
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
                     val links = remember {
                         listOf(
-                            Triple(Icons.Outlined.Groups, "neverleftdevs GitHub Organization", NeverleftLinks.ORGANIZATION_URL),
-                            Triple(Icons.Outlined.Code, "DeviceInfo Repository", NeverleftLinks.REPOSITORY_URL),
-                            Triple(Icons.Outlined.BugReport, "Report an Issue", NeverleftLinks.ISSUES_URL),
-                            Triple(Icons.Outlined.Lightbulb, "Request a Feature", NeverleftLinks.FEATURE_REQUESTS_URL),
-                            Triple(Icons.Outlined.Description, "Apache License 2.0", NeverleftLinks.LICENSE_URL)
+                            AboutLinkEntry(
+                                drawableRes = R.drawable.ic_brand_github,
+                                title = "GitHub Repository",
+                                subtitle = NeverleftLinks.REPOSITORY_URL.removePrefix("https://"),
+                                url = NeverleftLinks.REPOSITORY_URL,
+                                preferredPackage = ExternalLinkOpener.GITHUB_PACKAGE,
+                                testTag = "about_link_github"
+                            ),
+                            AboutLinkEntry(
+                                drawableRes = R.drawable.ic_brand_instagram,
+                                title = "Instagram (@pnwylf)",
+                                subtitle = NeverleftLinks.INSTAGRAM_URL.removePrefix("https://www."),
+                                url = NeverleftLinks.INSTAGRAM_URL,
+                                preferredPackage = ExternalLinkOpener.INSTAGRAM_PACKAGE,
+                                testTag = "about_link_instagram"
+                            ),
+                            AboutLinkEntry(
+                                icon = Icons.Outlined.Groups,
+                                title = "neverleftdevs GitHub Organization",
+                                subtitle = NeverleftLinks.ORGANIZATION_URL.removePrefix("https://"),
+                                url = NeverleftLinks.ORGANIZATION_URL,
+                                preferredPackage = ExternalLinkOpener.GITHUB_PACKAGE,
+                                testTag = "about_link_org"
+                            ),
+                            AboutLinkEntry(
+                                icon = Icons.Outlined.BugReport,
+                                title = "Report an Issue",
+                                subtitle = NeverleftLinks.ISSUES_URL.removePrefix("https://"),
+                                url = NeverleftLinks.ISSUES_URL,
+                                preferredPackage = ExternalLinkOpener.GITHUB_PACKAGE,
+                                testTag = "about_link_issues"
+                            ),
+                            AboutLinkEntry(
+                                icon = Icons.Outlined.Lightbulb,
+                                title = "Request a Feature",
+                                subtitle = NeverleftLinks.FEATURE_REQUESTS_URL.removePrefix("https://"),
+                                url = NeverleftLinks.FEATURE_REQUESTS_URL,
+                                preferredPackage = ExternalLinkOpener.GITHUB_PACKAGE,
+                                testTag = "about_link_features"
+                            ),
+                            AboutLinkEntry(
+                                icon = Icons.Outlined.Description,
+                                title = "Apache License 2.0",
+                                subtitle = NeverleftLinks.LICENSE_URL.removePrefix("https://"),
+                                url = NeverleftLinks.LICENSE_URL,
+                                preferredPackage = ExternalLinkOpener.GITHUB_PACKAGE,
+                                testTag = "about_link_license"
+                            )
                         )
                     }
-                    links.forEachIndexed { idx, (icon, label, url) ->
+                    links.forEachIndexed { idx, entry ->
                         ExternalLinkRow(
-                            icon = icon,
-                            title = label,
-                            subtitle = url.removePrefix("https://"),
-                            onClick = { openExternal(url) },
-                            testTag = "about_link_$idx"
+                            icon = entry.icon,
+                            drawableRes = entry.drawableRes,
+                            title = entry.title,
+                            subtitle = entry.subtitle,
+                            onClick = { openExternal(entry.url, entry.preferredPackage) },
+                            testTag = entry.testTag
                         )
                         if (idx < links.lastIndex) {
                             HorizontalDivider(
@@ -250,7 +315,7 @@ fun AboutScreen(
             }
 
             // Privacy Statement
-            item(key = "privacy") {
+            item(key = "privacy", contentType = "about_card") {
                 DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = "Privacy Statement",
@@ -267,7 +332,7 @@ fun AboutScreen(
             }
 
             // Third-Party Acknowledgements
-            item(key = "acknowledgements") {
+            item(key = "acknowledgements", contentType = "about_card") {
                 DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = "Third-Party Acknowledgements",
@@ -309,14 +374,25 @@ fun AboutScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(16.dp)) }
+            item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(16.dp)) }
         }
     }
 }
 
+private data class AboutLinkEntry(
+    val icon: ImageVector? = null,
+    @DrawableRes val drawableRes: Int? = null,
+    val title: String,
+    val subtitle: String,
+    val url: String,
+    val preferredPackage: String? = null,
+    val testTag: String
+)
+
 @Composable
 private fun ExternalLinkRow(
-    icon: ImageVector,
+    icon: ImageVector?,
+    @DrawableRes drawableRes: Int?,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
@@ -343,12 +419,20 @@ private fun ExternalLinkRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
+            when {
+                drawableRes != null -> Icon(
+                    painter = painterResource(id = drawableRes),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                icon != null -> Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
             Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Text(

@@ -4,14 +4,18 @@ import android.content.Context
 import com.example.BuildConfig
 import com.example.data.update.ApkInstaller
 import com.example.data.update.ApkSecurityVerifier
+import com.example.data.update.GitHubAssetDto
 import com.example.data.update.GitHubReleaseDto
 import com.example.data.update.GitHubReleasesApi
 import com.example.model.ReleaseInfo
+import com.example.model.Sha256Source
 import com.example.util.VersionComparator
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import retrofit2.HttpException
@@ -21,7 +25,23 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-class UpdateRepository(private val context: Context) {
+class UpdateRepository internal constructor(
+    private val context: Context,
+    baseApiUrl: String,
+    extraInterceptor: Interceptor? = null,
+    private val signatureVerifier: (Context, File) -> Boolean = { ctx, file ->
+        ApkSecurityVerifier.verifySigningIdentityMatchesInstalled(ctx, file)
+    },
+    private val installPermissionChecker: (Context) -> Boolean = { ctx ->
+        ApkInstaller.canRequestPackageInstalls(ctx)
+    },
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+) {
+
+    constructor(context: Context) : this(
+        context = context,
+        baseApiUrl = "https://api.github.com/"
+    )
 
     companion object {
         const val GITHUB_REPO_URL = "https://github.com/neverleftdevs/DeviceInfo"
@@ -40,10 +60,15 @@ class UpdateRepository(private val context: Context) {
                 .build()
             chain.proceed(request)
         }
+        .apply {
+            if (extraInterceptor != null) {
+                addInterceptor(extraInterceptor)
+            }
+        }
         .build()
 
     private val api: GitHubReleasesApi = Retrofit.Builder()
-        .baseUrl("https://api.github.com/")
+        .baseUrl(baseApiUrl)
         .client(okHttpClient)
         .addConverterFactory(
             MoshiConverterFactory.create(
@@ -53,7 +78,7 @@ class UpdateRepository(private val context: Context) {
         .build()
         .create(GitHubReleasesApi::class.java)
 
-    suspend fun fetchLatestStableRelease(): Result<ReleaseInfo?> = withContext(Dispatchers.IO) {
+    suspend fun fetchLatestStableRelease(): Result<ReleaseInfo?> = withContext(ioDispatcher) {
         try {
             val releases = api.listReleases()
             val latestStable = releases.firstOrNull { !it.draft && !it.prerelease }
@@ -74,17 +99,14 @@ class UpdateRepository(private val context: Context) {
         }
     }
 
-    private suspend fun mapRelease(dto: GitHubReleaseDto): ReleaseInfo {
+    internal suspend fun mapRelease(dto: GitHubReleaseDto): ReleaseInfo {
         val apkAsset = dto.assets.firstOrNull {
             it.name.endsWith(".apk", ignoreCase = true)
         }
-        val checksumAsset = dto.assets.firstOrNull { asset ->
-            val n = asset.name.lowercase()
-            n.endsWith(".sha256") || n.endsWith(".sha256sum") || n.contains("checksum")
-        }
+        val checksumAsset = findSidecarChecksumAsset(dto.assets, apkAsset?.name)
 
-        val expectedSha256 = resolveExpectedSha256(
-            apkFileName = apkAsset?.name,
+        val resolution = resolveExpectedSha256(
+            apkAsset = apkAsset,
             checksumAssetUrl = checksumAsset?.browserDownloadUrl,
             releaseBody = dto.body.orEmpty()
         )
@@ -99,17 +121,78 @@ class UpdateRepository(private val context: Context) {
             apkDownloadUrl = apkAsset?.browserDownloadUrl,
             apkFileName = apkAsset?.name,
             apkSizeBytes = apkAsset?.size?.takeIf { it > 0L },
-            expectedSha256 = expectedSha256,
-            isPrerelease = dto.prerelease
+            expectedSha256 = resolution.sha256,
+            isPrerelease = dto.prerelease,
+            sha256Source = resolution.source,
+            checksumResolutionError = resolution.errorMessage
         )
     }
 
+    private fun findSidecarChecksumAsset(
+        assets: List<GitHubAssetDto>,
+        apkFileName: String?
+    ): GitHubAssetDto? {
+        if (!apkFileName.isNullOrBlank()) {
+            val exactMatch = assets.firstOrNull { asset ->
+                asset.name.equals("$apkFileName.sha256", ignoreCase = true) ||
+                    asset.name.equals("$apkFileName.sha256sum", ignoreCase = true)
+            }
+            if (exactMatch != null) return exactMatch
+
+            val prefixedMatch = assets.firstOrNull { asset ->
+                val lower = asset.name.lowercase()
+                lower.startsWith(apkFileName.lowercase()) &&
+                    (lower.endsWith(".sha256") || lower.endsWith(".sha256sum"))
+            }
+            if (prefixedMatch != null) return prefixedMatch
+        }
+
+        return assets.firstOrNull { asset ->
+            val n = asset.name.lowercase()
+            n.endsWith(".sha256") || n.endsWith(".sha256sum") || n.contains("checksum")
+        }
+    }
+
+    private data class ChecksumResolution(
+        val sha256: String?,
+        val source: Sha256Source,
+        val errorMessage: String? = null
+    )
+
     private suspend fun resolveExpectedSha256(
-        apkFileName: String?,
+        apkAsset: GitHubAssetDto?,
         checksumAssetUrl: String?,
         releaseBody: String
-    ): String? {
-        // 1. Prefer dedicated SHA-256 checksum asset from official GitHub host
+    ): ChecksumResolution {
+        if (apkAsset == null) {
+            return ChecksumResolution(
+                sha256 = null,
+                source = Sha256Source.NONE,
+                errorMessage = "This release does not include an APK asset."
+            )
+        }
+
+        // 1. Primary: GitHub Releases native asset digest ("sha256:<64-char hex>")
+        val nativeDigestResult = ApkSecurityVerifier.parseGitHubAssetDigest(apkAsset.digest)
+        when (nativeDigestResult) {
+            is ApkSecurityVerifier.DigestParseResult.Valid -> {
+                return ChecksumResolution(
+                    sha256 = nativeDigestResult.sha256Hex,
+                    source = Sha256Source.GITHUB_NATIVE_DIGEST
+                )
+            }
+            ApkSecurityVerifier.DigestParseResult.InvalidFormat -> {
+                return ChecksumResolution(
+                    sha256 = null,
+                    source = Sha256Source.NONE,
+                    errorMessage = "Invalid GitHub SHA-256 digest format on asset ${apkAsset.name}. Installation was blocked for security."
+                )
+            }
+            is ApkSecurityVerifier.DigestParseResult.UnsupportedAlgorithm,
+            ApkSecurityVerifier.DigestParseResult.Missing -> Unit
+        }
+
+        // 2. Fallback: Sidecar SHA-256 checksum asset from official GitHub host (legacy releases such as v1.1.0)
         if (checksumAssetUrl != null && ApkSecurityVerifier.isOfficialDownloadUrl(checksumAssetUrl)) {
             val text = runCatching {
                 val request = Request.Builder().url(checksumAssetUrl).build()
@@ -118,15 +201,39 @@ class UpdateRepository(private val context: Context) {
                 }
             }.getOrNull()
             if (!text.isNullOrBlank()) {
-                val matchedLine = if (apkFileName != null) {
-                    text.lineSequence().firstOrNull { it.contains(apkFileName, ignoreCase = true) }
-                } else null
+                val matchedLine = text.lineSequence().firstOrNull {
+                    it.contains(apkAsset.name, ignoreCase = true)
+                }
                 val hash = SHA256_REGEX.find(matchedLine ?: text)?.groupValues?.get(1)
-                if (!hash.isNullOrBlank()) return hash.lowercase()
+                if (ApkSecurityVerifier.isValidSha256Hex(hash)) {
+                    return ChecksumResolution(
+                        sha256 = hash!!.lowercase(),
+                        source = Sha256Source.SIDECAR_CHECKSUM_ASSET
+                    )
+                }
             }
         }
-        // 2. Fall back to SHA-256 hash published in the GitHub release notes body
-        return SHA256_REGEX.find(releaseBody)?.groupValues?.get(1)?.lowercase()
+
+        // 3. Fallback: Explicit SHA-256 hash in release notes body
+        val bodyHash = SHA256_REGEX.find(releaseBody)?.groupValues?.get(1)
+        if (ApkSecurityVerifier.isValidSha256Hex(bodyHash)) {
+            return ChecksumResolution(
+                sha256 = bodyHash!!.lowercase(),
+                source = Sha256Source.RELEASE_NOTES_BODY
+            )
+        }
+
+        val blockedReason = when (nativeDigestResult) {
+            is ApkSecurityVerifier.DigestParseResult.UnsupportedAlgorithm ->
+                "Unsupported GitHub asset digest algorithm '${nativeDigestResult.algorithm}' and no SHA-256 sidecar checksum was found. Installation was blocked for security."
+            else ->
+                "Release does not publish a verifiable SHA-256 digest or checksum file. Installation was blocked for security; download manually from GitHub if desired."
+        }
+        return ChecksumResolution(
+            sha256 = null,
+            source = Sha256Source.NONE,
+            errorMessage = blockedReason
+        )
     }
 
     data class VerifiedDownloadResult(
@@ -141,13 +248,23 @@ class UpdateRepository(private val context: Context) {
         release: ReleaseInfo,
         onProgress: (downloaded: Long, total: Long, fraction: Float) -> Unit,
         onStage: (String) -> Unit
-    ): Result<VerifiedDownloadResult> = withContext(Dispatchers.IO) {
+    ): Result<VerifiedDownloadResult> = withContext(ioDispatcher) {
         val url = release.apkDownloadUrl
             ?: return@withContext Result.failure(IllegalStateException("This release does not include an APK asset."))
 
         if (!ApkSecurityVerifier.isOfficialDownloadUrl(url)) {
             return@withContext Result.failure(
                 SecurityException("Blocked download from unofficial host. Only official GitHub release assets are permitted.")
+            )
+        }
+
+        val expected = release.expectedSha256
+        if (!ApkSecurityVerifier.isValidSha256Hex(expected)) {
+            return@withContext Result.failure(
+                SecurityException(
+                    release.checksumResolutionError
+                        ?: "Release does not publish a verifiable SHA-256 digest or checksum file. Installation was blocked for security; download manually from GitHub if desired."
+                )
             )
         }
 
@@ -194,17 +311,7 @@ class UpdateRepository(private val context: Context) {
             }
 
             onStage("Verifying SHA-256 checksum...")
-            val computedSha256 = ApkSecurityVerifier.computeSha256(targetFile)
-            val expected = release.expectedSha256
-            if (expected.isNullOrBlank()) {
-                targetFile.delete()
-                return@withContext Result.failure(
-                    SecurityException(
-                        "Release does not publish a verifiable SHA-256 checksum. Installation was blocked for security; download manually from GitHub if desired."
-                    )
-                )
-            }
-            val checksumMatched = computedSha256.equals(expected, ignoreCase = true)
+            val (checksumMatched, computedSha256) = ApkSecurityVerifier.verifyFileSha256(targetFile, expected)
             if (!checksumMatched) {
                 targetFile.delete()
                 return@withContext Result.failure(
@@ -215,7 +322,7 @@ class UpdateRepository(private val context: Context) {
             }
 
             onStage("Verifying APK signing certificate...")
-            val signatureMatched = ApkSecurityVerifier.verifySigningIdentityMatchesInstalled(context, targetFile)
+            val signatureMatched = signatureVerifier(context, targetFile)
             if (!signatureMatched) {
                 targetFile.delete()
                 return@withContext Result.failure(
@@ -231,7 +338,7 @@ class UpdateRepository(private val context: Context) {
                     computedSha256 = computedSha256,
                     checksumMatched = true,
                     signatureMatched = true,
-                    canRequestInstall = ApkInstaller.canRequestPackageInstalls(context)
+                    canRequestInstall = installPermissionChecker(context)
                 )
             )
         } catch (e: Throwable) {

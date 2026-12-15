@@ -165,39 +165,28 @@ fun DeviceInfoSplitSplashOverlay(
         val iconSize = (minOf(maxWidth, maxHeight) * 0.25f).coerceIn(96.dp, 128.dp)
         val splitTravel = (maxHeight * 0.16f).coerceIn(104.dp, 148.dp)
         val splitTravelPx = with(density) { splitTravel.toPx() }
-        val brandShiftPx = with(density) { brandShiftDp.value.dp.toPx() }
-
-        val progress = splitProgress.value
-        val backdropAlpha = if (reducedMotion) {
-            (1f - progress).coerceIn(0f, 1f)
-        } else {
-            (1f - ((progress - 0.10f) / 0.78f)).coerceIn(0f, 1f)
-        }
-        val halvesAlpha = if (reducedMotion) {
-            (1f - progress).coerceIn(0f, 1f)
-        } else {
-            (1f - ((progress - 0.42f) / 0.58f)).coerceIn(0f, 1f)
-        }
+        val densityScale = density.density
 
         // Theme-aware backdrop matching light/dark starting window and Overview background
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { alpha = backdropAlpha }
-                .background(MaterialTheme.colorScheme.background)
-                .then(
-                    if (backdropAlpha > 0.2f) {
-                        Modifier.pointerInput(Unit) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    awaitPointerEvent()
-                                }
-                            }
-                        }
+                .graphicsLayer {
+                    val progress = splitProgress.value
+                    alpha = if (reducedMotion) {
+                        (1f - progress).coerceIn(0f, 1f)
                     } else {
-                        Modifier
+                        (1f - ((progress - 0.10f) / 0.78f)).coerceIn(0f, 1f)
                     }
-                )
+                }
+                .background(MaterialTheme.colorScheme.background)
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent()
+                        }
+                    }
+                }
                 .testTag("splash_backdrop")
         )
 
@@ -208,20 +197,24 @@ fun DeviceInfoSplitSplashOverlay(
                     .size(iconSize)
                     .graphicsLayer {
                         alpha = iconAlpha.value
-                        scaleX = iconScale.value
-                        scaleY = iconScale.value
+                        val scale = iconScale.value
+                        scaleX = scale
+                        scaleY = scale
                     }
                     .testTag("splash_icon_whole")
             )
         } else {
-            val offsetPx = splitTravelPx * progress
-
             Box(
                 modifier = Modifier
                     .size(iconSize)
                     .graphicsLayer {
-                        translationY = -offsetPx
-                        alpha = halvesAlpha
+                        val progress = splitProgress.value
+                        translationY = -(splitTravelPx * progress)
+                        alpha = if (reducedMotion) {
+                            (1f - progress).coerceIn(0f, 1f)
+                        } else {
+                            (1f - ((progress - 0.42f) / 0.58f)).coerceIn(0f, 1f)
+                        }
                     }
                     .clip(TopHalfClipShape)
                     .testTag("splash_icon_top_half")
@@ -233,8 +226,13 @@ fun DeviceInfoSplitSplashOverlay(
                 modifier = Modifier
                     .size(iconSize)
                     .graphicsLayer {
-                        translationY = offsetPx
-                        alpha = halvesAlpha
+                        val progress = splitProgress.value
+                        translationY = splitTravelPx * progress
+                        alpha = if (reducedMotion) {
+                            (1f - progress).coerceIn(0f, 1f)
+                        } else {
+                            (1f - ((progress - 0.42f) / 0.58f)).coerceIn(0f, 1f)
+                        }
                     }
                     .clip(BottomHalfClipShape)
                     .testTag("splash_icon_bottom_half")
@@ -255,8 +253,13 @@ fun DeviceInfoSplitSplashOverlay(
                 .align(Alignment.Center)
                 .offset(y = (iconSize / 2) + 28.dp)
                 .graphicsLayer {
-                    alpha = if (reducedMotion) (1f - progress).coerceIn(0f, 1f) else brandAlpha.value
-                    translationY = brandShiftPx
+                    val progress = splitProgress.value
+                    alpha = if (reducedMotion) {
+                        (1f - progress).coerceIn(0f, 1f)
+                    } else {
+                        brandAlpha.value
+                    }
+                    translationY = brandShiftDp.value * densityScale
                 }
                 .testTag("splash_brand_label")
         )

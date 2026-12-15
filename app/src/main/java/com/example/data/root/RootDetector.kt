@@ -29,6 +29,18 @@ class RootDetector(private val context: Context) {
     @Volatile
     private var lastSuVersionOutput: String? = null
 
+    @Volatile
+    private var cachedPassiveEnv: PassiveRootEnvironment? = null
+
+    private data class PassiveRootEnvironment(
+        val suPaths: List<String>,
+        val busyBoxFound: Boolean,
+        val managers: List<RootManagerMatch>,
+        val magiskMarkerPresent: Boolean,
+        val kernelSuMarkerPresent: Boolean,
+        val aPatchMarkerPresent: Boolean
+    )
+
     private val knownRootManagers = listOf(
         "Magisk" to "com.topjohnwu.magisk",
         "Magisk Alpha" to "io.github.vvb2060.magisk",
@@ -63,10 +75,15 @@ class RootDetector(private val context: Context) {
         "/data/local/xbin/busybox"
     )
 
-    fun detectPassive(): RootStatusInfo {
+    fun invalidateCache() {
+        cachedPassiveEnv = null
+    }
+
+    fun detectPassive(forceRefresh: Boolean = false): RootStatusInfo {
         return evaluateStatus(
             verifiedRootAccess = lastVerifiedRootAccess,
-            suVersionOutput = lastSuVersionOutput
+            suVersionOutput = lastSuVersionOutput,
+            forceRefresh = forceRefresh
         )
     }
 
@@ -96,7 +113,8 @@ class RootDetector(private val context: Context) {
         lastSuVersionOutput = suVersion
         evaluateStatus(
             verifiedRootAccess = granted,
-            suVersionOutput = suVersion
+            suVersionOutput = suVersion,
+            forceRefresh = true
         )
     }
 
@@ -114,17 +132,36 @@ class RootDetector(private val context: Context) {
         }
     }.getOrNull()
 
+    private fun readPassiveEnvironment(forceRefresh: Boolean): PassiveRootEnvironment {
+        if (!forceRefresh) {
+            cachedPassiveEnv?.let { return it }
+        }
+        val suPaths = findSuBinaries()
+        val busyBoxFound = busyBoxLocations.any { path ->
+            runCatching { File(path).exists() }.getOrDefault(false)
+        }
+        val managers = findInstalledManagers()
+        return PassiveRootEnvironment(
+            suPaths = suPaths,
+            busyBoxFound = busyBoxFound,
+            managers = managers,
+            magiskMarkerPresent = hasAnyExistingPath(MAGISK_MARKER_PATHS),
+            kernelSuMarkerPresent = hasAnyExistingPath(KERNELSU_MARKER_PATHS),
+            aPatchMarkerPresent = hasAnyExistingPath(APATCH_MARKER_PATHS)
+        ).also { cachedPassiveEnv = it }
+    }
+
     private fun evaluateStatus(
         verifiedRootAccess: Boolean?,
-        suVersionOutput: String?
+        suVersionOutput: String?,
+        forceRefresh: Boolean = false
     ): RootStatusInfo {
         return try {
-            val suPaths = findSuBinaries()
+            val env = readPassiveEnvironment(forceRefresh)
+            val suPaths = env.suPaths
             val suFound = suPaths.isNotEmpty()
-            val busyBoxFound = busyBoxLocations.any { path ->
-                runCatching { File(path).exists() }.getOrDefault(false)
-            }
-            val managers = findInstalledManagers()
+            val busyBoxFound = env.busyBoxFound
+            val managers = env.managers
             val magiskInstalled = managers.any { canonicalManagerName(it) == MANAGER_MAGISK }
             val kernelSuInstalled = managers.any { canonicalManagerName(it) == MANAGER_KERNELSU }
             val aPatchInstalled = managers.any { canonicalManagerName(it) == MANAGER_APATCH }
@@ -132,9 +169,9 @@ class RootDetector(private val context: Context) {
             val evidence = ActiveRootEvidence(
                 suVersionOutput = suVersionOutput,
                 suBinaryPaths = suPaths,
-                magiskMarkerPresent = hasAnyExistingPath(MAGISK_MARKER_PATHS),
-                kernelSuMarkerPresent = hasAnyExistingPath(KERNELSU_MARKER_PATHS),
-                aPatchMarkerPresent = hasAnyExistingPath(APATCH_MARKER_PATHS)
+                magiskMarkerPresent = env.magiskMarkerPresent,
+                kernelSuMarkerPresent = env.kernelSuMarkerPresent,
+                aPatchMarkerPresent = env.aPatchMarkerPresent
             )
             val resolvedManager = resolveRootManager(managers, evidence)
             val installedSupportedFamilies = managers.mapNotNull(::canonicalManagerName).toSet()

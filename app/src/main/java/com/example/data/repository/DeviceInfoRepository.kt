@@ -25,6 +25,8 @@ import com.example.model.ShizukuStatusInfo
 import com.example.model.StatusTone
 import com.example.util.AccessStatusToneMapper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
@@ -57,69 +59,91 @@ class DeviceInfoRepository(
     fun requestShizukuPermission(): ShizukuMonitor.PermissionRequestDispatchResult =
         shizukuMonitor.requestPermission()
 
+    fun invalidateResumeCaches() {
+        rootDetector.invalidateCache()
+        systemCollector.invalidateDeviceNameCache()
+    }
+
     suspend fun collectSnapshot(forceRefreshStatic: Boolean = false): DeviceDiagnosticsSnapshot =
         withContext(Dispatchers.IO) {
-            val cpu = cpuCollector.collect()
-            val gpu = gpuCollector.collect(forceRefresh = forceRefreshStatic)
-            val ram = ramCollector.collect()
-            val display = displayCollector.collect()
-            val sensors = sensorCollector.collect(forceRefresh = forceRefreshStatic)
-            val system = systemCollector.collect(forceRefresh = forceRefreshStatic)
-            val root = rootDetector.detectPassive()
-            val shizuku = shizukuMonitor.refresh()
-            val adb = adbCollector.collect()
-            val battery = batteryCollector.collect()
-            val storage = storageCollector.collect()
-            val connectivity = connectivityCollector.collect()
+            coroutineScope {
+                val cpuDeferred = async { cpuCollector.collect() }
+                val gpuDeferred = async { gpuCollector.collect(forceRefresh = forceRefreshStatic) }
+                val ramDeferred = async { ramCollector.collect() }
+                val displayDeferred = async { displayCollector.collect() }
+                val sensorsDeferred = async { sensorCollector.collect(forceRefresh = forceRefreshStatic) }
+                val systemDeferred = async { systemCollector.collect(forceRefresh = forceRefreshStatic) }
+                val deviceNameDeferred = async { systemCollector.readDeviceName(forceRefresh = forceRefreshStatic) }
+                val rootDeferred = async { rootDetector.detectPassive(forceRefresh = forceRefreshStatic) }
+                val shizukuDeferred = async { shizukuMonitor.refresh() }
+                val adbDeferred = async { adbCollector.collect() }
+                val batteryDeferred = async { batteryCollector.collect() }
+                val storageDeferred = async { storageCollector.collect() }
+                val connectivityDeferred = async { connectivityCollector.collect() }
 
-            val hardware = HardwareInfo(
-                cpu = cpu,
-                gpu = gpu,
-                ram = ram,
-                display = display,
-                sensors = sensors
-            )
-            val access = AccessInfo(
-                root = root,
-                shizuku = shizuku,
-                adb = adb
-            )
+                val cpu = cpuDeferred.await()
+                val gpu = gpuDeferred.await()
+                val ram = ramDeferred.await()
+                val display = displayDeferred.await()
+                val sensors = sensorsDeferred.await()
+                val system = systemDeferred.await()
+                val deviceName = deviceNameDeferred.await()
+                val root = rootDeferred.await()
+                val shizuku = shizukuDeferred.await()
+                val adb = adbDeferred.await()
+                val battery = batteryDeferred.await()
+                val storage = storageDeferred.await()
+                val connectivity = connectivityDeferred.await()
 
-            val overview = OverviewInfo(
-                manufacturer = system.manufacturer,
-                model = system.model,
-                deviceName = systemCollector.readDeviceName(),
-                marketCodename = android.os.Build.DEVICE,
-                androidVersion = system.androidVersion,
-                apiLevel = system.apiLevel,
-                securityPatchLevel = system.securityPatchLevel,
-                cpuArchitecture = cpu.architecture,
-                totalRamBytes = ram.totalBytes,
-                usedRamBytes = ram.usedBytes,
-                ramUsagePercent = ram.usagePercent,
-                internalStorageTotalBytes = storage.internalTotalBytes,
-                internalStorageUsedBytes = storage.internalUsedBytes,
-                internalStoragePercent = storage.internalUsagePercent,
-                batteryPercent = battery.percentage,
-                isCharging = battery.isCharging,
-                screenResolution = display.resolutionPx,
-                refreshRateHz = display.refreshRateHz,
-                rootSummary = root.headline,
-                rootTone = mapRootTone(root),
-                shizukuSummary = shizuku.headline,
-                shizukuTone = mapShizukuTone(shizuku.state)
-            )
+                val hardware = HardwareInfo(
+                    cpu = cpu,
+                    gpu = gpu,
+                    ram = ram,
+                    display = display,
+                    sensors = sensors
+                )
+                val access = AccessInfo(
+                    root = root,
+                    shizuku = shizuku,
+                    adb = adb
+                )
 
-            DeviceDiagnosticsSnapshot(
-                overview = overview,
-                hardware = hardware,
-                system = system,
-                access = access,
-                battery = battery,
-                storage = storage,
-                connectivity = connectivity,
-                lastUpdatedMillis = System.currentTimeMillis()
-            )
+                val overview = OverviewInfo(
+                    manufacturer = system.manufacturer,
+                    model = system.model,
+                    deviceName = deviceName,
+                    marketCodename = android.os.Build.DEVICE,
+                    androidVersion = system.androidVersion,
+                    apiLevel = system.apiLevel,
+                    securityPatchLevel = system.securityPatchLevel,
+                    cpuArchitecture = cpu.architecture,
+                    totalRamBytes = ram.totalBytes,
+                    usedRamBytes = ram.usedBytes,
+                    ramUsagePercent = ram.usagePercent,
+                    internalStorageTotalBytes = storage.internalTotalBytes,
+                    internalStorageUsedBytes = storage.internalUsedBytes,
+                    internalStoragePercent = storage.internalUsagePercent,
+                    batteryPercent = battery.percentage,
+                    isCharging = battery.isCharging,
+                    screenResolution = display.resolutionPx,
+                    refreshRateHz = display.refreshRateHz,
+                    rootSummary = root.headline,
+                    rootTone = mapRootTone(root),
+                    shizukuSummary = shizuku.headline,
+                    shizukuTone = mapShizukuTone(shizuku.state)
+                )
+
+                DeviceDiagnosticsSnapshot(
+                    overview = overview,
+                    hardware = hardware,
+                    system = system,
+                    access = access,
+                    battery = battery,
+                    storage = storage,
+                    connectivity = connectivity,
+                    lastUpdatedMillis = System.currentTimeMillis()
+                )
+            }
         }
 
     suspend fun verifyRootAccessExplicitly(): RootStatusInfo {

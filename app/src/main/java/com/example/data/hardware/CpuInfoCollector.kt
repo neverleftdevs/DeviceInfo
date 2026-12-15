@@ -8,34 +8,45 @@ import java.io.File
 
 class CpuInfoCollector {
 
+    @Volatile
     private var cachedStaticCpu: StaticCpuSnapshot? = null
 
-    private data class StaticCpuSnapshot(
+    private class CoreFreqFiles(
+        val coreIndex: Int,
+        val curFile: File,
+        val cpuInfoMinFile: File,
+        val scalingMinFile: File,
+        val cpuInfoMaxFile: File,
+        val scalingMaxFile: File
+    )
+
+    private class StaticCpuSnapshot(
         val architecture: String,
         val supportedAbis: List<String>,
         val coreCount: Int,
         val hardware: String,
         val processorModel: String,
         val socManufacturer: String?,
-        val socModel: String?
+        val socModel: String?,
+        val coreFiles: Array<CoreFreqFiles>,
+        val governorFile: File
     )
 
     fun collect(): CpuInfo {
         val staticInfo = cachedStaticCpu ?: readStaticInfo().also { cachedStaticCpu = it }
-        val frequencies = mutableListOf<CpuCoreFrequency>()
+        val frequencies = ArrayList<CpuCoreFrequency>(staticInfo.coreCount)
         var anyFrequencyReadable = false
 
-        for (i in 0 until staticInfo.coreCount) {
-            val base = "/sys/devices/system/cpu/cpu$i/cpufreq"
-            val cur = readLongFile("$base/scaling_cur_freq")
-            val min = readLongFile("$base/cpuinfo_min_freq") ?: readLongFile("$base/scaling_min_freq")
-            val max = readLongFile("$base/cpuinfo_max_freq") ?: readLongFile("$base/scaling_max_freq")
+        for (core in staticInfo.coreFiles) {
+            val cur = readLongFile(core.curFile)
+            val min = readLongFile(core.cpuInfoMinFile) ?: readLongFile(core.scalingMinFile)
+            val max = readLongFile(core.cpuInfoMaxFile) ?: readLongFile(core.scalingMaxFile)
             if (cur != null || min != null || max != null) {
                 anyFrequencyReadable = true
             }
             frequencies.add(
                 CpuCoreFrequency(
-                    coreIndex = i,
+                    coreIndex = core.coreIndex,
                     currentKHz = cur,
                     minKHz = min,
                     maxKHz = max
@@ -43,7 +54,7 @@ class CpuInfoCollector {
             )
         }
 
-        val governor = readTextFile("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor")
+        val governor = readTextFile(staticInfo.governorFile)
 
         return CpuInfo(
             architecture = staticInfo.architecture,
@@ -97,30 +108,42 @@ class CpuInfoCollector {
             propPlatform
         ).firstOrNull { it.isNotBlank() } ?: "Unavailable"
 
+        val coreCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+        val coreFiles = Array(coreCount) { i ->
+            val base = "/sys/devices/system/cpu/cpu$i/cpufreq"
+            CoreFreqFiles(
+                coreIndex = i,
+                curFile = File("$base/scaling_cur_freq"),
+                cpuInfoMinFile = File("$base/cpuinfo_min_freq"),
+                scalingMinFile = File("$base/scaling_min_freq"),
+                cpuInfoMaxFile = File("$base/cpuinfo_max_freq"),
+                scalingMaxFile = File("$base/scaling_max_freq")
+            )
+        }
+
         return StaticCpuSnapshot(
             architecture = architecture,
             supportedAbis = abis,
-            coreCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(1),
+            coreCount = coreCount,
             hardware = hardware,
             processorModel = processorModel,
             socManufacturer = socManufacturer,
-            socModel = socModel
+            socModel = socModel,
+            coreFiles = coreFiles,
+            governorFile = File("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor")
         )
     }
 
     private fun parseProcCpuInfo(): Map<String, String> {
         val result = LinkedHashMap<String, String>()
         try {
-            val file = File("/proc/cpuinfo")
-            if (file.exists() && file.canRead()) {
-                file.forEachLine { line ->
-                    val colon = line.indexOf(':')
-                    if (colon > 0) {
-                        val key = line.substring(0, colon).trim()
-                        val value = line.substring(colon + 1).trim()
-                        if (key.isNotEmpty() && value.isNotEmpty() && !result.containsKey(key)) {
-                            result[key] = value
-                        }
+            File("/proc/cpuinfo").forEachLine { line ->
+                val colon = line.indexOf(':')
+                if (colon > 0) {
+                    val key = line.substring(0, colon).trim()
+                    val value = line.substring(colon + 1).trim()
+                    if (key.isNotEmpty() && value.isNotEmpty() && !result.containsKey(key)) {
+                        result[key] = value
                     }
                 }
             }
@@ -130,16 +153,13 @@ class CpuInfoCollector {
         return result
     }
 
-    private fun readLongFile(path: String): Long? {
-        return readTextFile(path)?.toLongOrNull()
+    private fun readLongFile(file: File): Long? {
+        return readTextFile(file)?.toLongOrNull()
     }
 
-    private fun readTextFile(path: String): String? {
+    private fun readTextFile(file: File): String? {
         return try {
-            val file = File(path)
-            if (file.exists() && file.canRead()) {
-                file.readText().trim().takeIf { it.isNotEmpty() }
-            } else null
+            file.readText().trim().takeIf { it.isNotEmpty() }
         } catch (_: Throwable) {
             null
         }

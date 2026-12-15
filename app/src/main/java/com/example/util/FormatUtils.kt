@@ -3,6 +3,7 @@ package com.example.util
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import java.lang.reflect.Method
 import java.text.DateFormat
 import java.text.DecimalFormat
 import java.util.Date
@@ -10,8 +11,9 @@ import java.util.Locale
 import kotlin.math.abs
 
 object FormatUtils {
-    private val oneDecimal = DecimalFormat("#,##0.#")
-    private val twoDecimals = DecimalFormat("#,##0.##")
+    private val oneDecimal = ThreadLocal.withInitial { DecimalFormat("#,##0.#") }
+    private val twoDecimals = ThreadLocal.withInitial { DecimalFormat("#,##0.##") }
+    private val timeFormat = ThreadLocal.withInitial { DateFormat.getTimeInstance(DateFormat.MEDIUM) }
 
     fun formatBytesBinary(bytes: Long): String {
         if (bytes < 0) return "Unavailable"
@@ -20,10 +22,10 @@ object FormatUtils {
         val gb = mb * 1024.0
         val tb = gb * 1024.0
         return when {
-            bytes >= tb -> "${twoDecimals.format(bytes / tb)} TB"
-            bytes >= gb -> "${twoDecimals.format(bytes / gb)} GB"
-            bytes >= mb -> "${oneDecimal.format(bytes / mb)} MB"
-            bytes >= kb -> "${oneDecimal.format(bytes / kb)} KB"
+            bytes >= tb -> "${twoDecimals.get()!!.format(bytes / tb)} TB"
+            bytes >= gb -> "${twoDecimals.get()!!.format(bytes / gb)} GB"
+            bytes >= mb -> "${oneDecimal.get()!!.format(bytes / mb)} MB"
+            bytes >= kb -> "${oneDecimal.get()!!.format(bytes / kb)} KB"
             else -> "$bytes B"
         }
     }
@@ -35,10 +37,10 @@ object FormatUtils {
         val gb = mb * 1000.0
         val tb = gb * 1000.0
         return when {
-            bytes >= tb -> "${twoDecimals.format(bytes / tb)} TB"
-            bytes >= gb -> "${twoDecimals.format(bytes / gb)} GB"
-            bytes >= mb -> "${oneDecimal.format(bytes / mb)} MB"
-            bytes >= kb -> "${oneDecimal.format(bytes / kb)} KB"
+            bytes >= tb -> "${twoDecimals.get()!!.format(bytes / tb)} TB"
+            bytes >= gb -> "${twoDecimals.get()!!.format(bytes / gb)} GB"
+            bytes >= mb -> "${oneDecimal.get()!!.format(bytes / mb)} MB"
+            bytes >= kb -> "${oneDecimal.get()!!.format(bytes / kb)} KB"
             else -> "$bytes B"
         }
     }
@@ -73,7 +75,7 @@ object FormatUtils {
     }
 
     fun formatTimestamp(millis: Long): String {
-        return DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(millis))
+        return timeFormat.get()!!.format(Date(millis))
     }
 
     fun formatIsoDate(iso: String): String {
@@ -93,10 +95,18 @@ object ClipboardUtils {
  * Newer Android versions and SELinux policies restrict many properties; failures return null cleanly.
  */
 object SystemPropertyReader {
-    fun get(key: String): String? {
-        return try {
+    private val getMethod: Method? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        try {
             val clazz = Class.forName("android.os.SystemProperties")
-            val method = clazz.getMethod("get", String::class.java, String::class.java)
+            clazz.getMethod("get", String::class.java, String::class.java)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    fun get(key: String): String? {
+        val method = getMethod ?: return null
+        return try {
             val result = method.invoke(null, key, "") as? String
             result?.trim()?.takeIf { it.isNotEmpty() }
         } catch (_: Throwable) {

@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -32,7 +31,6 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,20 +57,15 @@ import com.example.ui.theme.rememberReducedMotionEnabled
 import java.util.Locale
 
 @Composable
-fun SensorsSectionCard(
+fun SensorsHeaderCard(
     totalCount: Int,
-    filteredSensors: List<SensorDetail>,
+    filteredCount: Int,
     sensorQuery: String,
     onSensorQueryChange: (String) -> Unit,
-    onCopy: (String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val reducedMotion = rememberReducedMotionEnabled()
-
     DiagnosticCard(
-        modifier = modifier
-            .animateContentSize(DeviceInfoMotion.expandSizeSpec())
-            .testTag("hardware_sensors_card")
+        modifier = modifier.testTag("hardware_sensors_card")
     ) {
         SectionHeader(
             title = "Sensors",
@@ -80,7 +73,7 @@ fun SensorsSectionCard(
             icon = Icons.Outlined.Sensors,
             trailing = {
                 StatusPill(
-                    text = "$totalCount total",
+                    text = if (sensorQuery.isBlank()) "$totalCount total" else "$filteredCount/$totalCount",
                     tone = StatusTone.INFO
                 )
             }
@@ -113,8 +106,8 @@ fun SensorsSectionCard(
                 .fillMaxWidth()
                 .testTag("sensor_search_input")
         )
-        Spacer(modifier = Modifier.height(12.dp))
-        if (filteredSensors.isEmpty()) {
+        if (filteredCount == 0) {
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = if (sensorQuery.isBlank()) {
                     "No sensors reported by Android SensorManager."
@@ -123,21 +116,8 @@ fun SensorsSectionCard(
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 12.dp)
+                modifier = Modifier.padding(vertical = 8.dp)
             )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                filteredSensors.forEachIndexed { index, sensor ->
-                    val stableKey = "${sensor.rawType}_${sensor.rawName}_${sensor.isWakeUp}_$index"
-                    key(stableKey) {
-                        SensorEntryCard(
-                            sensor = sensor,
-                            onCopy = onCopy,
-                            itemKey = stableKey
-                        )
-                    }
-                }
-            }
         }
     }
 }

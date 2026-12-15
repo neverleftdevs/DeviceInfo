@@ -1,11 +1,13 @@
 package com.example.ui.theme
 
+import android.content.Context
 import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -26,7 +28,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -37,11 +39,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Constraints
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,8 +69,11 @@ import androidx.compose.ui.unit.dp
 object DeviceInfoMotion {
     const val DURATION_FAST_MS = 150
     const val DURATION_STANDARD_MS = 220
+    const val DURATION_TAB_TRANSITION_MS = 270
     const val DURATION_MEDIUM_MS = 280
     const val DURATION_COUNTER_MS = 320
+
+    const val TAB_TRANSITION_ALPHA = 0.78f
 
     val StandardEasing = FastOutSlowInEasing
     val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
@@ -173,35 +189,51 @@ object DeviceInfoMotion {
             )
         }
 
+    fun tabNavigationDirection(
+        fromRoute: String?,
+        toRoute: String?,
+        tabOrder: Map<String, Int>
+    ): Int? {
+        val fromIdx = tabOrder[fromRoute] ?: return null
+        val toIdx = tabOrder[toRoute] ?: return null
+        return (toIdx - fromIdx).coerceIn(-1, 1)
+    }
+
     fun topLevelTabEnter(
         direction: Int,
         reducedMotion: Boolean
-    ): EnterTransition =
-        if (reducedMotion) {
-            fadeIn(tween(DURATION_FAST_MS))
+    ): EnterTransition {
+        val shift = direction.coerceIn(-1, 1)
+        return if (reducedMotion || shift == 0) {
+            fadeIn(tween(DURATION_FAST_MS, easing = StandardEasing))
         } else {
-            val shift = if (direction == 0) 0 else direction
-            fadeIn(tween(DURATION_STANDARD_MS, easing = EmphasizedDecelerate)) +
-                slideInHorizontally(
-                    animationSpec = tween(DURATION_STANDARD_MS, easing = EmphasizedDecelerate),
-                    initialOffsetX = { (it * 0.035f * shift).toInt() }
-                )
+            slideInHorizontally(
+                animationSpec = tween(DURATION_TAB_TRANSITION_MS, easing = StandardEasing),
+                initialOffsetX = { fullWidth -> fullWidth * shift }
+            ) + fadeIn(
+                animationSpec = tween(DURATION_TAB_TRANSITION_MS, easing = StandardEasing),
+                initialAlpha = TAB_TRANSITION_ALPHA
+            )
         }
+    }
 
     fun topLevelTabExit(
         direction: Int,
         reducedMotion: Boolean
-    ): ExitTransition =
-        if (reducedMotion) {
-            fadeOut(tween(DURATION_FAST_MS))
+    ): ExitTransition {
+        val shift = direction.coerceIn(-1, 1)
+        return if (reducedMotion || shift == 0) {
+            fadeOut(tween(DURATION_FAST_MS, easing = StandardEasing))
         } else {
-            val shift = if (direction == 0) 0 else direction
-            fadeOut(tween(DURATION_FAST_MS, easing = EmphasizedAccelerate)) +
-                slideOutHorizontally(
-                    animationSpec = tween(DURATION_FAST_MS, easing = EmphasizedAccelerate),
-                    targetOffsetX = { -(it * 0.025f * shift).toInt() }
-                )
+            slideOutHorizontally(
+                animationSpec = tween(DURATION_TAB_TRANSITION_MS, easing = StandardEasing),
+                targetOffsetX = { fullWidth -> -fullWidth * shift }
+            ) + fadeOut(
+                animationSpec = tween(DURATION_TAB_TRANSITION_MS, easing = StandardEasing),
+                targetAlpha = TAB_TRANSITION_ALPHA
+            )
         }
+    }
 
     fun hierarchicalEnter(reducedMotion: Boolean): EnterTransition =
         if (reducedMotion) {
@@ -248,41 +280,156 @@ object DeviceInfoMotion {
         }
 }
 
+val LocalReducedMotionEnabled = staticCompositionLocalOf<Boolean?> { null }
+
+internal fun readReducedMotionFromSettings(context: Context): Boolean =
+    runCatching {
+        val scale = Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1.0f
+        )
+        scale == 0f
+    }.getOrDefault(false)
+
 @Composable
 fun rememberReducedMotionEnabled(): Boolean {
+    LocalReducedMotionEnabled.current?.let { return it }
     val context = LocalContext.current
-    return remember(context) {
-        runCatching {
-            val scale = Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1.0f
-            )
-            scale == 0f
-        }.getOrDefault(false)
-    }
+    return remember(context) { readReducedMotionFromSettings(context) }
 }
 
 /**
- * Applies a subtle spring press scale on the draw layer without altering layout bounds
- * or blocking Material ripples.
+ * Applies a subtle spring press scale on the draw layer without altering layout bounds,
+ * blocking Material ripples, or triggering recomposition on press/release.
  */
 fun Modifier.pressableScale(
     interactionSource: InteractionSource,
     enabled: Boolean = true,
     pressedScale: Float = 0.985f
-): Modifier = composed {
-    val reducedMotion = rememberReducedMotionEnabled()
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val targetScale = if (enabled && isPressed && !reducedMotion) pressedScale else 1f
-    val scale by animateFloatAsState(
-        targetValue = targetScale,
-        animationSpec = DeviceInfoMotion.snappySpring(),
-        label = "press_scale"
+): Modifier = this then PressableScaleElement(
+    interactionSource = interactionSource,
+    enabled = enabled,
+    pressedScale = pressedScale
+)
+
+private data class PressableScaleElement(
+    val interactionSource: InteractionSource,
+    val enabled: Boolean,
+    val pressedScale: Float
+) : ModifierNodeElement<PressableScaleNode>() {
+    override fun create(): PressableScaleNode = PressableScaleNode(
+        interactionSource = interactionSource,
+        enabled = enabled,
+        pressedScale = pressedScale
     )
-    this.graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+
+    override fun update(node: PressableScaleNode) {
+        node.updateParams(
+            newInteractionSource = interactionSource,
+            newEnabled = enabled,
+            newPressedScale = pressedScale
+        )
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "pressableScale"
+        properties["enabled"] = enabled
+        properties["pressedScale"] = pressedScale
+    }
+}
+
+private class PressableScaleNode(
+    private var interactionSource: InteractionSource,
+    private var enabled: Boolean,
+    private var pressedScale: Float
+) : Modifier.Node(), LayoutModifierNode, CompositionLocalConsumerModifierNode {
+
+    private val scaleAnimatable = Animatable(1f)
+    private var isPressed = false
+    private var collectJob: Job? = null
+    private var animJob: Job? = null
+
+    override fun onAttach() {
+        startCollecting()
+    }
+
+    override fun onDetach() {
+        collectJob?.cancel()
+        collectJob = null
+        animJob?.cancel()
+        animJob = null
+        isPressed = false
+    }
+
+    fun updateParams(
+        newInteractionSource: InteractionSource,
+        newEnabled: Boolean,
+        newPressedScale: Float
+    ) {
+        val sourceChanged = interactionSource !== newInteractionSource
+        val stateChanged = enabled != newEnabled || pressedScale != newPressedScale
+        interactionSource = newInteractionSource
+        enabled = newEnabled
+        pressedScale = newPressedScale
+        if (sourceChanged && isAttached) {
+            isPressed = false
+            startCollecting()
+        }
+        if ((sourceChanged || stateChanged) && isAttached) {
+            animateToCurrentTarget()
+        }
+    }
+
+    private fun startCollecting() {
+        collectJob?.cancel()
+        collectJob = coroutineScope.launch {
+            val activePresses = mutableListOf<PressInteraction.Press>()
+            interactionSource.interactions.collect { interaction ->
+                when (interaction) {
+                    is PressInteraction.Press -> activePresses.add(interaction)
+                    is PressInteraction.Release -> activePresses.remove(interaction.press)
+                    is PressInteraction.Cancel -> activePresses.remove(interaction.press)
+                }
+                val nowPressed = activePresses.isNotEmpty()
+                if (nowPressed != isPressed) {
+                    isPressed = nowPressed
+                    animateToCurrentTarget()
+                }
+            }
+        }
+    }
+
+    private fun animateToCurrentTarget() {
+        val reducedMotion = currentValueOf(LocalReducedMotionEnabled)
+            ?: readReducedMotionFromSettings(currentValueOf(LocalContext))
+        val target = if (enabled && isPressed && !reducedMotion) pressedScale else 1f
+        if (scaleAnimatable.targetValue == target && !scaleAnimatable.isRunning) return
+        animJob?.cancel()
+        animJob = coroutineScope.launch {
+            if (reducedMotion) {
+                scaleAnimatable.snapTo(target)
+            } else {
+                scaleAnimatable.animateTo(
+                    targetValue = target,
+                    animationSpec = DeviceInfoMotion.snappySpring()
+                )
+            }
+        }
+    }
+
+    override fun MeasureScope.measure(
+        measurable: Measurable,
+        constraints: Constraints
+    ): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        return layout(placeable.width, placeable.height) {
+            placeable.placeWithLayer(0, 0) {
+                val scale = scaleAnimatable.value
+                scaleX = scale
+                scaleY = scale
+            }
+        }
     }
 }
 

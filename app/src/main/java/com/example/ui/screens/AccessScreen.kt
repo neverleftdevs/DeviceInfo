@@ -103,7 +103,7 @@ fun AccessScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item(key = "root_card") {
+        item(key = "root_card", contentType = "root_card") {
             RootStatusCard(
                 root = access.root,
                 isVerifying = isVerifyingRoot,
@@ -113,7 +113,7 @@ fun AccessScreen(
             )
         }
 
-        item(key = "shizuku_card") {
+        item(key = "shizuku_card", contentType = "shizuku_card") {
             ShizukuStatusCard(
                 shizuku = access.shizuku,
                 onRequestPermission = onRequestShizukuPermission,
@@ -124,7 +124,7 @@ fun AccessScreen(
             )
         }
 
-        item(key = "adb_card") {
+        item(key = "adb_card", contentType = "adb_card") {
             AdbStatusCard(
                 adb = access.adb,
                 onCopy = onCopy,
@@ -132,7 +132,7 @@ fun AccessScreen(
             )
         }
 
-        item(key = "usb_debugging_guide_card") {
+        item(key = "usb_debugging_guide_card", contentType = "usb_debugging_guide_card") {
             UsbDebuggingGuideCard(
                 adb = access.adb,
                 onOpenUsbDebuggingSettings = onOpenUsbDebuggingSettings,
@@ -140,7 +140,7 @@ fun AccessScreen(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }
     }
 }
 

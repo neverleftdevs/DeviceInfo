@@ -391,6 +391,13 @@ data class IntegrityReport(
 }
 
 // --- In-App Updates ---
+enum class Sha256Source {
+    GITHUB_NATIVE_DIGEST,
+    SIDECAR_CHECKSUM_ASSET,
+    RELEASE_NOTES_BODY,
+    NONE
+}
+
 data class ReleaseInfo(
     val tagName: String,
     val versionName: String,
@@ -402,7 +409,9 @@ data class ReleaseInfo(
     val apkFileName: String?,
     val apkSizeBytes: Long?,
     val expectedSha256: String?,
-    val isPrerelease: Boolean
+    val isPrerelease: Boolean,
+    val sha256Source: Sha256Source = Sha256Source.NONE,
+    val checksumResolutionError: String? = null
 )
 
 sealed interface UpdateUiState {
@@ -451,7 +460,16 @@ data class DeviceDiagnosticsSnapshot(
     val storage: StorageInfo,
     val connectivity: ConnectivityInfo,
     val lastUpdatedMillis: Long
-)
+) {
+    fun hasSamePayloadAs(other: DeviceDiagnosticsSnapshot): Boolean =
+        overview == other.overview &&
+            hardware == other.hardware &&
+            system == other.system &&
+            access == other.access &&
+            battery == other.battery &&
+            storage == other.storage &&
+            connectivity == other.connectivity
+}
 
 sealed interface DiagnosticsUiState {
     data object Loading : DiagnosticsUiState

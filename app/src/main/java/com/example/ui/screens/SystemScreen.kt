@@ -57,7 +57,7 @@ fun SystemScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Dedicated Android Integrity Check Entry Card
-        item(key = "integrity_entry") {
+        item(key = "integrity_entry", contentType = "integrity_entry") {
             val integrityInteraction = remember { MutableInteractionSource() }
             Card(
                 modifier = Modifier
@@ -118,7 +118,11 @@ fun SystemScreen(
             }
         }
 
-        itemsIndexed(system.categories, key = { _, cat -> cat.id }) { index, category ->
+        itemsIndexed(
+            items = system.categories,
+            key = { _, cat -> cat.id },
+            contentType = { _, _ -> "system_category" }
+        ) { index, category ->
             ExpandableDiagnosticCard(
                 title = category.title,
                 subtitle = category.subtitle,
@@ -136,7 +140,7 @@ fun SystemScreen(
             }
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }
     }
 }
 

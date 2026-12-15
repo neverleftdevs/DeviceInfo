@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
         )[DeviceInfoViewModel::class.java]
         val integrityViewModel = ViewModelProvider(
             this,
-            IntegrityViewModel.factory(container.deviceInfoRepository)
+            IntegrityViewModel.factory(container.deviceInfoRepository, autoRunOnInit = false)
         )[IntegrityViewModel::class.java]
         val updateViewModel = ViewModelProvider(
             this,
@@ -66,10 +66,10 @@ class MainActivity : ComponentActivity() {
             val windowSizeClass = calculateWindowSizeClass(this)
             val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
             val hasLoadedSettings by settingsViewModel.hasLoadedSettings.collectAsStateWithLifecycle()
-            val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
+            val isInitialDiagnosticsReady by deviceInfoViewModel.isInitialLoadComplete.collectAsStateWithLifecycle()
 
             var showSplashOverlay by rememberSaveable { mutableStateOf(isColdLaunch) }
-            val isAppReady = hasLoadedSettings && diagnosticsState !is DiagnosticsUiState.Loading
+            val isAppReady = hasLoadedSettings && isInitialDiagnosticsReady
 
             DeviceInfoTheme(
                 themeMode = settings.themeMode,

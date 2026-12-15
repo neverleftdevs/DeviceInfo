@@ -64,11 +64,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.BuildConfig
 import com.example.R
 import com.example.model.AppSettings
 import com.example.model.StatusTone
@@ -76,6 +77,7 @@ import com.example.model.ThemeMode
 import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
+import com.example.ui.components.amoledCardBorder
 import com.example.ui.theme.BackgroundAmoled
 import com.example.ui.theme.BackgroundDark
 import com.example.ui.theme.BackgroundLight
@@ -83,6 +85,8 @@ import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.ui.theme.pressableScale
 import com.example.ui.theme.rememberReducedMotionEnabled
+import com.example.util.ExternalLinkOpener
+import com.example.util.InstalledAppVersionReader
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,8 +102,11 @@ fun SettingsScreen(
     onBack: () -> Unit,
     isExportingReport: Boolean = false,
     onExportReportPdf: () -> Unit = {},
+    onLinkOpenFailed: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val installedVersion = remember(context) { InstalledAppVersionReader.read(context) }
     var showPrivacyDialog by rememberSaveable { mutableStateOf(false) }
     var showLicensesDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -176,7 +183,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Appearance
-            item(key = "appearance") {
+            item(key = "appearance", contentType = "settings_card") {
                 DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = stringResource(R.string.settings_appearance),
@@ -247,7 +254,7 @@ fun SettingsScreen(
             }
 
             // Diagnostics & Updates
-            item(key = "updates_diagnostics") {
+            item(key = "updates_diagnostics", contentType = "settings_card") {
                 DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = "Diagnostics & Updates",
@@ -327,7 +334,7 @@ fun SettingsScreen(
             }
 
             // About, Licenses & Privacy
-            item(key = "about_info") {
+            item(key = "about_info", contentType = "settings_card") {
                 DiagnosticCard(modifier = Modifier.animateItem()) {
                     SectionHeader(
                         title = stringResource(R.string.settings_info_section),
@@ -369,7 +376,7 @@ fun SettingsScreen(
             }
 
             // Version Footer
-            item(key = "version_footer") {
+            item(key = "version_footer", contentType = "version_footer") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -378,18 +385,120 @@ fun SettingsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "DeviceInfo v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                        text = "DeviceInfo v${installedVersion.versionName} (${installedVersion.versionCode})",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "${BuildConfig.APPLICATION_ID} · neverleftdevs",
+                        text = "${context.packageName} · ${stringResource(R.string.developer_name)}",
                         style = MonoCaptionStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
                     )
                 }
             }
+
+            // Minimal Social Links Section (very bottom below all settings & About)
+            item(key = "social_links", contentType = "social_links") {
+                SettingsSocialLinksSection(
+                    onOpenGitHub = {
+                        val result = ExternalLinkOpener.openGitHub(context)
+                        if (!result.launched) {
+                            onLinkOpenFailed(result.feedbackMessage ?: "Unable to open GitHub link.")
+                        }
+                    },
+                    onOpenInstagram = {
+                        val result = ExternalLinkOpener.openInstagram(context)
+                        if (!result.launched) {
+                            onLinkOpenFailed(result.feedbackMessage ?: "Unable to open Instagram link.")
+                        }
+                    },
+                    modifier = Modifier.animateItem()
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun SettingsSocialLinksSection(
+    onOpenGitHub: () -> Unit,
+    onOpenInstagram: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp, bottom = 14.dp)
+            .testTag("settings_social_links"),
+        horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SettingsSocialLinkItem(
+            iconRes = R.drawable.ic_brand_github,
+            label = stringResource(R.string.social_github),
+            contentDescription = stringResource(R.string.cd_social_github),
+            onClick = onOpenGitHub,
+            testTag = "settings_social_github"
+        )
+        SettingsSocialLinkItem(
+            iconRes = R.drawable.ic_brand_instagram,
+            label = stringResource(R.string.social_instagram),
+            contentDescription = stringResource(R.string.cd_social_instagram),
+            onClick = onOpenInstagram,
+            testTag = "settings_social_instagram"
+        )
+    }
+}
+
+@Composable
+private fun SettingsSocialLinkItem(
+    iconRes: Int,
+    label: String,
+    contentDescription: String,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Column(
+        modifier = Modifier
+            .pressableScale(interactionSource = interactionSource, pressedScale = 0.95f)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick
+            )
+            .minimumInteractiveComponentSize()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .testTag(testTag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = amoledCardBorder(0.6f),
+            modifier = Modifier.size(44.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    painter = painterResource(id = iconRes),
+                    contentDescription = contentDescription,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

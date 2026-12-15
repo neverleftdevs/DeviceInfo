@@ -33,6 +33,9 @@ class DeviceInfoViewModel(
     private val _uiState = MutableStateFlow<DiagnosticsUiState>(DiagnosticsUiState.Loading)
     val uiState: StateFlow<DiagnosticsUiState> = _uiState.asStateFlow()
 
+    private val _isInitialLoadComplete = MutableStateFlow(false)
+    val isInitialLoadComplete: StateFlow<Boolean> = _isInitialLoadComplete.asStateFlow()
+
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
@@ -49,6 +52,9 @@ class DeviceInfoViewModel(
 
     @Volatile
     private var pendingPdfExport: PreparedPdfExport? = null
+
+    @Volatile
+    private var isForegroundActive: Boolean = true
 
     private var liveRefreshJob: Job? = null
 
@@ -90,18 +96,28 @@ class DeviceInfoViewModel(
         )
     }
 
+    fun setForegroundActive(active: Boolean) {
+        isForegroundActive = active
+    }
+
     private fun startPeriodicDynamicRefresh() {
         liveRefreshJob?.cancel()
         liveRefreshJob = viewModelScope.launch {
             while (isActive) {
                 delay(5_000L)
-                if (_uiState.value is DiagnosticsUiState.Ready && !_isRefreshing.value) {
+                if (isForegroundActive &&
+                    _uiState.value is DiagnosticsUiState.Ready &&
+                    !_isRefreshing.value &&
+                    _pdfExportState.value == PdfExportUiState.Idle
+                ) {
                     runCatching { repository.collectSnapshot(forceRefreshStatic = false) }
                         .onSuccess { snapshot ->
                             val latestShizuku = repository.shizukuStatusFlow.value
-                            _uiState.value = DiagnosticsUiState.Ready(
-                                mergeShizuku(snapshot, latestShizuku)
-                            )
+                            val merged = mergeShizuku(snapshot, latestShizuku)
+                            val current = _uiState.value as? DiagnosticsUiState.Ready
+                            if (current == null || !current.snapshot.hasSamePayloadAs(merged)) {
+                                _uiState.value = DiagnosticsUiState.Ready(merged)
+                            }
                         }
                 }
             }
@@ -125,6 +141,7 @@ class DeviceInfoViewModel(
                 }
             } finally {
                 _isRefreshing.value = false
+                _isInitialLoadComplete.value = true
             }
         }
     }
@@ -134,8 +151,13 @@ class DeviceInfoViewModel(
      * foreground (e.g., after the user manually grants permission in the Shizuku app).
      */
     fun onAppResumed() {
+        repository.invalidateResumeCaches()
         repository.refreshShizuku()
-        if (_uiState.value is DiagnosticsUiState.Ready && !_isRefreshing.value) {
+        val current = _uiState.value
+        if (current is DiagnosticsUiState.Ready &&
+            !_isRefreshing.value &&
+            (System.currentTimeMillis() - current.snapshot.lastUpdatedMillis) >= 1_000L
+        ) {
             refresh(forceRefreshStatic = false)
         }
     }

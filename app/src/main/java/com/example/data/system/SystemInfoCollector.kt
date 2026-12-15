@@ -17,22 +17,34 @@ class SystemInfoCollector(private val context: Context) {
     @Volatile
     private var cachedSystemInfo: SystemInfo? = null
 
+    @Volatile
+    private var cachedDeviceName: String? = null
+
+    fun invalidateDeviceNameCache() {
+        cachedDeviceName = null
+    }
+
     fun collect(forceRefresh: Boolean = false): SystemInfo {
         if (!forceRefresh) {
             cachedSystemInfo?.let { return it }
+        } else {
+            cachedDeviceName = null
         }
         return readSystemInfo().also { cachedSystemInfo = it }
     }
 
-    fun readDeviceName(): String {
+    fun readDeviceName(forceRefresh: Boolean = false): String {
+        if (!forceRefresh) {
+            cachedDeviceName?.let { return it }
+        }
         val globalName = try {
             Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
         } catch (_: Throwable) {
             null
         }
-        return globalName?.takeIf { it.isNotBlank() }
+        return (globalName?.takeIf { it.isNotBlank() }
             ?: Build.MODEL.takeIf { it.isNotBlank() }
-            ?: Build.DEVICE
+            ?: Build.DEVICE).also { cachedDeviceName = it }
     }
 
     private fun readSystemInfo(): SystemInfo {
@@ -190,8 +202,7 @@ class SystemInfoCollector(private val context: Context) {
     private fun readKernelVersion(): String {
         val osVersion = System.getProperty("os.version")?.trim()
         val procVersion = try {
-            val f = File("/proc/version")
-            if (f.exists() && f.canRead()) f.readText().trim() else null
+            File("/proc/version").readText().trim().takeIf { it.isNotEmpty() }
         } catch (_: Throwable) {
             null
         }
@@ -204,13 +215,10 @@ class SystemInfoCollector(private val context: Context) {
 
     private fun readSeLinuxStatus(): String {
         try {
-            val enforceFile = File("/sys/fs/selinux/enforce")
-            if (enforceFile.exists() && enforceFile.canRead()) {
-                return when (enforceFile.readText().trim()) {
-                    "1" -> "Enforcing"
-                    "0" -> "Permissive"
-                    else -> "Unknown"
-                }
+            return when (File("/sys/fs/selinux/enforce").readText().trim()) {
+                "1" -> "Enforcing"
+                "0" -> "Permissive"
+                else -> "Unknown"
             }
         } catch (_: Throwable) {
             // Expected on Android 8+ where SELinux restricts direct sysfs reads for untrusted apps
