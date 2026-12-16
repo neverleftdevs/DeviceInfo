@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeviceInfo — Premium Android Diagnostics</title>
+<meta name="description" content="DeviceInfo: a privacy-first, open-source Android diagnostics app for hardware, system, integrity, power, storage and connectivity.">
+<style>
+  :root {
+    --bg: #05060a;
+    --bg-2: #0b0d14;
+    --card: rgba(255,255,255,.04);
+    --card-border: rgba(255,255,255,.08);
+    --text: #eef1f7;
+    --muted: #9aa3b5;
+    --accent: #7c5cff;
+    --accent-2: #22d3ee;
+    --grad: linear-gradient(135deg, #7c5cff 0%, #22d3ee 100%);
+    --radius: 20px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f7f8fc; --bg-2: #ffffff; --card: rgba(0,0,0,.03); --card-border: rgba(0,0,0,.08);
+      --text: #0b0d14; --muted: #5b6375;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.6; overflow-x: hidden;
+  }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+
+  .glow { position: fixed; width: 60vw; height: 60vw; border-radius: 50%; filter: blur(120px); opacity: .25; pointer-events: none; z-index: 0; }
+  .glow.a { background: var(--accent); top: -20vw; left: -15vw; }
+  .glow.b { background: var(--accent-2); bottom: -25vw; right: -15vw; }
+
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+    backdrop-filter: blur(16px); background: color-mix(in srgb, var(--bg) 70%, transparent);
+    border-bottom: 1px solid var(--card-border);
+  }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 68px; }
+  .logo { font-weight: 800; font-size: 1.2rem; letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; }
+  .logo .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--grad); box-shadow: 0 0 16px var(--accent-2); }
+  .nav-links { display: flex; gap: 28px; font-size: .95rem; color: var(--muted); }
+  .nav-links a:hover { color: var(--text); }
+  .nav-cta { padding: 10px 18px; border-radius: 999px; background: var(--grad); color: #fff; font-weight: 600; }
+
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 14px 26px; border-radius: 999px; font-weight: 600; font-size: 1rem; transition: transform .2s, box-shadow .2s; border: 1px solid var(--card-border); }
+  .btn:hover { transform: translateY(-2px); }
+  .btn-primary { background: var(--grad); color: #fff; border: none; box-shadow: 0 10px 40px -10px var(--accent); }
+  .btn-ghost { background: var(--card); color: var(--text); }
+
+  .hero { position: relative; z-index: 1; padding: 180px 24px 120px; text-align: center; max-width: 1200px; margin: 0 auto; }
+  .eyebrow { display: inline-block; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--card-border); background: var(--card); font-size: .85rem; color: var(--muted); margin-bottom: 28px; }
+  .hero h1 { font-size: clamp(2.8rem, 7vw, 5.6rem); font-weight: 800; letter-spacing: -.04em; line-height: 1.02; }
+  .gradient-text { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p.lead { max-width: 680px; margin: 26px auto 40px; font-size: 1.2rem; color: var(--muted); }
+  .hero-btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+
+  .mockup { margin: 80px auto 0; max-width: 980px; border-radius: 28px; border: 1px solid var(--card-border); background: var(--bg-2); padding: 24px; box-shadow: 0 60px 120px -40px rgba(124,92,255,.35); }
+  .mockup-top { display: flex; gap: 8px; margin-bottom: 18px; }
+  .mockup-top i { width: 12px; height: 12px; border-radius: 50%; background: var(--card-border); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+  .gauge { background: var(--card); border: 1px solid var(--card-border); border-radius: 16px; padding: 22px; text-align: left; }
+  .gauge small { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; }
+  .gauge .val { font-size: 1.9rem; font-weight: 700; margin: 6px 0 10px; }
+  .bar { height: 8px; border-radius: 99px; background: var(--card-border); overflow: hidden; }
+  .bar > div { height: 100%; background: var(--grad); border-radius: 99px; width: 0; transition: width 1.6s cubic-bezier(.2,.8,.2,1); }
+  .reveal .bar > div { width: var(--w); }
+
+  section { position: relative; z-index: 1; padding: 120px 0; }
+  .section-head { text-align: center; max-width: 720px; margin: 0 auto 70px; }
+  .tag { color: var(--accent-2); font-weight: 600; font-size: .9rem; text-transform: uppercase; letter-spacing: .12em; }
+  .section-head h2 { font-size: clamp(2rem, 4.5vw, 3.2rem); font-weight: 800; letter-spacing: -.03em; margin-top: 12px; line-height: 1.1; }
+  .section-head p { color: var(--muted); margin-top: 16px; font-size: 1.1rem; }
+
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+  .feature { background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 32px; transition: transform .3s, border-color .3s; }
+  .feature:hover { transform: translateY(-6px); border-color: var(--accent); }
+  .icon { width: 52px; height: 52px; border-radius: 14px; background: var(--grad); display: grid; place-items: center; font-size: 1.5rem; margin-bottom: 22px; }
+  .feature h3 { font-size: 1.25rem; margin-bottom: 10px; }
+  .feature p { color: var(--muted); font-size: .98rem; }
+
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; }
+  .split h2 { font-size: clamp(2rem, 4vw, 2.8rem); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; margin-top: 12px; }
+  .split > div > p { color: var(--muted); margin-top: 18px; font-size: 1.05rem; }
+  .checks { list-style: none; display: grid; gap: 16px; }
+  .checks li { display: flex; gap: 14px; background: var(--card); border: 1px solid var(--card-border); border-radius: 16px; padding: 18px 20px; }
+  .checks li b { display: block; margin-bottom: 2px; }
+  .checks li span { color: var(--muted); font-size: .95rem; }
+  .check { flex-shrink: 0; width: 26px; height: 26px; border-radius: 8px; background: var(--grad); color: #fff; display: grid; place-items: center; font-size: .85rem; }
+
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; counter-reset: s; }
+  .step { position: relative; padding: 32px; border-radius: var(--radius); border: 1px solid var(--card-border); background: var(--card); }
+  .step::before { counter-increment: s; content: "0" counter(s); font-size: 2.4rem; font-weight: 800; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; display: block; margin-bottom: 14px; }
+  .step h3 { margin-bottom: 8px; font-size: 1.15rem; }
+  .step p { color: var(--muted); font-size: .95rem; }
+
+  .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 24px; }
+  .shot { margin: 0; text-align: center; }
+  .shot img { width: 100%; aspect-ratio: 9 / 19.5; object-fit: cover; border-radius: 28px; border: 1px solid var(--card-border); background: var(--bg-2); box-shadow: 0 30px 60px -30px rgba(124,92,255,.35); transition: transform .3s; }
+  .shot img:hover { transform: translateY(-6px); }
+  .shot figcaption { margin-top: 14px; color: var(--muted); font-size: .95rem; }
+  .shot.empty img { display: none; }
+  .shot.empty::before { content: "Add screenshots/1–4.png"; display: grid; place-items: center; aspect-ratio: 9 / 19.5; border-radius: 28px; border: 1px dashed var(--card-border); background: var(--card); color: var(--muted); font-size: .85rem; padding: 12px; }
+  .code { max-width: 760px; margin: 0 auto; border-radius: var(--radius); border: 1px solid var(--card-border); background: var(--bg-2); overflow: hidden; }
+  .code-head { padding: 14px 20px; border-bottom: 1px solid var(--card-border); color: var(--muted); font-size: .85rem; font-family: ui-monospace, Menlo, monospace; }
+  .code pre { padding: 24px; overflow-x: auto; font-family: ui-monospace, Menlo, monospace; font-size: .95rem; color: var(--accent-2); }
+
+  .cta { text-align: center; padding: 140px 0; }
+  .cta-box { border-radius: 32px; padding: 90px 30px; background: var(--grad); color: #fff; }
+  .cta-box h2 { font-size: clamp(2.2rem, 5vw, 3.6rem); font-weight: 800; letter-spacing: -.03em; line-height: 1.05; }
+  .cta-box p { margin: 16px auto 34px; max-width: 560px; opacity: .9; font-size: 1.1rem; }
+  .cta-box .btn-ghost { background: #fff; color: #0b0d14; border: none; }
+  .cta-box .btn-outline { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.3); }
+
+  footer { position: relative; z-index: 1; border-top: 1px solid var(--card-border); padding: 56px 0; color: var(--muted); font-size: .95rem; }
+  .foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 24px; align-items: center; }
+  .foot-links { display: flex; gap: 22px; flex-wrap: wrap; }
+  .foot a:hover { color: var(--text); }
+
+  .reveal-on-scroll { opacity: 0; transform: translateY(30px); transition: opacity .8s ease, transform .8s ease; }
+  .reveal-on-scroll.in { opacity: 1; transform: none; }
+
+  @media (max-width: 860px) {
+    .nav-links { display: none; }
+    .split { grid-template-columns: 1fr; gap: 40px; }
+    .hero { padding-top: 150px; }
+    section { padding: 90px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+    .reveal-on-scroll { opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="glow a" aria-hidden="true"></div>
+<div class="glow b" aria-hidden="true"></div>
+
+<nav>
+  <div class="wrap">
+    <a href="#top" class="logo"><span class="dot"></span>DeviceInfo</a>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#screenshots">Screenshots</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#build">Build</a>
+      <a href="https://github.com/neverleftdevs/DeviceInfo">GitHub</a>
+    </div>
+    <a href="https://github.com/neverleftdevs/DeviceInfo/releases" class="nav-cta">Download</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <span class="eyebrow">Open source · Apache 2.0 · Kotlin &amp; Jetpack Compose</span>
+  <h1>Know everything<br><span class="gradient-text">inside your Android.</span></h1>
+  <p class="lead">Hardware, system, integrity, power, storage and connectivity diagnostics in one beautifully designed app. Private by default. No tracking. Works offline.</p>
+  <div class="hero-btns">
+    <a href="https://github.com/neverleftdevs/DeviceInfo/releases" class="btn btn-primary">Download APK</a>
+    <a href="https://github.com/neverleftdevs/DeviceInfo" class="btn btn-ghost">View source</a>
+  </div>
+
+  <div class="mockup" id="dash">
+    <div class="mockup-top"><i></i><i></i><i></i></div>
+    <div class="stats">
+      <div class="gauge"><small>RAM</small><div class="val">62%</div><div class="bar"><div style="--w:62%"></div></div></div>
+      <div class="gauge"><small>Storage</small><div class="val">48%</div><div class="bar"><div style="--w:48%"></div></div></div>
+      <div class="gauge"><small>Battery</small><div class="val">84%</div><div class="bar"><div style="--w:84%"></div></div></div>
+      <div class="gauge"><small>Integrity</small><div class="val">Passed</div><div class="bar"><div style="--w:100%"></div></div></div>
+    </div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <div class="section-head reveal-on-scroll">
+      <div class="tag">Features</div>
+      <h2>Every layer of your device, explained.</h2>
+      <p>Accurate diagnostics for everyday users and Android enthusiasts alike. No fake values, ever.</p>
+    </div>
+    <div class="features">
+      <div class="feature reveal-on-scroll"><div class="icon">📊</div><h3>Overview Dashboard</h3><p>Device identity, live RAM, storage and battery gauges, plus root, Shizuku and integrity status at a glance.</p></div>
+      <div class="feature reveal-on-scroll"><div class="icon">⚙️</div><h3>Hardware Diagnostics</h3><p>CPU architecture, cores and per-core frequencies, GPU and Vulkan support, display HDR and refresh rates, and a searchable sensor catalog.</p></div>
+      <div class="feature reveal-on-scroll"><div class="icon">🛡️</div><h3>System &amp; Integrity</h3><p>OS and build details, security patch recency, verified boot and bootloader state, and official Google Play Integrity results.</p></div>
+      <div class="feature reveal-on-scroll"><div class="icon">🔑</div><h3>Access Diagnostics</h3><p>Root, Shizuku and ADB status. Root is never executed automatically; you always confirm first.</p></div>
+      <div class="feature reveal-on-scroll"><div class="icon">🔋</div><h3>Battery &amp; Storage</h3><p>Health, temperature, voltage, charge cycles and capacity, plus internal and removable storage usage without broad permissions.</p></div>
+      <div class="feature reveal-on-scroll"><div class="icon">📡</div><h3>Connectivity</h3><p>Active transport, Wi-Fi standard, speed, frequency and signal, local IPv4 and IPv6, metered and VPN flags, and SIM state.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="privacy">
+  <div class="wrap split">
+    <div class="reveal-on-scroll">
+      <div class="tag">Privacy</div>
+      <h2>Your data stays on your device.</h2>
+      <p>DeviceInfo is designed to be transparent by construction. There is no telemetry, no analytics SDK and no advertising. You can read every line of the source code yourself.</p>
+    </div>
+    <ul class="checks reveal-on-scroll">
+      <li><div class="check">✓</div><div><b>Zero telemetry</b><span>No device data leaves your phone.</span></div></li>
+      <li><div class="check">✓</div><div><b>Least-privilege permissions</b><span>No Location permission needed. Wi-Fi SSID and BSSID are intentionally omitted.</span></div></li>
+      <li><div class="check">✓</div><div><b>Network only when you ask</b><span>Internet is used to check GitHub Releases or run Play Integrity.</span></div></li>
+      <li><div class="check">✓</div><div><b>Verified updates</b><span>APKs are checked against published SHA-256 checksums and signing certificates.</span></div></li>
+    </ul>
+  </div>
+</section>
+
+<section id="screenshots">
+  <div class="wrap">
+    <div class="section-head reveal-on-scroll">
+      <div class="tag">Screenshots</div>
+      <h2>See it on your screen.</h2>
+      <p>Real captures from DeviceInfo running on Android.</p>
+    </div>
+    <div class="shots reveal-on-scroll">
+      <figure class="shot"><img src="screenshots/1.jpg" alt="DeviceInfo overview dashboard" loading="lazy" onerror="this.parentNode.classList.add('empty')"><figcaption>Overview</figcaption></figure>
+      <figure class="shot"><img src="screenshots/2.jpg" alt="DeviceInfo hardware section" loading="lazy" onerror="this.parentNode.classList.add('empty')"><figcaption>Hardware</figcaption></figure>
+      <figure class="shot"><img src="screenshots/3.jpg" alt="DeviceInfo system section" loading="lazy" onerror="this.parentNode.classList.add('empty')"><figcaption>System</figcaption></figure>
+      <figure class="shot"><img src="screenshots/4.jpg" alt="DeviceInfo access section" loading="lazy" onerror="this.parentNode.classList.add('empty')"><figcaption>Access</figcaption></figure>
+      <figure class="shot"><img src="screenshots/5.jpg" alt="DeviceInfo battery and storage network tab" loading="lazy" onerror="this.parentNode.classList.add('empty')"><figcaption>Network</figcaption></figure>
+      <figure class="shot"><img src="screenshots/6.jpg" alt="DeviceInfo battery and storage battery tab" loading="lazy" onerror="this.parentNode.classList.add('empty')"><figcaption>Battery</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="build">
+  <div class="wrap">
+    <div class="section-head reveal-on-scroll">
+      <div class="tag">Build</div>
+      <h2>Up and running in three steps.</h2>
+      <p>Requires Android Studio Ladybug or newer, JDK 17+, and Android SDK 36.</p>
+    </div>
+    <div class="steps reveal-on-scroll">
+      <div class="step"><h3>Clone</h3><p>Grab the repository from GitHub to your machine.</p></div>
+      <div class="step"><h3>Build</h3><p>Run the Gradle wrapper to assemble a debug APK.</p></div>
+      <div class="step"><h3>Install</h3><p>Sideload the APK or use an official signed release.</p></div>
+    </div>
+    <div class="code reveal-on-scroll" style="margin-top:50px">
+      <div class="code-head">terminal</div>
+<pre><code>git clone https://github.com/neverleftdevs/DeviceInfo.git
+cd DeviceInfo
+./gradlew :app:assembleDebug</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="cta">
+  <div class="wrap">
+    <div class="cta-box reveal-on-scroll">
+      <h2>Start understanding<br>your phone today.</h2>
+      <p>Free, open source and private. Download DeviceInfo and see what is really going on under the hood.</p>
+      <div class="hero-btns">
+        <a href="https://github.com/neverleftdevs/DeviceInfo/releases" class="btn btn-ghost">Download APK</a>
+        <a href="https://github.com/neverleftdevs/DeviceInfo" class="btn btn-outline">Star on GitHub</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot">
+    <div>© 2026 neverleftdevs · Apache License 2.0</div>
+    <div class="foot-links">
+      <a href="#features">Features</a>
+      <a href="#privacy">Privacy</a>
+      <a href="https://github.com/neverleftdevs">Organization</a>
+      <a href="https://github.com/neverleftdevs/DeviceInfo/issues">Support</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, { threshold: 0.15 });
+  document.querySelectorAll('.reveal-on-scroll').forEach(el => io.observe(el));
+
+  const dash = document.getElementById('dash');
+  const dio = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) { dash.classList.add('reveal'); dio.disconnect(); } });
+  }, { threshold: 0.3 });
+  dio.observe(dash);
+</script>
+</body>
+</html>
