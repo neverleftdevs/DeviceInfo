@@ -114,8 +114,7 @@ fun HardwareScreen(
             item(key = "cpu_card", contentType = "cpu_card") {
                 CpuSectionCard(
                     cpu = hardware.cpu,
-                    onCopy = onCopy,
-                    modifier = Modifier.animateItem()
+                    onCopy = onCopy
                 )
             }
         }
@@ -124,8 +123,7 @@ fun HardwareScreen(
             item(key = "gpu_card", contentType = "gpu_card") {
                 GpuSectionCard(
                     gpu = hardware.gpu,
-                    onCopy = onCopy,
-                    modifier = Modifier.animateItem()
+                    onCopy = onCopy
                 )
             }
         }
@@ -134,8 +132,7 @@ fun HardwareScreen(
             item(key = "ram_card", contentType = "ram_card") {
                 RamSectionCard(
                     ram = hardware.ram,
-                    onCopy = onCopy,
-                    modifier = Modifier.animateItem()
+                    onCopy = onCopy
                 )
             }
         }
@@ -144,8 +141,7 @@ fun HardwareScreen(
             item(key = "display_card", contentType = "display_card") {
                 DisplaySectionCard(
                     display = hardware.display,
-                    onCopy = onCopy,
-                    modifier = Modifier.animateItem()
+                    onCopy = onCopy
                 )
             }
         }
@@ -156,8 +152,7 @@ fun HardwareScreen(
                     totalCount = hardware.sensors.size,
                     filteredCount = filteredSensors.size,
                     sensorQuery = sensorQuery,
-                    onSensorQueryChange = { sensorQuery = it },
-                    modifier = Modifier.animateItem()
+                    onSensorQueryChange = { sensorQuery = it }
                 )
             }
 

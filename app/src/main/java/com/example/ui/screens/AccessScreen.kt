@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -107,8 +106,7 @@ fun AccessScreen(
                 root = access.root,
                 isVerifying = isVerifyingRoot,
                 onRequestVerify = { showRootConfirmDialog = true },
-                onCopy = onCopy,
-                modifier = Modifier.animateItem()
+                onCopy = onCopy
             )
         }
 
@@ -118,24 +116,21 @@ fun AccessScreen(
                 onRequestPermission = onRequestShizukuPermission,
                 onReconnect = onReconnectShizuku,
                 onOpenShizukuApp = onOpenShizukuApp,
-                onCopy = onCopy,
-                modifier = Modifier.animateItem()
+                onCopy = onCopy
             )
         }
 
         item(key = "adb_card", contentType = "adb_card") {
             AdbStatusCard(
                 adb = access.adb,
-                onCopy = onCopy,
-                modifier = Modifier.animateItem()
+                onCopy = onCopy
             )
         }
 
         item(key = "usb_debugging_guide_card", contentType = "usb_debugging_guide_card") {
             UsbDebuggingGuideCard(
                 adb = access.adb,
-                onOpenUsbDebuggingSettings = onOpenUsbDebuggingSettings,
-                modifier = Modifier.animateItem()
+                onOpenUsbDebuggingSettings = onOpenUsbDebuggingSettings
             )
         }
 
@@ -151,7 +146,6 @@ private fun RootStatusCard(
     onCopy: (String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val reducedMotion = rememberReducedMotionEnabled()
     val rootAccessLabel = AccessStatusToneMapper.mapRootAccessCardLabel(root.rootAccessVerified)
     val rootAccessTone = AccessStatusToneMapper.mapRootAccessCardTone(root.rootAccessVerified)
     val rootManagerTone = AccessStatusToneMapper.mapRootManagerTone(
@@ -160,9 +154,7 @@ private fun RootStatusCard(
     )
 
     DiagnosticCard(
-        modifier = modifier
-            .animateContentSize(DeviceInfoMotion.expandSizeSpec())
-            .testTag("access_root_card")
+        modifier = modifier.testTag("access_root_card")
     ) {
         SectionHeader(
             title = "Root Status",
@@ -238,27 +230,21 @@ private fun RootStatusCard(
                 .fillMaxWidth()
                 .testTag("verify_root_access_button")
         ) {
-            AnimatedContent(
-                targetState = isVerifying,
-                transitionSpec = { DeviceInfoMotion.stateCrossFade(reducedMotion) },
-                label = "verify_root_button_content"
-            ) { verifying ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    if (verifying) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Checking Root Access...")
-                    } else {
-                        Icon(Icons.Outlined.Security, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Verify Root Access (Explicit)")
-                    }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                if (isVerifying) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Checking Root Access...")
+                } else {
+                    Icon(Icons.Outlined.Security, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Verify Root Access (Explicit)")
                 }
             }
         }
@@ -278,9 +264,7 @@ private fun ShizukuStatusCard(
     val tone = AccessStatusToneMapper.mapShizukuTone(shizuku.state)
 
     DiagnosticCard(
-        modifier = modifier
-            .animateContentSize(DeviceInfoMotion.expandSizeSpec())
-            .testTag("access_shizuku_card")
+        modifier = modifier.testTag("access_shizuku_card")
     ) {
         SectionHeader(
             title = "Shizuku Integration",

@@ -8,8 +8,10 @@ import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
 import com.example.data.repository.DeviceInfoRepository
 import com.example.data.shizuku.ShizukuMonitor
+import com.example.model.AccessInfo
 import com.example.model.DeviceDiagnosticsSnapshot
 import com.example.model.DiagnosticsUiState
+import com.example.model.HardwareInfo
 import com.example.model.ShizukuStatusInfo
 import com.example.report.DeviceReportBuilder
 import com.example.report.DeviceReportNaming
@@ -58,7 +60,9 @@ class DeviceInfoViewModel(
     private var liveRefreshJob: Job? = null
 
     init {
-        repository.startShizukuMonitoring()
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.startShizukuMonitoring()
+        }
         refresh(forceRefreshStatic = false)
         observeShizukuChanges()
         startPeriodicDynamicRefresh()
@@ -95,6 +99,54 @@ class DeviceInfoViewModel(
         )
     }
 
+    private fun stabilizeReferences(
+        previous: DeviceDiagnosticsSnapshot,
+        next: DeviceDiagnosticsSnapshot
+    ): DeviceDiagnosticsSnapshot {
+        val overview = if (previous.overview == next.overview) previous.overview else next.overview
+        val cpu = if (previous.hardware.cpu == next.hardware.cpu) previous.hardware.cpu else next.hardware.cpu
+        val gpu = if (previous.hardware.gpu == next.hardware.gpu) previous.hardware.gpu else next.hardware.gpu
+        val ram = if (previous.hardware.ram == next.hardware.ram) previous.hardware.ram else next.hardware.ram
+        val display = if (previous.hardware.display == next.hardware.display) previous.hardware.display else next.hardware.display
+        val sensors = if (previous.hardware.sensors == next.hardware.sensors) previous.hardware.sensors else next.hardware.sensors
+        val hardware = if (
+            cpu === previous.hardware.cpu &&
+            gpu === previous.hardware.gpu &&
+            ram === previous.hardware.ram &&
+            display === previous.hardware.display &&
+            sensors === previous.hardware.sensors
+        ) {
+            previous.hardware
+        } else {
+            HardwareInfo(cpu, gpu, ram, display, sensors)
+        }
+        val system = if (previous.system == next.system) previous.system else next.system
+        val root = if (previous.access.root == next.access.root) previous.access.root else next.access.root
+        val shizuku = if (previous.access.shizuku == next.access.shizuku) previous.access.shizuku else next.access.shizuku
+        val adb = if (previous.access.adb == next.access.adb) previous.access.adb else next.access.adb
+        val access = if (
+            root === previous.access.root &&
+            shizuku === previous.access.shizuku &&
+            adb === previous.access.adb
+        ) {
+            previous.access
+        } else {
+            AccessInfo(root, shizuku, adb)
+        }
+        val battery = if (previous.battery == next.battery) previous.battery else next.battery
+        val storage = if (previous.storage == next.storage) previous.storage else next.storage
+        val connectivity = if (previous.connectivity == next.connectivity) previous.connectivity else next.connectivity
+        return next.copy(
+            overview = overview,
+            hardware = hardware,
+            system = system,
+            access = access,
+            battery = battery,
+            storage = storage,
+            connectivity = connectivity
+        )
+    }
+
     fun setForegroundActive(active: Boolean) {
         isForegroundActive = active
     }
@@ -103,7 +155,7 @@ class DeviceInfoViewModel(
         liveRefreshJob?.cancel()
         liveRefreshJob = viewModelScope.launch {
             while (isActive) {
-                delay(5_000L)
+                delay(8_000L)
                 if (isForegroundActive &&
                     _uiState.value is DiagnosticsUiState.Ready &&
                     !_isRefreshing.value &&
@@ -115,7 +167,12 @@ class DeviceInfoViewModel(
                             val merged = mergeShizuku(snapshot, latestShizuku)
                             val current = _uiState.value as? DiagnosticsUiState.Ready
                             if (current == null || !current.snapshot.hasSamePayloadAs(merged)) {
-                                _uiState.value = DiagnosticsUiState.Ready(merged)
+                                val nextSnapshot = if (current != null) {
+                                    stabilizeReferences(current.snapshot, merged)
+                                } else {
+                                    merged
+                                }
+                                _uiState.value = DiagnosticsUiState.Ready(nextSnapshot)
                             }
                         }
                 }
@@ -129,9 +186,14 @@ class DeviceInfoViewModel(
             try {
                 val snapshot = repository.collectSnapshot(forceRefreshStatic = forceRefreshStatic)
                 val latestShizuku = repository.shizukuStatusFlow.value
-                _uiState.value = DiagnosticsUiState.Ready(
-                    mergeShizuku(snapshot, latestShizuku)
-                )
+                val merged = mergeShizuku(snapshot, latestShizuku)
+                val current = _uiState.value as? DiagnosticsUiState.Ready
+                val nextSnapshot = if (current != null) {
+                    stabilizeReferences(current.snapshot, merged)
+                } else {
+                    merged
+                }
+                _uiState.value = DiagnosticsUiState.Ready(nextSnapshot)
             } catch (t: Throwable) {
                 if (_uiState.value !is DiagnosticsUiState.Ready) {
                     _uiState.value = DiagnosticsUiState.Error(
@@ -150,8 +212,10 @@ class DeviceInfoViewModel(
      * foreground (e.g., after the user manually grants permission in the Shizuku app).
      */
     fun onAppResumed() {
-        repository.invalidateResumeCaches()
-        repository.refreshShizuku()
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.invalidateResumeCaches()
+            repository.refreshShizuku()
+        }
         val current = _uiState.value
         if (current is DiagnosticsUiState.Ready &&
             !_isRefreshing.value &&

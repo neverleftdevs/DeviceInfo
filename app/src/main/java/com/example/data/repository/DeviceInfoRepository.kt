@@ -49,7 +49,8 @@ class DeviceInfoRepository(
 
     fun stopShizukuMonitoring() = shizukuMonitor.stopListening()
 
-    fun refreshShizuku(): ShizukuStatusInfo = shizukuMonitor.refresh(clearConnecting = true)
+    fun refreshShizuku(): ShizukuStatusInfo =
+        shizukuMonitor.refresh(clearConnecting = true, forceManagerRescan = true)
 
     fun reconnectShizuku(): ShizukuStatusInfo = shizukuMonitor.reconnect()
 
@@ -59,6 +60,7 @@ class DeviceInfoRepository(
     fun invalidateResumeCaches() {
         rootDetector.invalidateCache()
         systemCollector.invalidateDeviceNameCache()
+        shizukuMonitor.invalidateInstalledManagerCache()
     }
 
     suspend fun collectSnapshot(forceRefreshStatic: Boolean = false): DeviceDiagnosticsSnapshot =
@@ -67,12 +69,12 @@ class DeviceInfoRepository(
                 val cpuDeferred = async { cpuCollector.collect() }
                 val gpuDeferred = async { gpuCollector.collect(forceRefresh = forceRefreshStatic) }
                 val ramDeferred = async { ramCollector.collect() }
-                val displayDeferred = async { displayCollector.collect() }
+                val displayDeferred = async { displayCollector.collect(forceRefresh = forceRefreshStatic) }
                 val sensorsDeferred = async { sensorCollector.collect(forceRefresh = forceRefreshStatic) }
                 val systemDeferred = async { systemCollector.collect(forceRefresh = forceRefreshStatic) }
                 val deviceNameDeferred = async { systemCollector.readDeviceName(forceRefresh = forceRefreshStatic) }
                 val rootDeferred = async { rootDetector.detectPassive(forceRefresh = forceRefreshStatic) }
-                val shizukuDeferred = async { shizukuMonitor.refresh() }
+                val shizukuDeferred = async { shizukuMonitor.refresh(forceManagerRescan = forceRefreshStatic) }
                 val adbDeferred = async { adbCollector.collect() }
                 val batteryDeferred = async { batteryCollector.collect() }
                 val storageDeferred = async { storageCollector.collect() }

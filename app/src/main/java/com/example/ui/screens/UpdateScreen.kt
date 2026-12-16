@@ -140,22 +140,16 @@ fun UpdateScreen(
                         enabled = !isBusy,
                         modifier = Modifier.testTag("updates_recheck_button")
                     ) {
-                        AnimatedContent(
-                            targetState = uiState is UpdateUiState.Checking,
-                            transitionSpec = { DeviceInfoMotion.iconSwapTransform(reducedMotion) },
-                            label = "updates_refresh_icon"
-                        ) { checking ->
-                            if (checking) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Outlined.Refresh,
-                                    contentDescription = "Check for updates"
-                                )
-                            }
+                        if (uiState is UpdateUiState.Checking) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = "Check for updates"
+                            )
                         }
                     }
                 },
@@ -175,7 +169,7 @@ fun UpdateScreen(
         ) {
             // Current Installed Version Card
             item(key = "installed_version", contentType = "update_card") {
-                DiagnosticCard(modifier = Modifier.animateItem()) {
+                DiagnosticCard {
                     SectionHeader(
                         title = "Installed Version",
                         subtitle = stringResource(R.string.update_source_label),
@@ -199,7 +193,7 @@ fun UpdateScreen(
 
             // Dynamic Update State Card
             item(key = "update_state", contentType = "update_state") {
-                Box(modifier = Modifier.animateItem()) {
+                Box {
                     AnimatedContent(
                         targetState = uiState,
                         contentKey = { state ->
@@ -515,7 +509,7 @@ fun UpdateScreen(
 
             // Security Guarantee Card
             item(key = "security_notes", contentType = "update_card") {
-                DiagnosticCard(modifier = Modifier.animateItem()) {
+                DiagnosticCard {
                     SectionHeader(
                         title = "Update Security Guarantees",
                         subtitle = "Verified before Android installer launches",

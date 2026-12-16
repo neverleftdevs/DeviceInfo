@@ -8,8 +8,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -21,14 +19,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -221,7 +217,7 @@ fun DeviceInfoTheme(
         }
     }
 
-    val targetColorScheme = remember(context, themeMode, systemDark, dynamicColor) {
+    val colorScheme = remember(context, themeMode, systemDark, dynamicColor) {
         resolveDeviceInfoColorScheme(
             context = context,
             themeMode = themeMode,
@@ -229,22 +225,16 @@ fun DeviceInfoTheme(
             dynamicColor = dynamicColor
         )
     }
-    val targetStatusColors = when {
+    val statusColors = when {
         isAmoled -> AmoledStatusColors
         darkTheme -> DarkStatusColors
         else -> LightStatusColors
     }
 
-    val (colorScheme, statusColors) = rememberAnimatedThemePalette(
-        targetColorScheme = targetColorScheme,
-        targetStatusColors = targetStatusColors,
-        reducedMotion = reducedMotion
-    )
-
     val view = LocalView.current
     if (!view.isInEditMode) {
-        val windowBgArgb = targetColorScheme.background.toArgb()
-        SideEffect {
+        val windowBgArgb = colorScheme.background.toArgb()
+        LaunchedEffect(view, windowBgArgb, darkTheme) {
             val window = (view.context as? Activity)?.window
             if (window != null) {
                 window.setBackgroundDrawable(ColorDrawable(windowBgArgb))
@@ -268,129 +258,3 @@ fun DeviceInfoTheme(
         )
     }
 }
-
-@Composable
-private fun rememberAnimatedThemePalette(
-    targetColorScheme: ColorScheme,
-    targetStatusColors: DiagnosticStatusColors,
-    reducedMotion: Boolean
-): Pair<ColorScheme, DiagnosticStatusColors> {
-    var fromColorScheme by remember { mutableStateOf(targetColorScheme) }
-    var fromStatusColors by remember { mutableStateOf(targetStatusColors) }
-    var settledColorScheme by remember { mutableStateOf(targetColorScheme) }
-    var settledStatusColors by remember { mutableStateOf(targetStatusColors) }
-    val progress = remember { Animatable(1f) }
-
-    LaunchedEffect(targetColorScheme, targetStatusColors, reducedMotion) {
-        if (settledColorScheme === targetColorScheme && settledStatusColors == targetStatusColors) {
-            return@LaunchedEffect
-        }
-        if (reducedMotion) {
-            fromColorScheme = targetColorScheme
-            fromStatusColors = targetStatusColors
-            settledColorScheme = targetColorScheme
-            settledStatusColors = targetStatusColors
-            progress.snapTo(1f)
-        } else {
-            val currentT = progress.value
-            fromColorScheme = if (currentT >= 1f) {
-                settledColorScheme
-            } else {
-                lerpColorScheme(fromColorScheme, settledColorScheme, currentT)
-            }
-            fromStatusColors = if (currentT >= 1f) {
-                settledStatusColors
-            } else {
-                lerpStatusColors(fromStatusColors, settledStatusColors, currentT)
-            }
-            settledColorScheme = targetColorScheme
-            settledStatusColors = targetStatusColors
-            progress.snapTo(0f)
-            progress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = DeviceInfoMotion.DURATION_STANDARD_MS,
-                    easing = DeviceInfoMotion.StandardEasing
-                )
-            )
-            fromColorScheme = targetColorScheme
-            fromStatusColors = targetStatusColors
-        }
-    }
-
-    val fraction = progress.value
-    if (reducedMotion || fraction >= 1f || (fromColorScheme === targetColorScheme && fromStatusColors == targetStatusColors)) {
-        return targetColorScheme to targetStatusColors
-    }
-    return lerpColorScheme(fromColorScheme, targetColorScheme, fraction) to
-        lerpStatusColors(fromStatusColors, targetStatusColors, fraction)
-}
-
-private fun lerpColorScheme(
-    start: ColorScheme,
-    stop: ColorScheme,
-    fraction: Float
-): ColorScheme {
-    val background = lerp(start.background, stop.background, fraction)
-    val surface = lerp(start.surface, stop.surface, fraction)
-    val surfaceContainerHighest = lerp(start.surfaceContainerHighest, stop.surfaceContainerHighest, fraction)
-    return stop.copy(
-        primary = lerp(start.primary, stop.primary, fraction),
-        onPrimary = lerp(start.onPrimary, stop.onPrimary, fraction),
-        primaryContainer = lerp(start.primaryContainer, stop.primaryContainer, fraction),
-        onPrimaryContainer = lerp(start.onPrimaryContainer, stop.onPrimaryContainer, fraction),
-        secondary = lerp(start.secondary, stop.secondary, fraction),
-        onSecondary = lerp(start.onSecondary, stop.onSecondary, fraction),
-        secondaryContainer = lerp(start.secondaryContainer, stop.secondaryContainer, fraction),
-        onSecondaryContainer = lerp(start.onSecondaryContainer, stop.onSecondaryContainer, fraction),
-        tertiary = lerp(start.tertiary, stop.tertiary, fraction),
-        onTertiary = lerp(start.onTertiary, stop.onTertiary, fraction),
-        tertiaryContainer = lerp(start.tertiaryContainer, stop.tertiaryContainer, fraction),
-        onTertiaryContainer = lerp(start.onTertiaryContainer, stop.onTertiaryContainer, fraction),
-        error = lerp(start.error, stop.error, fraction),
-        onError = lerp(start.onError, stop.onError, fraction),
-        errorContainer = lerp(start.errorContainer, stop.errorContainer, fraction),
-        onErrorContainer = lerp(start.onErrorContainer, stop.onErrorContainer, fraction),
-        background = background,
-        onBackground = lerp(start.onBackground, stop.onBackground, fraction),
-        surface = surface,
-        onSurface = lerp(start.onSurface, stop.onSurface, fraction),
-        surfaceVariant = lerp(start.surfaceVariant, stop.surfaceVariant, fraction),
-        onSurfaceVariant = lerp(start.onSurfaceVariant, stop.onSurfaceVariant, fraction),
-        surfaceDim = background,
-        surfaceBright = surfaceContainerHighest,
-        surfaceContainerLowest = lerp(start.surfaceContainerLowest, stop.surfaceContainerLowest, fraction),
-        surfaceContainerLow = lerp(start.surfaceContainerLow, stop.surfaceContainerLow, fraction),
-        surfaceContainer = lerp(start.surfaceContainer, stop.surfaceContainer, fraction),
-        surfaceContainerHigh = lerp(start.surfaceContainerHigh, stop.surfaceContainerHigh, fraction),
-        surfaceContainerHighest = surfaceContainerHighest,
-        outline = lerp(start.outline, stop.outline, fraction),
-        outlineVariant = lerp(start.outlineVariant, stop.outlineVariant, fraction),
-        inverseSurface = lerp(start.inverseSurface, stop.inverseSurface, fraction),
-        inverseOnSurface = lerp(start.inverseOnSurface, stop.inverseOnSurface, fraction),
-        inversePrimary = lerp(start.inversePrimary, stop.inversePrimary, fraction),
-        surfaceTint = lerp(start.surfaceTint, stop.surfaceTint, fraction)
-    )
-}
-
-private fun lerpStatusColors(
-    start: DiagnosticStatusColors,
-    stop: DiagnosticStatusColors,
-    fraction: Float
-): DiagnosticStatusColors = DiagnosticStatusColors(
-    positive = lerp(start.positive, stop.positive, fraction),
-    positiveContainer = lerp(start.positiveContainer, stop.positiveContainer, fraction),
-    onPositiveContainer = lerp(start.onPositiveContainer, stop.onPositiveContainer, fraction),
-    warning = lerp(start.warning, stop.warning, fraction),
-    warningContainer = lerp(start.warningContainer, stop.warningContainer, fraction),
-    onWarningContainer = lerp(start.onWarningContainer, stop.onWarningContainer, fraction),
-    critical = lerp(start.critical, stop.critical, fraction),
-    criticalContainer = lerp(start.criticalContainer, stop.criticalContainer, fraction),
-    onCriticalContainer = lerp(start.onCriticalContainer, stop.onCriticalContainer, fraction),
-    info = lerp(start.info, stop.info, fraction),
-    infoContainer = lerp(start.infoContainer, stop.infoContainer, fraction),
-    onInfoContainer = lerp(start.onInfoContainer, stop.onInfoContainer, fraction),
-    neutral = lerp(start.neutral, stop.neutral, fraction),
-    neutralContainer = lerp(start.neutralContainer, stop.neutralContainer, fraction),
-    onNeutralContainer = lerp(start.onNeutralContainer, stop.onNeutralContainer, fraction)
-)

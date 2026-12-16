@@ -1,8 +1,6 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,9 +59,7 @@ fun AdbStatusCard(
     val reducedMotion = rememberReducedMotionEnabled()
 
     DiagnosticCard(
-        modifier = modifier
-            .animateContentSize(DeviceInfoMotion.expandSizeSpec())
-            .testTag("access_adb_card")
+        modifier = modifier.testTag("access_adb_card")
     ) {
         SectionHeader(
             title = "ADB & Debugging",
@@ -160,9 +156,7 @@ fun UsbDebuggingGuideCard(
     val (pillText, pillTone) = AccessStatusToneMapper.mapUsbGuideBadge(adb)
 
     DiagnosticCard(
-        modifier = modifier
-            .animateContentSize(DeviceInfoMotion.expandSizeSpec())
-            .testTag("access_usb_debugging_guide_card")
+        modifier = modifier.testTag("access_usb_debugging_guide_card")
     ) {
         SectionHeader(
             title = "USB Debugging Guide",
@@ -200,85 +194,79 @@ fun UsbDebuggingGuideCard(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        val steps = listOf(
-            GuideStep(
-                number = 1,
-                title = "Enable Developer Options",
-                detail = "Open Settings -> About phone and tap Build number 7 times until \"You are now a developer!\" appears (confirm your lock screen PIN if prompted)."
-            ),
-            GuideStep(
-                number = 2,
-                title = "Enable USB Debugging",
-                detail = "Open Settings -> System -> Developer options, locate USB debugging, and turn it on."
-            ),
-            GuideStep(
-                number = 3,
-                title = "Connect to Your Computer",
-                detail = "Use a data-capable USB cable (not a charge-only cable), choose File Transfer (MTP) if needed, and run `adb devices` on your computer."
-            ),
-            GuideStep(
-                number = 4,
-                title = "Understand the RSA Authorization Prompt",
-                detail = "On first connection, Android shows \"Allow USB debugging?\" with the computer's RSA key fingerprint. Only tap Allow if you trust that computer—DeviceInfo cannot bypass or auto-approve this check."
-            ),
-            GuideStep(
-                number = 5,
-                title = "Revoke Authorized Computers",
-                detail = "To remove trust from previously authorized computers at any time, open Developer options -> Revoke USB debugging authorizations."
-            )
-        )
-
-        GuideStepList(steps = steps)
+        GuideStepList(steps = UsbGuideSteps)
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        AnimatedContent(
-            targetState = adb.developerOptionsEnabled == false,
-            transitionSpec = { DeviceInfoMotion.stateCrossFade(reducedMotion) },
-            label = "usb_guide_action_button"
-        ) { needsDevUnlock ->
-            Column(modifier = Modifier.fillMaxWidth()) {
-                if (needsDevUnlock) {
-                    FilledTonalButton(
-                        onClick = onOpenUsbDebuggingSettings,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("open_usb_debugging_settings_button")
-                    ) {
-                        Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Open About Phone Settings")
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Opens About phone so you can tap Build number 7 times.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    Button(
-                        onClick = onOpenUsbDebuggingSettings,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("open_usb_debugging_settings_button")
-                    ) {
-                        Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Open Developer Options")
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Opens Android Developer options to toggle USB debugging or revoke authorizations.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (adb.developerOptionsEnabled == false) {
+                FilledTonalButton(
+                    onClick = onOpenUsbDebuggingSettings,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("open_usb_debugging_settings_button")
+                ) {
+                    Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Open About Phone Settings")
                 }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Opens About phone so you can tap Build number 7 times.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Button(
+                    onClick = onOpenUsbDebuggingSettings,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("open_usb_debugging_settings_button")
+                ) {
+                    Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Open Developer Options")
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Opens Android Developer options to toggle USB debugging or revoke authorizations.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
 }
+
+private val UsbGuideSteps = listOf(
+    GuideStep(
+        number = 1,
+        title = "Enable Developer Options",
+        detail = "Open Settings -> About phone and tap Build number 7 times until \"You are now a developer!\" appears (confirm your lock screen PIN if prompted)."
+    ),
+    GuideStep(
+        number = 2,
+        title = "Enable USB Debugging",
+        detail = "Open Settings -> System -> Developer options, locate USB debugging, and turn it on."
+    ),
+    GuideStep(
+        number = 3,
+        title = "Connect to Your Computer",
+        detail = "Use a data-capable USB cable (not a charge-only cable), choose File Transfer (MTP) if needed, and run `adb devices` on your computer."
+    ),
+    GuideStep(
+        number = 4,
+        title = "Understand the RSA Authorization Prompt",
+        detail = "On first connection, Android shows \"Allow USB debugging?\" with the computer's RSA key fingerprint. Only tap Allow if you trust that computer—DeviceInfo cannot bypass or auto-approve this check."
+    ),
+    GuideStep(
+        number = 5,
+        title = "Revoke Authorized Computers",
+        detail = "To remove trust from previously authorized computers at any time, open Developer options -> Revoke USB debugging authorizations."
+    )
+)
 
 @Composable
 private fun GuideStepList(steps: List<GuideStep>) {

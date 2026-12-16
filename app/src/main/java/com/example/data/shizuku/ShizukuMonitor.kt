@@ -82,7 +82,31 @@ class ShizukuMonitor(
     @Volatile
     private var lastPermissionDenied = false
 
-    private val _statusFlow = MutableStateFlow(collectSnapshot())
+    @Volatile
+    private var cachedInstalledManager: InstalledManager? = null
+
+    @Volatile
+    private var installedManagerQueried = false
+
+    private val _statusFlow = MutableStateFlow(
+        ShizukuStatusInfo(
+            state = ShizukuConnectionState.NOT_INSTALLED,
+            headline = "Checking...",
+            explanation = "Inspecting Shizuku availability...",
+            isInstalled = false,
+            installedVersion = null,
+            implementationName = null,
+            managerPackageName = null,
+            isServiceRunning = false,
+            apiVersion = null,
+            serverUid = null,
+            permissionGranted = null,
+            binderAccessible = false,
+            isPreV11 = false,
+            shouldShowRationale = false,
+            lastPermissionDenied = false
+        )
+    )
     val statusFlow: StateFlow<ShizukuStatusInfo> = _statusFlow.asStateFlow()
 
     private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
@@ -106,6 +130,10 @@ class ShizukuMonitor(
             }
         }
 
+    fun invalidateInstalledManagerCache() {
+        installedManagerQueried = false
+    }
+
     fun startListening() {
         synchronized(lock) {
             if (registered) return
@@ -122,7 +150,7 @@ class ShizukuMonitor(
                 connectionError = t.message
             }
         }
-        refresh()
+        refresh(forceManagerRescan = true)
     }
 
     fun stopListening() {
@@ -140,11 +168,18 @@ class ShizukuMonitor(
         }
     }
 
-    fun refresh(clearConnecting: Boolean = false): ShizukuStatusInfo {
+    fun refresh(
+        clearConnecting: Boolean = false,
+        forceManagerRescan: Boolean = false
+    ): ShizukuStatusInfo {
         if (clearConnecting) {
             isConnecting = false
         }
-        return collectSnapshot().also { _statusFlow.value = it }
+        val next = collectSnapshot(forceManagerRescan = forceManagerRescan)
+        if (_statusFlow.value != next) {
+            _statusFlow.value = next
+        }
+        return next
     }
 
     /**
@@ -154,7 +189,7 @@ class ShizukuMonitor(
     fun reconnect(): ShizukuStatusInfo {
         isConnecting = true
         connectionError = null
-        _statusFlow.value = collectSnapshot()
+        _statusFlow.value = collectSnapshot(forceManagerRescan = true)
 
         try {
             if (!backend.pingBinder()) {
@@ -165,7 +200,7 @@ class ShizukuMonitor(
         } finally {
             isConnecting = false
         }
-        return refresh()
+        return refresh(forceManagerRescan = true)
     }
 
     /**
@@ -213,9 +248,16 @@ class ShizukuMonitor(
         }
     }
 
-    private fun collectSnapshot(): ShizukuStatusInfo {
+    private fun collectSnapshot(forceManagerRescan: Boolean = false): ShizukuStatusInfo {
         return try {
-            val installedManager = backend.findInstalledManager()
+            val installedManager = if (!installedManagerQueried || forceManagerRescan) {
+                backend.findInstalledManager().also {
+                    cachedInstalledManager = it
+                    installedManagerQueried = true
+                }
+            } else {
+                cachedInstalledManager
+            }
             val suiActive = runCatching { backend.isSui() }.getOrDefault(false)
             val binderAlive = runCatching { backend.pingBinder() }.getOrDefault(false)
 

@@ -1,8 +1,8 @@
 package com.example.ui.screens
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,22 +34,28 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.annotation.DrawableRes
 import com.example.BuildConfig
@@ -61,9 +67,10 @@ import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.MonoCaptionStyle
-import com.example.ui.theme.pressableScale
 import com.example.util.ExternalLinkOpener
 import com.example.util.InstalledAppVersionReader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 object NeverleftLinks {
     const val ORGANIZATION_URL = "https://github.com/neverleftdevs"
@@ -128,10 +135,31 @@ fun AboutScreen(
         ) {
             // Hero Developer & App Identity Card
             item(key = "hero_identity", contentType = "hero_identity") {
+                val appIconBitmap by produceState<ImageBitmap?>(
+                    initialValue = null,
+                    key1 = context,
+                    key2 = R.drawable.ic_deviceinfo_mark_1796660230747
+                ) {
+                    value = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val res = context.resources
+                            val resId = R.drawable.ic_deviceinfo_mark_1796660230747
+                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            BitmapFactory.decodeResource(res, resId, bounds)
+                            var sampleSize = 1
+                            val targetPx = 256
+                            while (bounds.outWidth / (sampleSize * 2) >= targetPx &&
+                                bounds.outHeight / (sampleSize * 2) >= targetPx
+                            ) {
+                                sampleSize *= 2
+                            }
+                            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                            BitmapFactory.decodeResource(res, resId, decodeOpts)?.asImageBitmap()
+                        }.getOrNull()
+                    }
+                }
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .animateItem(),
+                    modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.extraLarge,
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer
@@ -143,14 +171,26 @@ fun AboutScreen(
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_deviceinfo_mark_1796660230747),
-                            contentDescription = "DeviceInfo App Icon",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(78.dp)
-                                .clip(RoundedCornerShape(22.dp))
-                        )
+                        val iconModifier = Modifier
+                            .size(78.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                        val decoded = appIconBitmap
+                        if (decoded != null) {
+                            Image(
+                                bitmap = decoded,
+                                contentDescription = "DeviceInfo App Icon",
+                                contentScale = ContentScale.Crop,
+                                modifier = iconModifier
+                            )
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(22.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = iconModifier.semantics {
+                                    contentDescription = "DeviceInfo App Icon"
+                                }
+                            ) {}
+                        }
                         Spacer(modifier = Modifier.height(14.dp))
                         Text(
                             text = stringResource(R.string.app_name),
@@ -180,7 +220,7 @@ fun AboutScreen(
 
             // Build & Identity Details
             item(key = "build_details", contentType = "about_card") {
-                DiagnosticCard(modifier = Modifier.animateItem()) {
+                DiagnosticCard {
                     SectionHeader(
                         title = "Application Identity",
                         subtitle = "Developer & installed package metadata",
@@ -210,7 +250,7 @@ fun AboutScreen(
 
             // Introduction & Purpose
             item(key = "about_content", contentType = "about_card") {
-                DiagnosticCard(modifier = Modifier.animateItem()) {
+                DiagnosticCard {
                     SectionHeader(
                         title = "About DeviceInfo",
                         subtitle = "Open-source native Android diagnostics",
@@ -233,7 +273,7 @@ fun AboutScreen(
 
             // Project & Social Links
             item(key = "links", contentType = "about_card") {
-                DiagnosticCard(modifier = Modifier.animateItem()) {
+                DiagnosticCard {
                     SectionHeader(
                         title = "Project & Social Links",
                         subtitle = "Never Left · neverleftdevs",
@@ -314,7 +354,7 @@ fun AboutScreen(
 
             // Privacy Statement
             item(key = "privacy", contentType = "about_card") {
-                DiagnosticCard(modifier = Modifier.animateItem()) {
+                DiagnosticCard {
                     SectionHeader(
                         title = "Privacy Statement",
                         subtitle = "Local-first diagnostics",
@@ -331,7 +371,7 @@ fun AboutScreen(
 
             // Third-Party Acknowledgements
             item(key = "acknowledgements", contentType = "about_card") {
-                DiagnosticCard(modifier = Modifier.animateItem()) {
+                DiagnosticCard {
                     SectionHeader(
                         title = "Third-Party Acknowledgements",
                         subtitle = "Libraries & open-source components",
@@ -395,17 +435,11 @@ private fun ExternalLinkRow(
     onClick: () -> Unit,
     testTag: String
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .pressableScale(interactionSource)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(),
-                onClick = onClick
-            )
+            .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()
             .padding(vertical = 12.dp, horizontal = 4.dp)
             .testTag(testTag),

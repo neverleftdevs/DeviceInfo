@@ -6,11 +6,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +25,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +48,6 @@ import com.example.ui.components.amoledCardBorder
 import com.example.ui.theme.AnimatedExpandChevron
 import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.MonoCaptionStyle
-import com.example.ui.theme.pressableScale
 import com.example.ui.theme.rememberReducedMotionEnabled
 import java.util.Locale
 
@@ -122,7 +117,6 @@ fun SensorsHeaderCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SensorEntryCard(
     sensor: SensorDetail,
@@ -131,7 +125,6 @@ internal fun SensorEntryCard(
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
     var detailsExpanded by rememberSaveable(itemKey) { mutableStateOf(false) }
-    val toggleInteractionSource = remember { MutableInteractionSource() }
 
     Surface(
         modifier = Modifier
@@ -164,10 +157,9 @@ internal fun SensorEntryCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 SensorMetaChip(text = "v${sensor.version}")
                 SensorMetaChip(text = String.format(Locale.US, "%.2f mA", sensor.powerMa))
@@ -184,13 +176,8 @@ internal fun SensorEntryCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .pressableScale(interactionSource = toggleInteractionSource, pressedScale = 0.99f)
                     .clip(RoundedCornerShape(10.dp))
-                    .clickable(
-                        interactionSource = toggleInteractionSource,
-                        indication = ripple(),
-                        onClick = { detailsExpanded = !detailsExpanded }
-                    )
+                    .clickable(onClick = { detailsExpanded = !detailsExpanded })
                     .minimumInteractiveComponentSize()
                     .padding(horizontal = 4.dp, vertical = 6.dp)
                     .testTag("sensor_technical_details_toggle"),

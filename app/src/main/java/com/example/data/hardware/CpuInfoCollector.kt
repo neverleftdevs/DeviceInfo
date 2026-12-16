@@ -5,6 +5,7 @@ import com.example.model.CpuCoreFrequency
 import com.example.model.CpuInfo
 import com.example.util.SystemPropertyReader
 import java.io.File
+import java.io.FileInputStream
 
 class CpuInfoCollector {
 
@@ -14,10 +15,8 @@ class CpuInfoCollector {
     private class CoreFreqFiles(
         val coreIndex: Int,
         val curFile: File,
-        val cpuInfoMinFile: File,
-        val scalingMinFile: File,
-        val cpuInfoMaxFile: File,
-        val scalingMaxFile: File
+        val minKHz: Long?,
+        val maxKHz: Long?
     )
 
     private class StaticCpuSnapshot(
@@ -39,8 +38,8 @@ class CpuInfoCollector {
 
         for (core in staticInfo.coreFiles) {
             val cur = readLongFile(core.curFile)
-            val min = readLongFile(core.cpuInfoMinFile) ?: readLongFile(core.scalingMinFile)
-            val max = readLongFile(core.cpuInfoMaxFile) ?: readLongFile(core.scalingMaxFile)
+            val min = core.minKHz
+            val max = core.maxKHz
             if (cur != null || min != null || max != null) {
                 anyFrequencyReadable = true
             }
@@ -54,7 +53,7 @@ class CpuInfoCollector {
             )
         }
 
-        val governor = readTextFile(staticInfo.governorFile)
+        val governor = readSmallTrimmed(staticInfo.governorFile)
 
         return CpuInfo(
             architecture = staticInfo.architecture,
@@ -111,13 +110,15 @@ class CpuInfoCollector {
         val coreCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
         val coreFiles = Array(coreCount) { i ->
             val base = "/sys/devices/system/cpu/cpu$i/cpufreq"
+            val min = readLongFile(File("$base/cpuinfo_min_freq"))
+                ?: readLongFile(File("$base/scaling_min_freq"))
+            val max = readLongFile(File("$base/cpuinfo_max_freq"))
+                ?: readLongFile(File("$base/scaling_max_freq"))
             CoreFreqFiles(
                 coreIndex = i,
                 curFile = File("$base/scaling_cur_freq"),
-                cpuInfoMinFile = File("$base/cpuinfo_min_freq"),
-                scalingMinFile = File("$base/scaling_min_freq"),
-                cpuInfoMaxFile = File("$base/cpuinfo_max_freq"),
-                scalingMaxFile = File("$base/scaling_max_freq")
+                minKHz = min,
+                maxKHz = max
             )
         }
 
@@ -154,12 +155,22 @@ class CpuInfoCollector {
     }
 
     private fun readLongFile(file: File): Long? {
-        return readTextFile(file)?.toLongOrNull()
+        return readSmallTrimmed(file)?.toLongOrNull()
     }
 
-    private fun readTextFile(file: File): String? {
+    private fun readSmallTrimmed(file: File): String? {
         return try {
-            file.readText().trim().takeIf { it.isNotEmpty() }
+            val buffer = ByteArray(128)
+            val len = FileInputStream(file).use { input ->
+                var total = 0
+                while (total < buffer.size) {
+                    val read = input.read(buffer, total, buffer.size - total)
+                    if (read <= 0) break
+                    total += read
+                }
+                total
+            }
+            if (len <= 0) null else String(buffer, 0, len, Charsets.UTF_8).trim().takeIf { it.isNotEmpty() }
         } catch (_: Throwable) {
             null
         }

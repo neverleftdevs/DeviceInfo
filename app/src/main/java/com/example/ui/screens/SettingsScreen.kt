@@ -1,16 +1,13 @@
 package com.example.ui.screens
 
 import android.os.Build
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -53,7 +50,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,8 +79,6 @@ import com.example.ui.theme.BackgroundDark
 import com.example.ui.theme.BackgroundLight
 import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.MonoCaptionStyle
-import com.example.ui.theme.pressableScale
-import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.ExternalLinkOpener
 import com.example.util.InstalledAppVersionReader
 
@@ -183,7 +177,7 @@ fun SettingsScreen(
         ) {
             // Appearance
             item(key = "appearance", contentType = "settings_card") {
-                DiagnosticCard(modifier = Modifier.animateItem()) {
+                DiagnosticCard {
                     SectionHeader(
                         title = stringResource(R.string.settings_appearance),
                         subtitle = "Material You & theme preference",
@@ -196,12 +190,18 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    val themeOptions = listOf(
-                        ThemeMode.SYSTEM to stringResource(R.string.settings_theme_system),
-                        ThemeMode.LIGHT to stringResource(R.string.settings_theme_light),
-                        ThemeMode.DARK to stringResource(R.string.settings_theme_dark),
-                        ThemeMode.AMOLED to stringResource(R.string.settings_theme_amoled)
-                    )
+                    val systemLabel = stringResource(R.string.settings_theme_system)
+                    val lightLabel = stringResource(R.string.settings_theme_light)
+                    val darkLabel = stringResource(R.string.settings_theme_dark)
+                    val amoledLabel = stringResource(R.string.settings_theme_amoled)
+                    val themeOptions = remember(systemLabel, lightLabel, darkLabel, amoledLabel) {
+                        listOf(
+                            ThemeMode.SYSTEM to systemLabel,
+                            ThemeMode.LIGHT to lightLabel,
+                            ThemeMode.DARK to darkLabel,
+                            ThemeMode.AMOLED to amoledLabel
+                        )
+                    }
                     ThemeModeSelector(
                         options = themeOptions,
                         selectedMode = settings.themeMode,
@@ -254,7 +254,7 @@ fun SettingsScreen(
 
             // Diagnostics & Updates
             item(key = "updates_diagnostics", contentType = "settings_card") {
-                DiagnosticCard(modifier = Modifier.animateItem()) {
+                DiagnosticCard {
                     SectionHeader(
                         title = "Diagnostics & Updates",
                         subtitle = "Data refresh and official GitHub releases",
@@ -334,7 +334,7 @@ fun SettingsScreen(
 
             // About, Licenses & Privacy
             item(key = "about_info", contentType = "settings_card") {
-                DiagnosticCard(modifier = Modifier.animateItem()) {
+                DiagnosticCard {
                     SectionHeader(
                         title = stringResource(R.string.settings_info_section),
                         subtitle = "neverleftdevs · Apache License 2.0",
@@ -379,7 +379,6 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .animateItem()
                         .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -410,8 +409,7 @@ fun SettingsScreen(
                         if (!result.launched) {
                             onLinkOpenFailed(result.feedbackMessage ?: "Unable to open Instagram link.")
                         }
-                    },
-                    modifier = Modifier.animateItem()
+                    }
                 )
             }
         }
@@ -457,16 +455,10 @@ private fun SettingsSocialLinkItem(
     onClick: () -> Unit,
     testTag: String
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
-            .pressableScale(interactionSource = interactionSource, pressedScale = 0.95f)
             .clip(RoundedCornerShape(16.dp))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(),
-                onClick = onClick
-            )
+            .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()
             .padding(horizontal = 16.dp, vertical = 10.dp)
             .testTag(testTag),
@@ -510,17 +502,11 @@ private fun SettingsActionRow(
     testTag: String,
     badgeText: String? = null
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .pressableScale(interactionSource)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(),
-                onClick = onClick
-            )
+            .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()
             .padding(vertical = 12.dp, horizontal = 4.dp)
             .testTag(testTag),
@@ -544,20 +530,11 @@ private fun SettingsActionRow(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                AnimatedContent(
-                    targetState = subtitle,
-                    transitionSpec = {
-                        fadeIn(tween(DeviceInfoMotion.DURATION_FAST_MS))
-                            .togetherWith(fadeOut(tween(DeviceInfoMotion.DURATION_FAST_MS)))
-                    },
-                    label = "settings_subtitle_transition"
-                ) { currentSubtitle ->
-                    Text(
-                        text = currentSubtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
         AnimatedVisibility(
@@ -641,38 +618,31 @@ private fun ThemeModeSelector(
 
 @Composable
 private fun ThemeModeSummaryRow(themeMode: ThemeMode) {
-    val reducedMotion = rememberReducedMotionEnabled()
+    val description = when (themeMode) {
+        ThemeMode.SYSTEM -> "Follows Android system Light or Dark appearance automatically"
+        ThemeMode.LIGHT -> "Bright canvas with crisp cobalt accents and soft tinted cards"
+        ThemeMode.DARK -> "Elevated slate-charcoal dark surfaces for comfortable low-light viewing"
+        ThemeMode.AMOLED -> "Pure black (#000000) background with deep outlined surfaces for OLED displays"
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     ) {
-        AnimatedContent(
-            targetState = themeMode,
-            transitionSpec = { DeviceInfoMotion.stateCrossFade(reducedMotion) },
-            label = "theme_mode_summary"
-        ) { mode ->
-            val description = when (mode) {
-                ThemeMode.SYSTEM -> "Follows Android system Light or Dark appearance automatically"
-                ThemeMode.LIGHT -> "Bright canvas with crisp cobalt accents and soft tinted cards"
-                ThemeMode.DARK -> "Elevated slate-charcoal dark surfaces for comfortable low-light viewing"
-                ThemeMode.AMOLED -> "Pure black (#000000) background with deep outlined surfaces for OLED displays"
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                ThemeModeSwatch(mode = mode)
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ThemeModeSwatch(mode = themeMode)
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

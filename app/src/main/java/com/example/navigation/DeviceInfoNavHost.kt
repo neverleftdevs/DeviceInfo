@@ -2,14 +2,8 @@ package com.example.navigation
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +51,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -83,7 +78,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.data.shizuku.ShizukuMonitor
+import com.example.model.BatteryInfo
+import com.example.model.ConnectivityInfo
+import com.example.model.DeviceDiagnosticsSnapshot
 import com.example.model.DiagnosticsUiState
+import com.example.model.StorageInfo
 import com.example.report.DeviceReportNaming
 import com.example.report.PdfExportUiState
 import com.example.ui.screens.AboutScreen
@@ -370,16 +369,10 @@ fun DeviceInfoApp(
                             selected = selected,
                             onClick = { navigateToMainTab(dest.route) },
                             icon = {
-                                AnimatedContent(
-                                    targetState = selected,
-                                    transitionSpec = { DeviceInfoMotion.iconSwapTransform(reducedMotion) },
-                                    label = "nav_bar_icon_${dest.route}"
-                                ) { isSelected ->
-                                    Icon(
-                                        imageVector = if (isSelected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = dest.title
-                                    )
-                                }
+                                Icon(
+                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                    contentDescription = dest.title
+                                )
                             },
                             label = {
                                 Text(
@@ -418,16 +411,10 @@ fun DeviceInfoApp(
                             selected = selected,
                             onClick = { navigateToMainTab(dest.route) },
                             icon = {
-                                AnimatedContent(
-                                    targetState = selected,
-                                    transitionSpec = { DeviceInfoMotion.iconSwapTransform(reducedMotion) },
-                                    label = "nav_rail_icon_${dest.route}"
-                                ) { isSelected ->
-                                    Icon(
-                                        imageVector = if (isSelected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = dest.title
-                                    )
-                                }
+                                Icon(
+                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                    contentDescription = dest.title
+                                )
                             },
                             label = {
                                 Text(
@@ -522,40 +509,40 @@ fun DeviceInfoApp(
                     }
 
                     composable(DeviceInfoRoutes.HARDWARE) {
-                        val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
-                        DiagnosticsStateHost(
-                            state = diagnosticsState,
+                        val hardwareState by collectScopedDiagnostics(deviceInfoViewModel) { it.hardware }
+                        ScopedStateHost(
+                            state = hardwareState,
                             onRetry = onRetryDiagnostics
-                        ) { snapshot ->
+                        ) { hardware ->
                             HardwareScreen(
-                                hardware = snapshot.hardware,
+                                hardware = hardware,
                                 onCopy = onCopy
                             )
                         }
                     }
 
                     composable(DeviceInfoRoutes.SYSTEM) {
-                        val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
-                        DiagnosticsStateHost(
-                            state = diagnosticsState,
+                        val systemState by collectScopedDiagnostics(deviceInfoViewModel) { it.system }
+                        ScopedStateHost(
+                            state = systemState,
                             onRetry = onRetryDiagnostics
-                        ) { snapshot ->
+                        ) { system ->
                             SystemScreen(
-                                system = snapshot.system,
+                                system = system,
                                 onCopy = onCopy
                             )
                         }
                     }
 
                     composable(DeviceInfoRoutes.ACCESS) {
-                        val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
+                        val accessState by collectScopedDiagnostics(deviceInfoViewModel) { it.access }
                         val isVerifyingRoot by deviceInfoViewModel.isVerifyingRoot.collectAsStateWithLifecycle()
-                        DiagnosticsStateHost(
-                            state = diagnosticsState,
+                        ScopedStateHost(
+                            state = accessState,
                             onRetry = onRetryDiagnostics
-                        ) { snapshot ->
+                        ) { access ->
                             AccessScreen(
-                                access = snapshot.access,
+                                access = access,
                                 isVerifyingRoot = isVerifyingRoot,
                                 onVerifyRootAccess = { deviceInfoViewModel.verifyRootAccessExplicitly() },
                                 onRequestShizukuPermission = {
@@ -598,7 +585,7 @@ fun DeviceInfoApp(
                                 onOpenUsbDebuggingSettings = {
                                     val result = SettingsNavigator.openUsbDebuggingSettings(
                                         context = context,
-                                        developerOptionsEnabled = snapshot.access.adb.developerOptionsEnabled
+                                        developerOptionsEnabled = access.adb.developerOptionsEnabled
                                     )
                                     result.feedbackMessage?.let { msg ->
                                         scope.launch {
@@ -613,15 +600,21 @@ fun DeviceInfoApp(
                     }
 
                     composable(DeviceInfoRoutes.BATTERY_STORAGE) {
-                        val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
-                        DiagnosticsStateHost(
-                            state = diagnosticsState,
-                            onRetry = onRetryDiagnostics
-                        ) { snapshot ->
-                            BatteryStorageScreen(
+                        val batteryStorageState by collectScopedDiagnostics(deviceInfoViewModel) { snapshot ->
+                            BatteryStorageUiSlice(
                                 battery = snapshot.battery,
                                 storage = snapshot.storage,
-                                connectivity = snapshot.connectivity,
+                                connectivity = snapshot.connectivity
+                            )
+                        }
+                        ScopedStateHost(
+                            state = batteryStorageState,
+                            onRetry = onRetryDiagnostics
+                        ) { slice ->
+                            BatteryStorageScreen(
+                                battery = slice.battery,
+                                storage = slice.storage,
+                                connectivity = slice.connectivity,
                                 onCopy = onCopy
                             )
                         }
@@ -675,66 +668,106 @@ fun DeviceInfoApp(
     }
 }
 
+@Immutable
+private data class BatteryStorageUiSlice(
+    val battery: BatteryInfo,
+    val storage: StorageInfo,
+    val connectivity: ConnectivityInfo
+)
+
+@Immutable
+private sealed interface ScopedUiState<out T> {
+    data object Loading : ScopedUiState<Nothing>
+    data class Error(val message: String) : ScopedUiState<Nothing>
+    data class Ready<T>(val data: T) : ScopedUiState<T>
+}
+
+@Composable
+private fun <T> collectScopedDiagnostics(
+    viewModel: DeviceInfoViewModel,
+    selector: (DeviceDiagnosticsSnapshot) -> T
+): androidx.compose.runtime.State<ScopedUiState<T>> {
+    fun mapState(uiState: DiagnosticsUiState): ScopedUiState<T> = when (uiState) {
+        DiagnosticsUiState.Loading -> ScopedUiState.Loading
+        is DiagnosticsUiState.Error -> ScopedUiState.Error(uiState.message)
+        is DiagnosticsUiState.Ready -> ScopedUiState.Ready(selector(uiState.snapshot))
+    }
+
+    val initial = remember(viewModel) { mapState(viewModel.uiState.value) }
+    val flow = remember(viewModel) {
+        viewModel.uiState
+            .map { mapState(it) }
+            .distinctUntilChanged()
+    }
+    return flow.collectAsStateWithLifecycle(initialValue = initial)
+}
+
 @Composable
 private fun DiagnosticsStateHost(
     state: DiagnosticsUiState,
     onRetry: () -> Unit,
-    content: @Composable (com.example.model.DeviceDiagnosticsSnapshot) -> Unit
+    content: @Composable (DeviceDiagnosticsSnapshot) -> Unit
 ) {
-    val reducedMotion = rememberReducedMotionEnabled()
+    when (state) {
+        DiagnosticsUiState.Loading -> DiagnosticsLoadingBox()
+        is DiagnosticsUiState.Error -> DiagnosticsErrorBox(message = state.message, onRetry = onRetry)
+        is DiagnosticsUiState.Ready -> content(state.snapshot)
+    }
+}
 
-    // Key transition only on state type so periodic snapshot updates in Ready do not flicker
-    AnimatedContent(
-        targetState = state::class,
-        transitionSpec = { DeviceInfoMotion.stateCrossFade(reducedMotion) },
-        label = "diagnostics_state_transition"
-    ) { stateClass ->
-        when (stateClass) {
-            DiagnosticsUiState.Loading::class -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        CircularProgressIndicator()
-                        Text(
-                            text = "Reading device hardware & system telemetry...",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-            DiagnosticsUiState.Error::class -> {
-                val errorMessage = (state as? DiagnosticsUiState.Error)?.message
-                    ?: "Unable to collect device diagnostics."
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = errorMessage,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.error,
-                            textAlign = TextAlign.Center
-                        )
-                        Button(onClick = onRetry) {
-                            Text("Retry")
-                        }
-                    }
-                }
-            }
-            else -> {
-                val readyState = state as? DiagnosticsUiState.Ready
-                if (readyState != null) {
-                    content(readyState.snapshot)
-                }
+@Composable
+private fun <T> ScopedStateHost(
+    state: ScopedUiState<T>,
+    onRetry: () -> Unit,
+    content: @Composable (T) -> Unit
+) {
+    when (state) {
+        ScopedUiState.Loading -> DiagnosticsLoadingBox()
+        is ScopedUiState.Error -> DiagnosticsErrorBox(message = state.message, onRetry = onRetry)
+        is ScopedUiState.Ready -> content(state.data)
+    }
+}
+
+@Composable
+private fun DiagnosticsLoadingBox() {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            CircularProgressIndicator()
+            Text(
+                text = "Reading device hardware & system telemetry...",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticsErrorBox(
+    message: String,
+    onRetry: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center
+            )
+            Button(onClick = onRetry) {
+                Text("Retry")
             }
         }
     }
@@ -753,31 +786,9 @@ internal fun DeviceInfoPrimaryTopBar(
 
     TopAppBar(
         title = {
-            AnimatedContent(
+            Crossfade(
                 targetState = title,
-                transitionSpec = {
-                    if (reducedMotion) {
-                        fadeIn(tween(DeviceInfoMotion.DURATION_FAST_MS))
-                            .togetherWith(fadeOut(tween(DeviceInfoMotion.DURATION_FAST_MS)))
-                    } else {
-                        (fadeIn(tween(DeviceInfoMotion.DURATION_STANDARD_MS)) +
-                            slideInVertically(
-                                animationSpec = tween(
-                                    DeviceInfoMotion.DURATION_STANDARD_MS,
-                                    easing = DeviceInfoMotion.EmphasizedDecelerate
-                                ),
-                                initialOffsetY = { it / 5 }
-                            ))
-                            .togetherWith(
-                                fadeOut(tween(DeviceInfoMotion.DURATION_FAST_MS)) +
-                                    slideOutVertically(
-                                        animationSpec = tween(DeviceInfoMotion.DURATION_FAST_MS),
-                                        targetOffsetY = { -it / 5 }
-                                    )
-                            )
-                            .using(SizeTransform(clip = false))
-                    }
-                },
+                animationSpec = tween(if (reducedMotion) 60 else DeviceInfoMotion.DURATION_FAST_MS),
                 label = "topbar_title"
             ) { currentTitle ->
                 Text(
@@ -792,22 +803,16 @@ internal fun DeviceInfoPrimaryTopBar(
                 enabled = !isRefreshing,
                 modifier = Modifier.testTag("topbar_refresh_button")
             ) {
-                AnimatedContent(
-                    targetState = isRefreshing,
-                    transitionSpec = { DeviceInfoMotion.iconSwapTransform(reducedMotion) },
-                    label = "topbar_refresh_icon"
-                ) { refreshing ->
-                    if (refreshing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Outlined.Refresh,
-                            contentDescription = stringResource(R.string.action_refresh)
-                        )
-                    }
+                if (isRefreshing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.Refresh,
+                        contentDescription = stringResource(R.string.action_refresh)
+                    )
                 }
             }
             IconButton(

@@ -1,15 +1,12 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,7 +37,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,13 +60,11 @@ import androidx.compose.ui.unit.dp
 import com.example.model.SpecRow
 import com.example.model.StatusTone
 import com.example.ui.theme.AnimatedExpandChevron
-import com.example.ui.theme.AnimatedNumericLabel
 import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.LocalIsAmoledTheme
 import com.example.ui.theme.LocalStatusColors
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.ui.theme.MonoValueStyle
-import com.example.ui.theme.pressableScale
 import com.example.ui.theme.rememberReducedMotionEnabled
 
 @Composable
@@ -166,16 +160,7 @@ fun StatusPill(
     modifier: Modifier = Modifier,
     icon: ImageVector? = semanticIconForTone(tone)
 ) {
-    val reducedMotion = rememberReducedMotionEnabled()
-    val (targetAccent, targetContainer, targetOnContainer) = StatusColorsFor(tone)
-    val colorSpec = if (reducedMotion) {
-        tween<Color>(durationMillis = 0)
-    } else {
-        tween<Color>(durationMillis = DeviceInfoMotion.DURATION_STANDARD_MS, easing = DeviceInfoMotion.StandardEasing)
-    }
-    val accent by animateColorAsState(targetAccent, colorSpec, label = "pill_accent")
-    val container by animateColorAsState(targetContainer, colorSpec, label = "pill_container")
-    val onContainer by animateColorAsState(targetOnContainer, colorSpec, label = "pill_on_container")
+    val (accent, container, onContainer) = StatusColorsFor(tone)
 
     Surface(
         modifier = modifier,
@@ -202,20 +187,14 @@ fun StatusPill(
                         .background(accent)
                 )
             }
-            AnimatedContent(
-                targetState = text,
-                transitionSpec = { DeviceInfoMotion.stateCrossFade(reducedMotion) },
-                label = "pill_text"
-            ) { labelText ->
-                Text(
-                    text = labelText,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = onContainer,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = onContainer,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -248,29 +227,19 @@ fun SpecRowItem(
     onCopy: ((String, String) -> Unit)? = null,
     showDivider: Boolean = true
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
     val valueColor = if (row.tone != null) {
-        val reducedMotion = rememberReducedMotionEnabled()
-        val targetValueColor = StatusColorsFor(row.tone).first
-        val animated by animateColorAsState(
-            targetValue = targetValueColor,
-            animationSpec = if (reducedMotion) tween(0) else tween(DeviceInfoMotion.DURATION_STANDARD_MS),
-            label = "spec_row_color"
-        )
-        animated
+        StatusColorsFor(row.tone).first
     } else {
         MaterialTheme.colorScheme.onSurface
     }
-    val clickableModifier = if (onCopy != null) {
+    val clickHandler = remember(onCopy, row.label, row.value) {
+        onCopy?.let { callback -> { callback(row.label, row.value) } }
+    }
+    val clickableModifier = if (clickHandler != null) {
         Modifier
             .fillMaxWidth()
-            .pressableScale(interactionSource = interactionSource, pressedScale = 0.992f)
             .clip(RoundedCornerShape(10.dp))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(),
-                onClick = { onCopy(row.label, row.value) }
-            )
+            .clickable(onClick = clickHandler)
             .minimumInteractiveComponentSize()
             .padding(vertical = 8.dp, horizontal = 4.dp)
     } else {
@@ -341,12 +310,10 @@ fun ExpandableDiagnosticCard(
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
     var expanded by rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
-    val headerInteractionSource = remember { MutableInteractionSource() }
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .pressableScale(interactionSource = headerInteractionSource, pressedScale = 0.99f)
             .testTag(testTag),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
@@ -359,11 +326,7 @@ fun ExpandableDiagnosticCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(
-                        interactionSource = headerInteractionSource,
-                        indication = ripple(),
-                        onClick = { expanded = !expanded }
-                    )
+                    .clickable(onClick = { expanded = !expanded })
                     .minimumInteractiveComponentSize()
                     .padding(horizontal = 18.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -448,11 +411,6 @@ fun CircularMetricGauge(
         animationSpec = if (reducedMotion) tween(0) else DeviceInfoMotion.meterSpring(),
         label = "metric_gauge"
     )
-    val animatedAccentState = animateColorAsState(
-        targetValue = accentColor,
-        animationSpec = if (reducedMotion) tween(0) else tween(DeviceInfoMotion.DURATION_STANDARD_MS),
-        label = "metric_gauge_accent"
-    )
 
     Box(
         modifier = modifier.size(size),
@@ -472,7 +430,7 @@ fun CircularMetricGauge(
                 style = Stroke(width = strokePx, cap = StrokeCap.Round)
             )
             drawArc(
-                color = animatedAccentState.value,
+                color = accentColor,
                 startAngle = 135f,
                 sweepAngle = 270f * animatedProgressState.value,
                 useCenter = false,
@@ -482,16 +440,18 @@ fun CircularMetricGauge(
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            AnimatedNumericLabel(
+            Text(
                 text = centerLabel,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
             )
             Text(
                 text = centerSubLabel,
                 style = MonoCaptionStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
             )
         }
     }
@@ -511,11 +471,6 @@ fun ExpressiveLinearMeter(
         animationSpec = if (reducedMotion) tween(0) else DeviceInfoMotion.meterSpring(),
         label = "linear_meter"
     )
-    val animatedAccentState = animateColorAsState(
-        targetValue = accentColor,
-        animationSpec = if (reducedMotion) tween(0) else tween(DeviceInfoMotion.DURATION_STANDARD_MS),
-        label = "linear_meter_accent"
-    )
     Spacer(
         modifier = modifier
             .fillMaxWidth()
@@ -529,7 +484,7 @@ fun ExpressiveLinearMeter(
                 val fillWidth = (this.size.width * animatedProgressState.value).coerceIn(0f, this.size.width)
                 if (fillWidth > 0f) {
                     drawRoundRect(
-                        color = animatedAccentState.value,
+                        color = accentColor,
                         size = Size(fillWidth, this.size.height),
                         cornerRadius = corner
                     )

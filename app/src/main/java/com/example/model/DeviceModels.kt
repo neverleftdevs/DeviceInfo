@@ -1,5 +1,7 @@
 package com.example.model
 
+import androidx.compose.runtime.Immutable
+
 enum class ThemeMode {
     SYSTEM,
     LIGHT,
@@ -7,6 +9,7 @@ enum class ThemeMode {
     AMOLED
 }
 
+@Immutable
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
@@ -21,6 +24,7 @@ enum class StatusTone {
     NEUTRAL
 }
 
+@Immutable
 data class SpecRow(
     val label: String,
     val value: String,
@@ -30,6 +34,7 @@ data class SpecRow(
 )
 
 // --- Overview ---
+@Immutable
 data class OverviewInfo(
     val manufacturer: String,
     val model: String,
@@ -56,6 +61,7 @@ data class OverviewInfo(
 )
 
 // --- Hardware ---
+@Immutable
 data class CpuCoreFrequency(
     val coreIndex: Int,
     val currentKHz: Long?,
@@ -63,6 +69,7 @@ data class CpuCoreFrequency(
     val maxKHz: Long?
 )
 
+@Immutable
 data class CpuInfo(
     val architecture: String,
     val supportedAbis: List<String>,
@@ -76,6 +83,7 @@ data class CpuInfo(
     val governor: String?
 )
 
+@Immutable
 data class GpuInfo(
     val renderer: String,
     val vendor: String,
@@ -87,6 +95,7 @@ data class GpuInfo(
     val capabilities: List<String>
 )
 
+@Immutable
 data class RamInfo(
     val totalBytes: Long,
     val availableBytes: Long,
@@ -96,6 +105,7 @@ data class RamInfo(
     val thresholdBytes: Long
 )
 
+@Immutable
 data class DisplayInfo(
     val resolutionPx: String,
     val widthPx: Int,
@@ -113,6 +123,7 @@ data class DisplayInfo(
     val cutoutPresent: Boolean
 )
 
+@Immutable
 data class SensorDetail(
     val displayName: String,
     val rawName: String,
@@ -127,6 +138,7 @@ data class SensorDetail(
     val isWakeUp: Boolean
 )
 
+@Immutable
 data class HardwareInfo(
     val cpu: CpuInfo,
     val gpu: GpuInfo,
@@ -136,6 +148,7 @@ data class HardwareInfo(
 )
 
 // --- System ---
+@Immutable
 data class SystemCategory(
     val id: String,
     val title: String,
@@ -143,6 +156,7 @@ data class SystemCategory(
     val items: List<SpecRow>
 )
 
+@Immutable
 data class SystemInfo(
     val androidVersion: String,
     val apiLevel: Int,
@@ -169,12 +183,14 @@ enum class RootDetectionState {
     UNKNOWN
 }
 
+@Immutable
 data class RootManagerMatch(
     val name: String,
     val packageName: String,
     val versionName: String?
 )
 
+@Immutable
 data class RootStatusInfo(
     val state: RootDetectionState,
     val headline: String,
@@ -201,6 +217,7 @@ enum class ShizukuConnectionState {
     CONNECTION_FAILED
 }
 
+@Immutable
 data class ShizukuStatusInfo(
     val state: ShizukuConnectionState,
     val headline: String,
@@ -228,6 +245,7 @@ enum class AdbAuthorizationState {
     UNKNOWN
 }
 
+@Immutable
 data class AdbInfo(
     val usbDebuggingEnabled: Boolean?,
     val developerOptionsEnabled: Boolean?,
@@ -240,6 +258,7 @@ data class AdbInfo(
     val restrictionNotes: List<String>
 )
 
+@Immutable
 data class AccessInfo(
     val root: RootStatusInfo,
     val shizuku: ShizukuStatusInfo,
@@ -247,6 +266,7 @@ data class AccessInfo(
 )
 
 // --- Battery, Storage, Connectivity ---
+@Immutable
 data class BatteryInfo(
     val percentage: Int?,
     val chargingStatus: String,
@@ -263,6 +283,7 @@ data class BatteryInfo(
     val cycleCount: Int?
 )
 
+@Immutable
 data class StorageVolumeDetail(
     val name: String,
     val path: String?,
@@ -275,6 +296,7 @@ data class StorageVolumeDetail(
     val state: String
 )
 
+@Immutable
 data class StorageInfo(
     val internalTotalBytes: Long,
     val internalUsedBytes: Long,
@@ -284,6 +306,7 @@ data class StorageInfo(
     val restrictionNote: String?
 )
 
+@Immutable
 data class ConnectivityInfo(
     val isConnected: Boolean,
     val connectionStatus: String,
@@ -314,6 +337,7 @@ enum class Sha256Source {
     NONE
 }
 
+@Immutable
 data class ReleaseInfo(
     val tagName: String,
     val versionName: String,
@@ -330,6 +354,7 @@ data class ReleaseInfo(
     val checksumResolutionError: String? = null
 )
 
+@Immutable
 sealed interface UpdateUiState {
     data object Idle : UpdateUiState
     data object Checking : UpdateUiState
@@ -367,6 +392,7 @@ sealed interface UpdateUiState {
 }
 
 // --- Aggregate Dashboard State ---
+@Immutable
 data class DeviceDiagnosticsSnapshot(
     val overview: OverviewInfo,
     val hardware: HardwareInfo,
@@ -387,6 +413,7 @@ data class DeviceDiagnosticsSnapshot(
             connectivity == other.connectivity
 }
 
+@Immutable
 sealed interface DiagnosticsUiState {
     data object Loading : DiagnosticsUiState
     data class Ready(val snapshot: DeviceDiagnosticsSnapshot) : DiagnosticsUiState

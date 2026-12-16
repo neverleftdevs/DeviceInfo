@@ -11,10 +11,20 @@ import kotlin.math.hypot
 
 class DisplayInfoCollector(private val context: Context) {
 
+    @Volatile
+    private var cachedStaticInfo: DisplayInfo? = null
+
     @Suppress("DEPRECATION")
-    fun collect(): DisplayInfo {
+    fun collect(forceRefresh: Boolean = false): DisplayInfo {
         val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
         val display = displayManager?.getDisplay(Display.DEFAULT_DISPLAY)
+
+        val cached = if (!forceRefresh) cachedStaticInfo else null
+        if (cached != null) {
+            val activeRefresh = display?.mode?.refreshRate ?: display?.refreshRate ?: cached.refreshRateHz
+            return if (activeRefresh == cached.refreshRateHz) cached else cached.copy(refreshRateHz = activeRefresh)
+        }
+
         val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
 
         val metrics = DisplayMetrics()
@@ -103,6 +113,6 @@ class DisplayInfoCollector(private val context: Context) {
             hdrSupported = hdrSupported || hdrTypes.isNotEmpty(),
             wideColorGamut = wideColorGamut,
             cutoutPresent = cutoutPresent
-        )
+        ).also { cachedStaticInfo = it }
     }
 }

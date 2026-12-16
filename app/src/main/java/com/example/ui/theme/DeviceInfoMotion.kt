@@ -424,10 +424,14 @@ private class PressableScaleNode(
     ): MeasureResult {
         val placeable = measurable.measure(constraints)
         return layout(placeable.width, placeable.height) {
-            placeable.placeWithLayer(0, 0) {
-                val scale = scaleAnimatable.value
-                scaleX = scale
-                scaleY = scale
+            val scale = scaleAnimatable.value
+            if (scale == 1f && !scaleAnimatable.isRunning) {
+                placeable.place(0, 0)
+            } else {
+                placeable.placeWithLayer(0, 0) {
+                    scaleX = scale
+                    scaleY = scale
+                }
             }
         }
     }
