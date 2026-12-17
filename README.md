@@ -13,6 +13,8 @@ A native Android application bringing hardware, system, battery, storage and dev
 ![Status](https://img.shields.io/badge/STATUS-PRE--RELEASE-A6B2FF?style=flat-square&labelColor=10131a)
 ![License](https://img.shields.io/badge/LICENSE-APACHE_2.0-blue?style=flat-square&labelColor=10131a)
 
+[![Get it on Orion Store](https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png)](https://rookieenough.github.io/Orion-Data/app/?id=deviceinfo)
+
 </div>
 
 ---
