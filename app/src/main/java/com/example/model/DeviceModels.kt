@@ -9,6 +9,12 @@ enum class ThemeMode {
     AMOLED
 }
 
+enum class CopyMode {
+    ALL,
+    IMPORTANT,
+    NONE
+}
+
 enum class OverviewSectionId(val label: String, val description: String) {
     HERO("Device Identity", "Model banner, Android version & security patch"),
     TELEMETRY("Live Telemetry", "Circular live usage gauges"),
@@ -195,6 +201,7 @@ data class AppSettings(
     val dynamicColor: Boolean = true,
     val autoCheckUpdates: Boolean = false,
     val autoInstallUpdatesWithShizuku: Boolean = false,
+    val copyMode: CopyMode = CopyMode.ALL,
     val overviewCustomization: OverviewCustomizationConfig = OverviewCustomizationConfig()
 )
 

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.repository.SettingsRepository
 import com.example.model.AppSettings
+import com.example.model.CopyMode
 import com.example.model.OverviewCustomizationConfig
 import com.example.model.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +45,10 @@ class SettingsViewModel(
 
     fun setAutoInstallUpdatesWithShizuku(enabled: Boolean) {
         viewModelScope.launch { repository.setAutoInstallUpdatesWithShizuku(enabled) }
+    }
+
+    fun setCopyMode(mode: CopyMode) {
+        viewModelScope.launch { repository.setCopyMode(mode) }
     }
 
     fun setOverviewCustomization(config: OverviewCustomizationConfig) {

@@ -94,7 +94,9 @@ import com.example.model.InstalledAppSummary
 import com.example.model.PermissionProtectionCategory
 import com.example.model.SpecRow
 import com.example.model.StatusTone
+import com.example.model.CopyMode
 import com.example.ui.components.DiagnosticCard
+import com.example.ui.components.LocalCopyMode
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
@@ -984,10 +986,11 @@ private fun PermissionRowItem(
     onToggle: (Boolean) -> Unit,
     onCopy: (String, String) -> Unit
 ) {
+    val canCopy = LocalCopyMode.current == CopyMode.ALL
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCopy(permission.shortName, permission.name) }
+            .then(if (canCopy) Modifier.clickable { onCopy(permission.shortName, permission.name) } else Modifier)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween

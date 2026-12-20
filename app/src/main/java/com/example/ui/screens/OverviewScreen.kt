@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.model.CopyMode
 import com.example.model.CpuInfo
 import com.example.model.DeviceDiagnosticsSnapshot
 import com.example.model.OverviewCustomizationConfig
@@ -61,6 +62,7 @@ import com.example.ui.components.CircularMetricGauge
 import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.DraggableHorizontalItemBox
 import com.example.ui.components.DraggableVerticalCardSlot
+import com.example.ui.components.LocalCopyMode
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
@@ -635,10 +637,15 @@ private fun OverviewSummaryCard(
             SpecRow("Shizuku Status", overview.shizukuSummary, tone = overview.shizukuTone)
         )
     }
+    val copyMode = LocalCopyMode.current
     DiagnosticCard(modifier = Modifier.testTag("overview_summary_card")) {
         SectionHeader(
             title = "Device Summary",
-            subtitle = "Tap any value to copy",
+            subtitle = when (copyMode) {
+                CopyMode.ALL -> "Tap any value to copy"
+                CopyMode.IMPORTANT -> "Key specs only are copyable"
+                CopyMode.NONE -> "Read-only (copying disabled)"
+            },
             icon = Icons.Outlined.Memory
         )
         Spacer(modifier = Modifier.height(8.dp))

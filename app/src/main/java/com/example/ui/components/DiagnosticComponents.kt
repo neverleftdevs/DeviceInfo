@@ -38,11 +38,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.example.model.CopyMode
+import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -233,19 +236,66 @@ fun DiagnosticCard(
     }
 }
 
+val LocalCopyMode = compositionLocalOf { CopyMode.ALL }
+
+private val importantSpecLabels: Set<String> = setOf(
+    // Identity & OS
+    "model",
+    "device codename",
+    "android version",
+    "security patch level",
+    "build id",
+    "build fingerprint",
+    "kernel version",
+    // Core Hardware
+    "processor model",
+    "soc model",
+    "gpu renderer",
+    "total ram",
+    "total internal storage",
+    "screen resolution",
+    // Network & Speeds
+    "ipv4 address",
+    "ipv6 address",
+    "ping",
+    "download",
+    "upload",
+    // Access & Package / Certificate Digests
+    "su binary",
+    "package name",
+    "apk sha-256",
+    "sha-256 fingerprint",
+    "sha-1 fingerprint",
+    "version name"
+)
+
+fun isImportantSpecLabel(label: String): Boolean {
+    val normalized = label.trim().lowercase(Locale.US)
+    return normalized in importantSpecLabels
+}
+
+fun isCopyAllowed(mode: CopyMode, label: String): Boolean = when (mode) {
+    CopyMode.ALL -> true
+    CopyMode.IMPORTANT -> isImportantSpecLabel(label)
+    CopyMode.NONE -> false
+}
+
 @Composable
 fun SpecRowItem(
     row: SpecRow,
     onCopy: ((String, String) -> Unit)? = null,
     showDivider: Boolean = true
 ) {
+    val copyMode = LocalCopyMode.current
+    val effectiveOnCopy = if (onCopy != null && isCopyAllowed(copyMode, row.label)) onCopy else null
+
     val valueColor = if (row.tone != null) {
         statusAccentColor(row.tone)
     } else {
         MaterialTheme.colorScheme.onSurface
     }
-    val clickHandler = remember(onCopy, row.label, row.value) {
-        onCopy?.let { callback -> { callback(row.label, row.value) } }
+    val clickHandler = remember(effectiveOnCopy, row.label, row.value) {
+        effectiveOnCopy?.let { callback -> { callback(row.label, row.value) } }
     }
     val clickableModifier = if (clickHandler != null) {
         Modifier
@@ -291,7 +341,7 @@ fun SpecRowItem(
                     )
                 }
             }
-            if (onCopy != null) {
+            if (effectiveOnCopy != null) {
                 Icon(
                     imageVector = Icons.Outlined.ContentCopy,
                     contentDescription = "Copy ${row.label}",

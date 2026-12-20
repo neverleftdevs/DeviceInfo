@@ -1,6 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,11 +16,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeveloperBoard
 import androidx.compose.material.icons.outlined.DisplaySettings
@@ -22,9 +29,10 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,8 +41,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.model.CopyMode
 import com.example.model.CpuInfo
 import com.example.model.DisplayInfo
 import com.example.model.GpuInfo
@@ -48,12 +65,17 @@ import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.DraggableHorizontalItemBox
 import com.example.ui.components.DraggableVerticalCardSlot
 import com.example.ui.components.ExpressiveLinearMeter
+import com.example.ui.components.LocalCopyMode
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
+import com.example.ui.components.amoledCardBorder
+import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.MonoCaptionStyle
+import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.FormatUtils
+import com.example.util.SensorNameFormatter
 import java.util.Locale
 
 private enum class HardwareFilter(val label: String) {
@@ -93,9 +115,13 @@ fun HardwareScreen(
         if (selectedFilter == HardwareFilter.ALL) sections else sections.filter { it == selectedFilter }
     }
 
-    val filteredSensors = remember(hardware.sensors, sensorQuery) {
-        if (sensorQuery.isBlank()) hardware.sensors
-        else hardware.sensors.filter {
+    val deduplicatedSensors = remember(hardware.sensors) {
+        SensorNameFormatter.deduplicate(hardware.sensors)
+    }
+
+    val filteredSensors = remember(deduplicatedSensors, sensorQuery) {
+        if (sensorQuery.isBlank()) deduplicatedSensors
+        else deduplicatedSensors.filter {
             it.displayName.contains(sensorQuery, ignoreCase = true) ||
                 it.typeName.contains(sensorQuery, ignoreCase = true) ||
                 it.rawName.contains(sensorQuery, ignoreCase = true) ||
@@ -103,6 +129,8 @@ fun HardwareScreen(
                 it.vendor.contains(sensorQuery, ignoreCase = true)
         }
     }
+
+    val reducedMotion = rememberReducedMotionEnabled()
 
     LazyColumn(
         modifier = modifier
@@ -112,33 +140,90 @@ fun HardwareScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item(key = "filter_bar", contentType = "filter_bar") {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                itemsIndexed(
-                    items = orderedFilters,
-                    key = { _, filter -> filter.name },
-                    contentType = { _, _ -> "filter_chip" }
-                ) { index, filter ->
-                    DraggableHorizontalItemBox(
-                        itemKey = "hw_tab_${filter.name}",
-                        index = index,
-                        itemCount = orderedFilters.size,
-                        isEditMode = isEditMode,
-                        onEnterEditMode = onEnterEditMode,
-                        onMove = onReorderHardwareTab,
-                        spacingDp = 8.dp,
-                        wobbleDegrees = 1.2f,
-                        cornerRadius = 10.dp,
-                        modifier = Modifier.animateItem()
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val trackMaxWidth = maxWidth
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = amoledCardBorder(0.6f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .widthIn(min = trackMaxWidth)
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        FilterChip(
-                            selected = selectedFilter == filter,
-                            onClick = { selectedFilter = filter },
-                            label = { Text(filter.label) },
-                            modifier = Modifier.testTag("hardware_filter_${filter.name.lowercase()}")
-                        )
+                        orderedFilters.forEachIndexed { index, filter ->
+                            val isSelected = selectedFilter == filter
+                            val pillColor by animateColorAsState(
+                                targetValue = if (isSelected) {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                } else {
+                                    Color.Transparent
+                                },
+                                animationSpec = tween(
+                                    durationMillis = if (reducedMotion) 0 else DeviceInfoMotion.DURATION_FAST_MS
+                                ),
+                                label = "hw_tab_bg_${filter.name}"
+                            )
+                            val labelColor by animateColorAsState(
+                                targetValue = if (isSelected) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                animationSpec = tween(
+                                    durationMillis = if (reducedMotion) 0 else DeviceInfoMotion.DURATION_FAST_MS
+                                ),
+                                label = "hw_tab_fg_${filter.name}"
+                            )
+                            DraggableHorizontalItemBox(
+                                itemKey = "hw_tab_${filter.name}",
+                                index = index,
+                                itemCount = orderedFilters.size,
+                                isEditMode = isEditMode,
+                                onEnterEditMode = onEnterEditMode,
+                                onMove = onReorderHardwareTab,
+                                spacingDp = 4.dp,
+                                wobbleDegrees = 1.2f,
+                                cornerRadius = 14.dp
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .height(48.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable(role = Role.Tab) { selectedFilter = filter }
+                                        .semantics {
+                                            selected = isSelected
+                                            role = Role.Tab
+                                        }
+                                        .testTag("hardware_filter_${filter.name.lowercase()}"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = pillColor
+                                    ) {
+                                        Text(
+                                            text = filter.label,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                            ),
+                                            color = labelColor,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -233,7 +318,7 @@ fun HardwareScreen(
                             modifier = Modifier.animateItem()
                         ) {
                             SensorsHeaderCard(
-                                totalCount = hardware.sensors.size,
+                                totalCount = deduplicatedSensors.size,
                                 filteredCount = filteredSensors.size,
                                 sensorQuery = sensorQuery,
                                 onSensorQueryChange = { sensorQuery = it }
@@ -412,13 +497,15 @@ private fun GpuSectionCard(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(8.dp))
+            val allowChipCopy = LocalCopyMode.current == CopyMode.ALL
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 gpu.capabilities.forEach { capability ->
                     AssistChip(
-                        onClick = { onCopy("GPU Capability", capability) },
+                        onClick = { if (allowChipCopy) onCopy("GPU Capability", capability) },
+                        enabled = allowChipCopy,
                         label = { Text(capability, style = MaterialTheme.typography.labelMedium) }
                     )
                 }

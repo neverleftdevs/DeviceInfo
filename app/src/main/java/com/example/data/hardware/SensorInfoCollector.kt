@@ -20,13 +20,9 @@ class SensorInfoCollector(private val context: Context) {
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
             ?: return emptyList()
 
-        return sensorManager.getSensorList(Sensor.TYPE_ALL)
+        val mapped = sensorManager.getSensorList(Sensor.TYPE_ALL)
             .map { sensor -> mapSensor(sensor) }
-            .sortedWith(
-                compareBy<SensorDetail> { it.displayName }
-                    .thenBy { it.vendor }
-                    .thenBy { it.rawName }
-            )
+        return SensorNameFormatter.deduplicate(mapped)
             .also { cachedSensors = it }
     }
 

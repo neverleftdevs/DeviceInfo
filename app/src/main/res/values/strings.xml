@@ -31,6 +31,14 @@
     <string name="settings_dynamic_color_desc">Match interface palette to your wallpaper on Android 12+</string>
     <string name="settings_dynamic_color_amoled_desc">Match accent palette to your wallpaper on Android 12+ while keeping pure black OLED backgrounds</string>
     <string name="settings_dynamic_color_unsupported">Requires Android 12 (API 31) or higher</string>
+    <string name="settings_copy_section">Tap to Copy</string>
+    <string name="settings_copy_subtitle">Choose which values show copy actions</string>
+    <string name="settings_copy_all">Everything</string>
+    <string name="settings_copy_important">Important</string>
+    <string name="settings_copy_none">None</string>
+    <string name="settings_copy_all_desc">Every specification row, metric tile, and chip is copyable</string>
+    <string name="settings_copy_important_desc">Only key info like model, SoC, OS, build ID, fingerprint, kernel, IP, RAM, storage, and SHA-256 can be copied</string>
+    <string name="settings_copy_none_desc">Hides all copy icons and disables tap-to-copy for clean read-only browsing</string>
     <string name="settings_refresh_all">Refresh all device data</string>
     <string name="settings_refresh_all_desc">Re-read hardware, battery, storage, connectivity, and system access</string>
     <string name="settings_check_updates">Check for updates</string>

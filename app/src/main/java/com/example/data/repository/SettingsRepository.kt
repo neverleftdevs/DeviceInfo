@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AppSettings
+import com.example.model.CopyMode
 import com.example.model.OverviewCustomizationConfig
 import com.example.model.OverviewGaugeId
 import com.example.model.OverviewSectionId
@@ -26,6 +27,7 @@ class SettingsRepository(private val context: Context) {
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val AUTO_INSTALL_SHIZUKU = booleanPreferencesKey("auto_install_updates_shizuku")
+        val COPY_MODE = stringPreferencesKey("copy_mode")
         val OVERVIEW_SECTION_ORDER = stringPreferencesKey("overview_section_order")
         val OVERVIEW_HIDDEN_SECTIONS = stringPreferencesKey("overview_hidden_sections")
         val OVERVIEW_GAUGE_ORDER = stringPreferencesKey("overview_gauge_order")
@@ -40,6 +42,8 @@ class SettingsRepository(private val context: Context) {
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
         val themeName = prefs[Keys.THEME_MODE] ?: ThemeMode.SYSTEM.name
         val themeMode = runCatching { ThemeMode.valueOf(themeName) }.getOrDefault(ThemeMode.SYSTEM)
+        val copyModeName = prefs[Keys.COPY_MODE] ?: CopyMode.ALL.name
+        val copyMode = runCatching { CopyMode.valueOf(copyModeName) }.getOrDefault(CopyMode.ALL)
 
         val defaultCustomization = OverviewCustomizationConfig()
         val parsedOrder = prefs[Keys.OVERVIEW_SECTION_ORDER]
@@ -78,6 +82,7 @@ class SettingsRepository(private val context: Context) {
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: true,
             autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: false,
             autoInstallUpdatesWithShizuku = prefs[Keys.AUTO_INSTALL_SHIZUKU] ?: false,
+            copyMode = copyMode,
             overviewCustomization = OverviewCustomizationConfig(
                 sectionOrder = parsedOrder,
                 hiddenSections = parsedHidden,
@@ -106,6 +111,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAutoInstallUpdatesWithShizuku(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.AUTO_INSTALL_SHIZUKU] = enabled }
+    }
+
+    suspend fun setCopyMode(mode: CopyMode) {
+        context.settingsDataStore.edit { it[Keys.COPY_MODE] = mode.name }
     }
 
     suspend fun setOverviewCustomization(config: OverviewCustomizationConfig) {

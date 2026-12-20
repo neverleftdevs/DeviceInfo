@@ -175,4 +175,96 @@ class SensorNameFormatterTest {
         composeTestRule.onNodeWithText("stk33c0 LIGHT").assertIsDisplayed()
         composeTestRule.onNodeWithText("android.sensor.light").assertIsDisplayed()
     }
+
+    @Test
+    fun `deduplicate collapses feature AOD Linux wake-up and uncalibrated sensor variants`() {
+        val rawSensors = listOf(
+            SensorDetail(
+                displayName = "Ambient Light Sensor Linux AOD",
+                rawName = "als_linux_aod",
+                typeName = "Ambient Light Sensor Linux AOD",
+                stringType = "com.vendor.als_aod",
+                rawType = Sensor.TYPE_DEVICE_PRIVATE_BASE + 1,
+                vendor = "Sensortek",
+                version = 1,
+                powerMa = 0.05f,
+                resolution = 1f,
+                maxRange = 10000f,
+                isWakeUp = true
+            ),
+            SensorDetail(
+                displayName = "Ambient Light Sensor (Wake-up)",
+                rawName = "stk33c0 LIGHT WAKEUP",
+                typeName = "Ambient Light Sensor",
+                stringType = "android.sensor.light",
+                rawType = Sensor.TYPE_LIGHT,
+                vendor = "Sensortek",
+                version = 1,
+                powerMa = 0.15f,
+                resolution = 1f,
+                maxRange = 65535f,
+                isWakeUp = true
+            ),
+            SensorDetail(
+                displayName = "Ambient Light Sensor",
+                rawName = "stk33c0 LIGHT",
+                typeName = "Ambient Light Sensor",
+                stringType = "android.sensor.light",
+                rawType = Sensor.TYPE_LIGHT,
+                vendor = "Sensortek",
+                version = 1,
+                powerMa = 0.15f,
+                resolution = 1f,
+                maxRange = 65535f,
+                isWakeUp = false
+            ),
+            SensorDetail(
+                displayName = "Uncalibrated Gyroscope",
+                rawName = "icm42607_gyro_uncal",
+                typeName = "Uncalibrated Gyroscope",
+                stringType = "android.sensor.gyroscope_uncalibrated",
+                rawType = Sensor.TYPE_GYROSCOPE_UNCALIBRATED,
+                vendor = "TDK-Invensense",
+                version = 1,
+                powerMa = 0.55f,
+                resolution = 0.001f,
+                maxRange = 34.9f,
+                isWakeUp = false
+            ),
+            SensorDetail(
+                displayName = "Gyroscope",
+                rawName = "icm42607_gyro",
+                typeName = "Gyroscope",
+                stringType = "android.sensor.gyroscope",
+                rawType = Sensor.TYPE_GYROSCOPE,
+                vendor = "TDK-Invensense",
+                version = 1,
+                powerMa = 0.55f,
+                resolution = 0.001f,
+                maxRange = 34.9f,
+                isWakeUp = false
+            ),
+            SensorDetail(
+                displayName = "Proximity Sensor (Wake-up)",
+                rawName = "prox_wakeup",
+                typeName = "Proximity Sensor",
+                stringType = "android.sensor.proximity",
+                rawType = Sensor.TYPE_PROXIMITY,
+                vendor = "Goodix",
+                version = 1,
+                powerMa = 0.2f,
+                resolution = 5f,
+                maxRange = 5f,
+                isWakeUp = true
+            )
+        )
+
+        val result = SensorNameFormatter.deduplicate(rawSensors)
+        assertEquals(
+            listOf("Ambient Light Sensor", "Gyroscope", "Proximity Sensor"),
+            result.map { it.displayName }
+        )
+        assertEquals("stk33c0 LIGHT", result.first { it.displayName == "Ambient Light Sensor" }.rawName)
+        assertEquals("icm42607_gyro", result.first { it.displayName == "Gyroscope" }.rawName)
+    }
 }

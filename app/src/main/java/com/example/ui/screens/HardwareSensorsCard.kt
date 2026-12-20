@@ -64,11 +64,11 @@ fun SensorsHeaderCard(
     ) {
         SectionHeader(
             title = "Sensors",
-            subtitle = "$totalCount hardware & composite sensors detected",
+            subtitle = "$totalCount unique sensors detected",
             icon = Icons.Outlined.Sensors,
             trailing = {
                 StatusPill(
-                    text = if (sensorQuery.isBlank()) "$totalCount total" else "$filteredCount/$totalCount",
+                    text = if (sensorQuery.isBlank()) "$totalCount sensors" else "$filteredCount/$totalCount",
                     tone = StatusTone.INFO
                 )
             }

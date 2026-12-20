@@ -248,7 +248,8 @@ class MotionAndNavigationTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("hardware_filter_sensors").performClick()
+        composeTestRule.onNodeWithTag("hardware_filter_display").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("hardware_filter_sensors").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("hardware_sensors_card").assertIsDisplayed()

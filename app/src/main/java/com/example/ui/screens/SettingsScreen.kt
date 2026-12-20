@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
@@ -68,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.AppSettings
+import com.example.model.CopyMode
 import com.example.model.StatusTone
 import com.example.model.ThemeMode
 import com.example.ui.components.DiagnosticCard
@@ -99,6 +101,7 @@ fun SettingsScreen(
     onLinkOpenFailed: (String) -> Unit = {},
     isShizukuConnected: Boolean = false,
     onToggleAutoInstallShizuku: (Boolean) -> Unit = {},
+    onSelectCopyMode: (CopyMode) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -249,6 +252,64 @@ fun SettingsScreen(
                             onCheckedChange = onToggleDynamicColor,
                             enabled = dynamicColorSupported,
                             modifier = Modifier.testTag("dynamic_color_switch")
+                        )
+                    }
+                }
+            }
+
+            // Tap to Copy Controls
+            item(key = "copy_controls", contentType = "settings_card") {
+                DiagnosticCard(modifier = Modifier.testTag("settings_copy_mode_card")) {
+                    SectionHeader(
+                        title = stringResource(R.string.settings_copy_section),
+                        subtitle = stringResource(R.string.settings_copy_subtitle),
+                        icon = Icons.Outlined.ContentCopy
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    val allLabel = stringResource(R.string.settings_copy_all)
+                    val importantLabel = stringResource(R.string.settings_copy_important)
+                    val noneLabel = stringResource(R.string.settings_copy_none)
+                    val copyOptions = remember(allLabel, importantLabel, noneLabel) {
+                        listOf(
+                            CopyMode.ALL to allLabel,
+                            CopyMode.IMPORTANT to importantLabel,
+                            CopyMode.NONE to noneLabel
+                        )
+                    }
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        copyOptions.forEachIndexed { idx, (mode, label) ->
+                            SegmentedButton(
+                                selected = settings.copyMode == mode,
+                                onClick = { onSelectCopyMode(mode) },
+                                shape = SegmentedButtonDefaults.itemShape(idx, copyOptions.size),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("copy_mode_option_${mode.name.lowercase()}")
+                            ) {
+                                Text(
+                                    text = label,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    ) {
+                        Text(
+                            text = when (settings.copyMode) {
+                                CopyMode.ALL -> stringResource(R.string.settings_copy_all_desc)
+                                CopyMode.IMPORTANT -> stringResource(R.string.settings_copy_important_desc)
+                                CopyMode.NONE -> stringResource(R.string.settings_copy_none_desc)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                         )
                     }
                 }

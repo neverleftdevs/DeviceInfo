@@ -37,7 +37,6 @@ import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.DeveloperBoard
 import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tune
@@ -66,6 +65,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -109,6 +109,7 @@ import com.example.data.shizuku.LiveShizukuPrivilegeBridge
 import com.example.data.shizuku.ShizukuMonitor
 import com.example.model.BatteryInfo
 import com.example.model.ConnectivityInfo
+import com.example.model.CopyMode
 import com.example.model.DeviceDiagnosticsSnapshot
 import com.example.model.DiagnosticsUiState
 import com.example.model.OverviewCustomizationConfig
@@ -117,6 +118,8 @@ import com.example.model.StorageInfo
 import com.example.report.DeviceReportNaming
 import com.example.report.PdfExportUiState
 import com.example.ui.components.DraggableHorizontalItemBox
+import com.example.ui.components.ExpressiveMorphRefreshButton
+import com.example.ui.components.LocalCopyMode
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AccessScreen
 import com.example.ui.screens.AppAnalyzerScreen
@@ -225,6 +228,9 @@ fun DeviceInfoApp(
     val overviewCustomization by remember(settingsViewModel) {
         settingsViewModel.settings.map { it.overviewCustomization }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = OverviewCustomizationConfig())
+    val copyMode by remember(settingsViewModel) {
+        settingsViewModel.settings.map { it.copyMode }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = CopyMode.ALL)
     val shizukuConnected by remember(deviceInfoViewModel) {
         deviceInfoViewModel.uiState
             .map { state ->
@@ -341,12 +347,14 @@ fun DeviceInfoApp(
         )
     }
 
-    val onCopy: (String, String) -> Unit = remember(context, snackbarHostState) {
+    val onCopy: (String, String) -> Unit = remember(context, snackbarHostState, copyMode) {
         { label, value ->
-            ClipboardUtils.copyText(context, label, value)
-            scope.launch {
-                snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar("Copied $label")
+            if (copyMode != CopyMode.NONE) {
+                ClipboardUtils.copyText(context, label, value)
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar("Copied $label")
+                }
             }
         }
     }
@@ -455,9 +463,10 @@ fun DeviceInfoApp(
         SpeedTestViewModel()
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+    CompositionLocalProvider(LocalCopyMode provides copyMode) {
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             if (activeMainDestination != null) {
                 Column {
@@ -888,7 +897,8 @@ fun DeviceInfoApp(
                             onExportReportPdf = onExportReportPdf,
                             onLinkOpenFailed = onLinkOpenFailed,
                             isShizukuConnected = shizukuConnected,
-                            onToggleAutoInstallShizuku = { settingsViewModel.setAutoInstallUpdatesWithShizuku(it) }
+                            onToggleAutoInstallShizuku = { settingsViewModel.setAutoInstallUpdatesWithShizuku(it) },
+                            onSelectCopyMode = { settingsViewModel.setCopyMode(it) }
                         )
                     }
 
@@ -951,6 +961,7 @@ fun DeviceInfoApp(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -1112,23 +1123,12 @@ internal fun DeviceInfoPrimaryTopBar(
                     )
                 }
             }
-            IconButton(
-                onClick = onRefresh,
-                enabled = !isRefreshing,
+            ExpressiveMorphRefreshButton(
+                isRefreshing = isRefreshing,
+                onRefresh = onRefresh,
+                contentDescription = stringResource(R.string.action_refresh),
                 modifier = Modifier.testTag("topbar_refresh_button")
-            ) {
-                if (isRefreshing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = stringResource(R.string.action_refresh)
-                    )
-                }
-            }
+            )
             IconButton(
                 onClick = onOpenSettings,
                 modifier = Modifier.testTag("topbar_settings_button")

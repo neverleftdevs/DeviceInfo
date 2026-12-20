@@ -65,16 +65,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.model.ConnectivityInfo
+import com.example.model.CopyMode
 import com.example.model.SpecRow
 import com.example.model.SpeedTestPhase
 import com.example.model.SpeedTestState
 import com.example.model.StatusTone
 import com.example.ui.components.DiagnosticCard
+import com.example.ui.components.LocalCopyMode
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
+import com.example.ui.components.isCopyAllowed
 import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.ui.theme.rememberReducedMotionEnabled
@@ -435,10 +438,11 @@ fun SpeedTestScreen(
 
             // Session Details
             item(key = "session_details", contentType = "details") {
+                val copyMode = LocalCopyMode.current
                 DiagnosticCard(modifier = Modifier.testTag("speed_test_details_card")) {
                     SectionHeader(
                         title = "Test Session Details",
-                        subtitle = "Tap any value to copy",
+                        subtitle = if (copyMode == CopyMode.ALL) "Tap any value to copy" else "Session details",
                         icon = Icons.Outlined.Public
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -494,10 +498,11 @@ private fun SpeedMetricTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val canCopy = isCopyAllowed(LocalCopyMode.current, label)
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
+            .then(if (canCopy) Modifier.clickable(onClick = onClick) else Modifier),
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = amoledCardBorder()
