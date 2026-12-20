@@ -5,6 +5,7 @@ import com.example.data.adb.AdbInfoCollector
 import com.example.data.apps.AppAnalyzerRepository
 import com.example.data.battery.BatteryInfoCollector
 import com.example.data.connectivity.ConnectivityInfoCollector
+import com.example.data.connectivity.InternetSpeedTester
 import com.example.data.hardware.CpuInfoCollector
 import com.example.data.hardware.DisplayInfoCollector
 import com.example.data.hardware.GpuInfoCollector
@@ -26,6 +27,7 @@ class DeviceInfoContainer(application: Application) {
     val appAnalyzerRepository: AppAnalyzerRepository by lazy {
         AppAnalyzerRepository(application, shizukuPrivilegeBridge)
     }
+    val internetSpeedTester: InternetSpeedTester by lazy { InternetSpeedTester() }
 
     val deviceInfoRepository: DeviceInfoRepository by lazy {
         DeviceInfoRepository(

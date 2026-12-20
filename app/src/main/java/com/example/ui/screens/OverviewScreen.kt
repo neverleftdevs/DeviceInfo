@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Card
@@ -77,6 +78,7 @@ fun OverviewScreen(
     isExportingReport: Boolean = false,
     onExportReportPdf: () -> Unit = {},
     onNavigateToApps: () -> Unit = {},
+    onNavigateToSpeedTest: () -> Unit = {},
     customization: OverviewCustomizationConfig = OverviewCustomizationConfig(),
     isEditMode: Boolean = false,
     onEnterEditMode: () -> Unit = {},
@@ -154,6 +156,7 @@ fun OverviewScreen(
                         shizukuTone = overview.shizukuTone,
                         onNavigateToAccess = onNavigateToAccess,
                         onNavigateToApps = onNavigateToApps,
+                        onNavigateToSpeedTest = onNavigateToSpeedTest,
                         isExportingReport = isExportingReport,
                         onExportReportPdf = onExportReportPdf
                     )
@@ -384,6 +387,7 @@ private fun OverviewAccessAndExportSection(
     shizukuTone: StatusTone,
     onNavigateToAccess: () -> Unit,
     onNavigateToApps: () -> Unit,
+    onNavigateToSpeedTest: () -> Unit,
     isExportingReport: Boolean,
     onExportReportPdf: () -> Unit
 ) {
@@ -466,6 +470,58 @@ private fun OverviewAccessAndExportSection(
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = stringResource(R.string.screen_apps_analyzer),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.large)
+                .clickable(onClick = onNavigateToSpeedTest)
+                .minimumInteractiveComponentSize()
+                .testTag("overview_speed_test_card"),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            ),
+            border = amoledCardBorder()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 15.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Speed,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.screen_speed_test),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Measure live download, upload, ping & jitter throughput",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = stringResource(R.string.screen_speed_test),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

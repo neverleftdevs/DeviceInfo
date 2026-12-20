@@ -23,6 +23,7 @@ import com.example.ui.theme.DeviceInfoTheme
 import com.example.viewmodel.AppAnalyzerViewModel
 import com.example.viewmodel.DeviceInfoViewModel
 import com.example.viewmodel.SettingsViewModel
+import com.example.viewmodel.SpeedTestViewModel
 import com.example.viewmodel.UpdateViewModel
 
 class MainActivity : ComponentActivity() {
@@ -53,6 +54,10 @@ class MainActivity : ComponentActivity() {
             this,
             AppAnalyzerViewModel.factory(container.appAnalyzerRepository)
         )[AppAnalyzerViewModel::class.java]
+        val speedTestViewModel = ViewModelProvider(
+            this,
+            SpeedTestViewModel.factory(container.internetSpeedTester)
+        )[SpeedTestViewModel::class.java]
 
         val isColdLaunch = savedInstanceState == null
         splashScreen.setKeepOnScreenCondition {
@@ -84,7 +89,8 @@ class MainActivity : ComponentActivity() {
                         deviceInfoViewModel = deviceInfoViewModel,
                         settingsViewModel = settingsViewModel,
                         updateViewModel = updateViewModel,
-                        appAnalyzerViewModel = appAnalyzerViewModel
+                        appAnalyzerViewModel = appAnalyzerViewModel,
+                        speedTestViewModel = speedTestViewModel
                     )
 
                     if (showSplashOverlay) {

@@ -1,0 +1,662 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.NetworkCheck
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Timeline
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
+import com.example.model.ConnectivityInfo
+import com.example.model.SpecRow
+import com.example.model.SpeedTestPhase
+import com.example.model.SpeedTestState
+import com.example.model.StatusTone
+import com.example.ui.components.DiagnosticCard
+import com.example.ui.components.NoticeBanner
+import com.example.ui.components.SectionHeader
+import com.example.ui.components.SpecRowItem
+import com.example.ui.components.StatusPill
+import com.example.ui.components.amoledCardBorder
+import com.example.ui.theme.DeviceInfoMotion
+import com.example.ui.theme.MonoCaptionStyle
+import com.example.ui.theme.rememberReducedMotionEnabled
+import com.example.util.FormatUtils
+import com.example.viewmodel.SpeedTestViewModel
+import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.sin
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SpeedTestScreen(
+    viewModel: SpeedTestViewModel,
+    connectivity: ConnectivityInfo,
+    onCopy: (String, String) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val reducedMotion = rememberReducedMotionEnabled()
+
+    val isRunning = state.phase == SpeedTestPhase.PING ||
+        state.phase == SpeedTestPhase.DOWNLOAD ||
+        state.phase == SpeedTestPhase.UPLOAD
+
+    val phasePill = when (state.phase) {
+        SpeedTestPhase.IDLE -> "Ready" to StatusTone.NEUTRAL
+        SpeedTestPhase.PING -> "Measuring Ping" to StatusTone.INFO
+        SpeedTestPhase.DOWNLOAD -> "Downloading" to StatusTone.INFO
+        SpeedTestPhase.UPLOAD -> "Uploading" to StatusTone.INFO
+        SpeedTestPhase.COMPLETED -> "Completed" to StatusTone.POSITIVE
+        SpeedTestPhase.ERROR -> "Error" to StatusTone.WARNING
+    }
+
+    val targetGaugeMbps = when (state.phase) {
+        SpeedTestPhase.DOWNLOAD, SpeedTestPhase.UPLOAD -> state.liveMbps
+        SpeedTestPhase.COMPLETED -> state.downloadMbps ?: 0.0
+        else -> 0.0
+    }
+    val targetFraction = remember(targetGaugeMbps) { mbpsToGaugeFraction(targetGaugeMbps) }
+    val animatedGaugeFraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = if (reducedMotion) tween(0) else DeviceInfoMotion.meterSpring(),
+        label = "speedometer_sweep"
+    )
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.screen_speed_test)) },
+                navigationIcon = {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.testTag("speed_test_back_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back)
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .testTag("speed_test_screen_list"),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Live Speedometer Hero Card
+            item(key = "speedometer_hero", contentType = "speedometer") {
+                DiagnosticCard(modifier = Modifier.testTag("speed_test_gauge_card")) {
+                    SectionHeader(
+                        title = "Throughput Meter",
+                        subtitle = if (connectivity.isConnected) {
+                            "${connectivity.activeTransport} · ${state.serverLabel}"
+                        } else {
+                            "Offline · No active internet connection"
+                        },
+                        icon = Icons.Outlined.Speed,
+                        trailing = { StatusPill(text = phasePill.first, tone = phasePill.second) }
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    val gaugeAccent = when (state.phase) {
+                        SpeedTestPhase.UPLOAD -> MaterialTheme.colorScheme.tertiary
+                        SpeedTestPhase.ERROR -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.primary
+                    }
+                    val gaugeSecondary = MaterialTheme.colorScheme.secondary
+                    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+
+                    val mainNumberText = when (state.phase) {
+                        SpeedTestPhase.IDLE -> "0.0"
+                        SpeedTestPhase.PING -> state.pingMs?.let { formatDecimal(it, 0) } ?: "—"
+                        SpeedTestPhase.DOWNLOAD, SpeedTestPhase.UPLOAD -> formatSpeedNumber(state.liveMbps)
+                        SpeedTestPhase.COMPLETED -> state.downloadMbps?.let { formatSpeedNumber(it) } ?: "0.0"
+                        SpeedTestPhase.ERROR -> "—"
+                    }
+                    val unitLabel = when (state.phase) {
+                        SpeedTestPhase.PING -> "ms RTT"
+                        SpeedTestPhase.DOWNLOAD -> "Mbps ↓"
+                        SpeedTestPhase.UPLOAD -> "Mbps ↑"
+                        SpeedTestPhase.COMPLETED -> "Mbps Avg ↓"
+                        else -> "Mbps"
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(210.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.size(210.dp)) {
+                            val strokePx = 16.dp.toPx()
+                            val inset = strokePx / 2f
+                            val arcSize = Size(size.width - strokePx, size.height - strokePx)
+                            val startAngle = 140f
+                            val totalSweep = 260f
+
+                            drawArc(
+                                color = trackColor,
+                                startAngle = startAngle,
+                                sweepAngle = totalSweep,
+                                useCenter = false,
+                                topLeft = Offset(inset, inset),
+                                size = arcSize,
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                            )
+
+                            val activeSweep = (totalSweep * animatedGaugeFraction).coerceIn(0f, totalSweep)
+                            if (activeSweep > 0.5f) {
+                                drawArc(
+                                    brush = Brush.sweepGradient(
+                                        colors = listOf(gaugeSecondary, gaugeAccent, gaugeAccent)
+                                    ),
+                                    startAngle = startAngle,
+                                    sweepAngle = activeSweep,
+                                    useCenter = false,
+                                    topLeft = Offset(inset, inset),
+                                    size = arcSize,
+                                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                                )
+                            }
+
+                            // Tick markers at logarithmic checkpoints: 0, 10, 50, 100, 500, 1000+ Mbps
+                            val tickFractions = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+                            val center = Offset(size.width / 2f, size.height / 2f)
+                            val outerR = (size.width / 2f) - strokePx - 8.dp.toPx()
+                            val innerR = outerR - 6.dp.toPx()
+                            for (frac in tickFractions) {
+                                val deg = startAngle + totalSweep * frac
+                                val rad = Math.toRadians(deg.toDouble())
+                                val p1 = Offset(
+                                    x = center.x + (innerR * cos(rad)).toFloat(),
+                                    y = center.y + (innerR * sin(rad)).toFloat()
+                                )
+                                val p2 = Offset(
+                                    x = center.x + (outerR * cos(rad)).toFloat(),
+                                    y = center.y + (outerR * sin(rad)).toFloat()
+                                )
+                                drawLine(
+                                    color = trackColor,
+                                    start = p1,
+                                    end = p2,
+                                    strokeWidth = 2.dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
+                            }
+                        }
+
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(top = 12.dp)
+                        ) {
+                            Text(
+                                text = mainNumberText,
+                                style = MaterialTheme.typography.displaySmall.copy(
+                                    fontFeatureSettings = "tnum",
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = unitLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = gaugeAccent,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = when (state.phase) {
+                                    SpeedTestPhase.IDLE -> "Tap Start to test live throughput"
+                                    SpeedTestPhase.PING -> "Probing latency..."
+                                    SpeedTestPhase.DOWNLOAD -> "Multi-stream HTTPS download"
+                                    SpeedTestPhase.UPLOAD -> "Multi-stream HTTPS upload"
+                                    SpeedTestPhase.COMPLETED -> "Down & Up verified"
+                                    SpeedTestPhase.ERROR -> "Test failed"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (isRunning) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = { state.progress.coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                        )
+                    }
+
+                    state.errorMessage?.let { err ->
+                        Spacer(modifier = Modifier.height(12.dp))
+                        NoticeBanner(
+                            text = err,
+                            tone = StatusTone.WARNING,
+                            icon = Icons.Outlined.NetworkCheck
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    if (isRunning) {
+                        FilledTonalButton(
+                            onClick = { viewModel.stopTest() },
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("speed_test_action_button")
+                        ) {
+                            Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Stop Speed Test")
+                        }
+                    } else {
+                        Button(
+                            onClick = { viewModel.startTest(connectivity) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("speed_test_action_button")
+                        ) {
+                            Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                when (state.phase) {
+                                    SpeedTestPhase.COMPLETED -> "Run Speed Test Again"
+                                    SpeedTestPhase.ERROR -> "Retry Speed Test"
+                                    else -> "Start Speed Test"
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Live 4-Metric Summary Grid (Ping, Jitter, Download, Upload)
+            item(key = "metric_tiles", contentType = "metric_tiles") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SpeedMetricTile(
+                            label = "Ping",
+                            value = state.pingMs?.let { "${formatDecimal(it, 1)} ms" } ?: "—",
+                            subLabel = "Median RTT",
+                            icon = Icons.Outlined.Timer,
+                            accent = MaterialTheme.colorScheme.primary,
+                            onClick = {
+                                state.pingMs?.let { onCopy("Ping", "${formatDecimal(it, 1)} ms") }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("speed_metric_ping")
+                        )
+                        SpeedMetricTile(
+                            label = "Jitter",
+                            value = state.jitterMs?.let { "${formatDecimal(it, 1)} ms" } ?: "—",
+                            subLabel = "RTT Variance",
+                            icon = Icons.Outlined.Timeline,
+                            accent = MaterialTheme.colorScheme.secondary,
+                            onClick = {
+                                state.jitterMs?.let { onCopy("Jitter", "${formatDecimal(it, 1)} ms") }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("speed_metric_jitter")
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SpeedMetricTile(
+                            label = "Download",
+                            value = state.downloadMbps?.let { "${formatSpeedNumber(it)} Mbps" } ?: "—",
+                            subLabel = state.peakDownloadMbps?.let { "Peak ${formatSpeedNumber(it)} Mbps" } ?: "Sustained",
+                            icon = Icons.Outlined.ArrowDownward,
+                            accent = MaterialTheme.colorScheme.primary,
+                            onClick = {
+                                state.downloadMbps?.let { onCopy("Download Speed", "${formatSpeedNumber(it)} Mbps") }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("speed_metric_download")
+                        )
+                        SpeedMetricTile(
+                            label = "Upload",
+                            value = state.uploadMbps?.let { "${formatSpeedNumber(it)} Mbps" } ?: "—",
+                            subLabel = state.peakUploadMbps?.let { "Peak ${formatSpeedNumber(it)} Mbps" } ?: "Sustained",
+                            icon = Icons.Outlined.ArrowUpward,
+                            accent = MaterialTheme.colorScheme.tertiary,
+                            onClick = {
+                                state.uploadMbps?.let { onCopy("Upload Speed", "${formatSpeedNumber(it)} Mbps") }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("speed_metric_upload")
+                        )
+                    }
+                }
+            }
+
+            // Live Waveform Graph
+            item(key = "waveform_card", contentType = "waveform") {
+                DiagnosticCard(modifier = Modifier.testTag("speed_test_chart_card")) {
+                    SectionHeader(
+                        title = "Throughput Timeline",
+                        subtitle = "Live Download & Upload waveform",
+                        icon = Icons.Outlined.Timeline
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    SpeedSparklineChart(
+                        downloadSamples = state.downloadSamples,
+                        uploadSamples = state.uploadSamples,
+                        downloadColor = MaterialTheme.colorScheme.primary,
+                        uploadColor = MaterialTheme.colorScheme.tertiary,
+                        gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                    )
+                }
+            }
+
+            // Session Details
+            item(key = "session_details", contentType = "details") {
+                DiagnosticCard(modifier = Modifier.testTag("speed_test_details_card")) {
+                    SectionHeader(
+                        title = "Test Session Details",
+                        subtitle = "Tap any value to copy",
+                        icon = Icons.Outlined.Public
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    val rows = remember(state, connectivity) {
+                        buildList {
+                            add(SpecRow("Test Server", state.serverLabel))
+                            add(
+                                SpecRow(
+                                    "Network Transport",
+                                    if (state.transportLabel != "Unknown") state.transportLabel else connectivity.activeTransport
+                                )
+                            )
+                            add(
+                                SpecRow(
+                                    "Data Consumed",
+                                    if (state.bytesTransferred > 0L) FormatUtils.formatBytesBinary(state.bytesTransferred) else "0 B",
+                                    isMonospace = true
+                                )
+                            )
+                            state.peakDownloadMbps?.let {
+                                add(SpecRow("Peak Download", "${formatSpeedNumber(it)} Mbps", isMonospace = true))
+                            }
+                            state.peakUploadMbps?.let {
+                                add(SpecRow("Peak Upload", "${formatSpeedNumber(it)} Mbps", isMonospace = true))
+                            }
+                            state.completedAtMillis?.let { ts ->
+                                add(SpecRow("Completed At", FormatUtils.formatTimestamp(ts), isMonospace = true))
+                            }
+                        }
+                    }
+                    rows.forEachIndexed { idx, row ->
+                        SpecRowItem(
+                            row = row,
+                            onCopy = onCopy,
+                            showDivider = idx < rows.lastIndex
+                        )
+                    }
+                }
+            }
+
+            item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun SpeedMetricTile(
+    label: String,
+    value: String,
+    subLabel: String,
+    icon: ImageVector,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = amoledCardBorder()
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.Bold
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subLabel,
+                style = MonoCaptionStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpeedSparklineChart(
+    downloadSamples: List<Float>,
+    uploadSamples: List<Float>,
+    downloadColor: Color,
+    uploadColor: Color,
+    gridColor: Color
+) {
+    val hasSamples = downloadSamples.isNotEmpty() || uploadSamples.isNotEmpty()
+    if (!hasSamples) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(88.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Run a speed test to plot real-time download and upload throughput",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        return
+    }
+
+    val peak = max(
+        max(downloadSamples.maxOrNull() ?: 1f, uploadSamples.maxOrNull() ?: 1f),
+        1f
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(92.dp)
+        ) {
+            val midY = size.height / 2f
+            drawLine(
+                color = gridColor,
+                start = Offset(0f, midY),
+                end = Offset(size.width, midY),
+                strokeWidth = 1.dp.toPx()
+            )
+            drawLine(
+                color = gridColor,
+                start = Offset(0f, size.height - 1.dp.toPx()),
+                end = Offset(size.width, size.height - 1.dp.toPx()),
+                strokeWidth = 1.dp.toPx()
+            )
+
+            fun drawSeries(points: List<Float>, color: Color) {
+                if (points.size < 2) return
+                val path = Path()
+                val stepX = size.width / (points.size - 1).coerceAtLeast(1)
+                points.forEachIndexed { idx, v ->
+                    val x = idx * stepX
+                    val normalized = (v / peak).coerceIn(0f, 1f)
+                    val y = size.height - normalized * (size.height - 8.dp.toPx()) - 4.dp.toPx()
+                    if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                drawPath(
+                    path = path,
+                    color = color,
+                    style = Stroke(
+                        width = 2.5.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+            }
+
+            drawSeries(downloadSamples, downloadColor)
+            drawSeries(uploadSamples, uploadColor)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(
+                    text = "● Download",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = downloadColor,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "● Upload",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = uploadColor,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Text(
+                text = "Scale: 0 – ${formatSpeedNumber(peak.toDouble())} Mbps",
+                style = MonoCaptionStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+internal fun mbpsToGaugeFraction(mbps: Double): Float {
+    if (mbps <= 0.0) return 0f
+    // Logarithmic mapping from 0..1000 Mbps so mobile (5-50 Mbps) & fiber (300-1000 Mbps) both read clearly
+    val clamped = mbps.coerceIn(0.0, 1200.0)
+    val maxLog = ln(1201.0)
+    return (ln(clamped + 1.0) / maxLog).toFloat().coerceIn(0f, 1f)
+}
+
+internal fun formatSpeedNumber(mbps: Double): String = when {
+    mbps >= 100.0 -> String.format(Locale.US, "%.0f", mbps)
+    mbps >= 10.0 -> String.format(Locale.US, "%.1f", mbps)
+    else -> String.format(Locale.US, "%.2f", mbps)
+}
+
+private fun formatDecimal(value: Double, decimals: Int): String {
+    return String.format(Locale.US, "%.${decimals}f", value)
+}

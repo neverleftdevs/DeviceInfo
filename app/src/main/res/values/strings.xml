@@ -9,6 +9,7 @@
     <string name="screen_updates">In-App Updates</string>
     <string name="screen_about">About DeviceInfo</string>
     <string name="screen_apps_analyzer">Apps &amp; APK Analyzer</string>
+    <string name="screen_speed_test">Internet Speed Test</string>
 
     <!-- Actions & Common -->
     <string name="action_customize">Customize layout</string>
@@ -49,10 +50,10 @@
     <string name="social_github">GitHub</string>
     <string name="social_instagram">Instagram</string>
     <string name="cd_social_github">Open DeviceInfo on GitHub</string>
-    <string name="cd_social_instagram">Open @pnwylf on Instagram</string>
+    <string name="cd_social_instagram">Open @rather_jahanzeb on Instagram</string>
 
     <!-- Privacy & About -->
-    <string name="privacy_statement_full">DeviceInfo processes all hardware, system, sensor, battery, storage, root, Shizuku, ADB, and connectivity diagnostics strictly on your device. No personal information or device telemetry is collected, tracked, or transmitted to external servers. There are no analytics, crash-reporting trackers, or advertising SDKs. Network access is used exclusively when you choose to check GitHub Releases for app updates.</string>
+    <string name="privacy_statement_full">DeviceInfo processes all hardware, system, sensor, battery, storage, root, Shizuku, ADB, and connectivity diagnostics strictly on your device. No personal information or device telemetry is collected, tracked, or transmitted to external servers. There are no analytics, crash-reporting trackers, or advertising SDKs. Network access is used exclusively when you choose to check GitHub Releases for app updates or run an internet speed test.</string>
     <string name="about_intro">DeviceInfo is a native, privacy-first Android hardware and system diagnostics utility engineered for both everyday users and Android enthusiasts. Built with Kotlin, Jetpack Compose, and Material 3 Expressive, it surfaces accurate real-time system telemetry without guesswork or background bloat.</string>
     <string name="about_purpose">Designed to provide transparent, verifiable insights into CPU, GPU, display, sensors, kernel, bootloader, root access, Shizuku integration, power, storage, and local connectivity.</string>
 

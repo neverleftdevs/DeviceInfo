@@ -43,7 +43,7 @@ object InstalledAppVersionReader {
 
 object ExternalLinkOpener {
     const val GITHUB_URL = "https://github.com/neverleftdevs/DeviceInfo"
-    const val INSTAGRAM_URL = "https://www.instagram.com/pnwylf"
+    const val INSTAGRAM_URL = "https://www.instagram.com/rather_jahanzeb"
     const val GITHUB_PACKAGE = "com.github.android"
     const val INSTAGRAM_PACKAGE = "com.instagram.android"
 

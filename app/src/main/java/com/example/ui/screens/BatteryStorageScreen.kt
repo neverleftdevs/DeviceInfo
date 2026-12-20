@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -20,9 +22,12 @@ import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BatteryStd
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.SdStorage
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -77,6 +82,7 @@ fun BatteryStorageScreen(
     storage: StorageInfo,
     connectivity: ConnectivityInfo,
     onCopy: (String, String) -> Unit,
+    onOpenSpeedTest: () -> Unit = {},
     isEditMode: Boolean = false,
     onEnterEditMode: () -> Unit = {},
     powerTabOrder: List<String> = OverviewCustomizationConfig.DEFAULT_POWER_TAB_ORDER,
@@ -201,7 +207,11 @@ fun BatteryStorageScreen(
                 when (tab) {
                     PowerIoTab.BATTERY -> BatterySectionCard(battery = battery, onCopy = onCopy)
                     PowerIoTab.STORAGE -> StorageSectionCard(storage = storage, onCopy = onCopy)
-                    PowerIoTab.CONNECTIVITY -> ConnectivitySectionCard(connectivity = connectivity, onCopy = onCopy)
+                    PowerIoTab.CONNECTIVITY -> ConnectivitySectionCard(
+                        connectivity = connectivity,
+                        onCopy = onCopy,
+                        onOpenSpeedTest = onOpenSpeedTest
+                    )
                 }
             }
         }
@@ -429,7 +439,8 @@ private fun StorageSectionCard(
 @Composable
 private fun ConnectivitySectionCard(
     connectivity: ConnectivityInfo,
-    onCopy: (String, String) -> Unit
+    onCopy: (String, String) -> Unit,
+    onOpenSpeedTest: () -> Unit
 ) {
     val tone = if (connectivity.isConnected) StatusTone.POSITIVE else StatusTone.NEUTRAL
 
@@ -440,6 +451,17 @@ private fun ConnectivitySectionCard(
             icon = Icons.Outlined.Wifi,
             trailing = { StatusPill(text = connectivity.activeTransport, tone = tone) }
         )
+        Spacer(modifier = Modifier.height(12.dp))
+        FilledTonalButton(
+            onClick = onOpenSpeedTest,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("network_speed_test_button")
+        ) {
+            Icon(Icons.Outlined.Speed, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Run Internet Speed Test")
+        }
         Spacer(modifier = Modifier.height(10.dp))
 
         val rows = remember(connectivity, tone) {

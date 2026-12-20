@@ -293,7 +293,7 @@ fun AboutScreen(
                             ),
                             AboutLinkEntry(
                                 drawableRes = R.drawable.ic_brand_instagram,
-                                title = "Instagram (@pnwylf)",
+                                title = "Instagram (@rather_jahanzeb)",
                                 subtitle = NeverleftLinks.INSTAGRAM_URL.removePrefix("https://www."),
                                 url = NeverleftLinks.INSTAGRAM_URL,
                                 preferredPackage = ExternalLinkOpener.INSTAGRAM_PACKAGE,

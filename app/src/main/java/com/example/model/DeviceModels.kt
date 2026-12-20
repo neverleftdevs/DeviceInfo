@@ -511,6 +511,35 @@ data class ConnectivityInfo(
     val privacyNotes: List<String>
 )
 
+enum class SpeedTestPhase {
+    IDLE,
+    PING,
+    DOWNLOAD,
+    UPLOAD,
+    COMPLETED,
+    ERROR
+}
+
+@Immutable
+data class SpeedTestState(
+    val phase: SpeedTestPhase = SpeedTestPhase.IDLE,
+    val liveMbps: Double = 0.0,
+    val progress: Float = 0f,
+    val pingMs: Double? = null,
+    val jitterMs: Double? = null,
+    val downloadMbps: Double? = null,
+    val uploadMbps: Double? = null,
+    val peakDownloadMbps: Double? = null,
+    val peakUploadMbps: Double? = null,
+    val bytesTransferred: Long = 0L,
+    val downloadSamples: List<Float> = emptyList(),
+    val uploadSamples: List<Float> = emptyList(),
+    val serverLabel: String = "Cloudflare Edge (HTTPS)",
+    val transportLabel: String = "Unknown",
+    val completedAtMillis: Long? = null,
+    val errorMessage: String? = null
+)
+
 // --- In-App Updates ---
 enum class Sha256Source {
     GITHUB_NATIVE_DIGEST,

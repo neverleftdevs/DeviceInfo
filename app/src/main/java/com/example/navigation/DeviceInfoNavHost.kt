@@ -124,6 +124,7 @@ import com.example.ui.screens.BatteryStorageScreen
 import com.example.ui.screens.HardwareScreen
 import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.SpeedTestScreen
 import com.example.ui.screens.SystemScreen
 import com.example.ui.screens.UpdateScreen
 import com.example.ui.theme.DeviceInfoMotion
@@ -134,6 +135,7 @@ import com.example.util.SettingsNavigator
 import com.example.viewmodel.AppAnalyzerViewModel
 import com.example.viewmodel.DeviceInfoViewModel
 import com.example.viewmodel.SettingsViewModel
+import com.example.viewmodel.SpeedTestViewModel
 import com.example.viewmodel.UpdateViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -150,6 +152,7 @@ object DeviceInfoRoutes {
     const val UPDATES = "updates"
     const val ABOUT = "about"
     const val APPS = "apps"
+    const val SPEED_TEST = "speed_test"
 }
 
 data class MainNavDestination(
@@ -205,7 +208,8 @@ fun DeviceInfoApp(
     deviceInfoViewModel: DeviceInfoViewModel,
     settingsViewModel: SettingsViewModel,
     updateViewModel: UpdateViewModel,
-    appAnalyzerViewModel: AppAnalyzerViewModel? = null
+    appAnalyzerViewModel: AppAnalyzerViewModel? = null,
+    speedTestViewModel: SpeedTestViewModel? = null
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -407,6 +411,12 @@ fun DeviceInfoApp(
             navController.navigate(DeviceInfoRoutes.APPS)
         }
     }
+    val onOpenSpeedTest: () -> Unit = remember(navController) {
+        {
+            isEditMode = false
+            navController.navigate(DeviceInfoRoutes.SPEED_TEST)
+        }
+    }
     val onNavigateBack: () -> Unit = remember(navController) {
         { navController.popBackStack() }
     }
@@ -440,6 +450,9 @@ fun DeviceInfoApp(
                 LiveShizukuPrivilegeBridge(context.applicationContext)
             )
         )
+    }
+    val resolvedSpeedTestViewModel = speedTestViewModel ?: remember {
+        SpeedTestViewModel()
     }
 
     Scaffold(
@@ -698,6 +711,7 @@ fun DeviceInfoApp(
                                 isExportingReport = pdfExportState != PdfExportUiState.Idle,
                                 onExportReportPdf = onExportReportPdf,
                                 onNavigateToApps = onOpenAppsAnalyzer,
+                                onNavigateToSpeedTest = onOpenSpeedTest,
                                 customization = normalizedCustomization,
                                 isEditMode = isEditMode,
                                 onEnterEditMode = onEnterEditMode,
@@ -839,6 +853,7 @@ fun DeviceInfoApp(
                                 storage = slice.storage,
                                 connectivity = slice.connectivity,
                                 onCopy = onCopy,
+                                onOpenSpeedTest = onOpenSpeedTest,
                                 isEditMode = isEditMode,
                                 onEnterEditMode = onEnterEditMode,
                                 powerTabOrder = normalizedCustomization.powerTabOrder,
@@ -918,6 +933,21 @@ fun DeviceInfoApp(
                             onShowMessage = onLinkOpenFailed,
                             onBack = onNavigateBack
                         )
+                    }
+
+                    composable(DeviceInfoRoutes.SPEED_TEST) {
+                        val connectivityState by collectScopedDiagnostics(deviceInfoViewModel) { it.connectivity }
+                        ScopedStateHost(
+                            state = connectivityState,
+                            onRetry = onRetryDiagnostics
+                        ) { connectivity ->
+                            SpeedTestScreen(
+                                viewModel = resolvedSpeedTestViewModel,
+                                connectivity = connectivity,
+                                onCopy = onCopy,
+                                onBack = onNavigateBack
+                            )
+                        }
                     }
                 }
             }
