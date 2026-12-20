@@ -84,14 +84,17 @@ fun UpdateScreen(
     onDownloadAndVerify: (ReleaseInfo) -> Unit,
     onRefreshInstallPermission: () -> Unit,
     onBack: () -> Unit,
+    shizukuConnected: Boolean = false,
+    onInstallViaShizuku: (ReleaseInfo, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     // Trigger an automatic check when opening the Update screen if idle
-    LaunchedEffect(uiState) {
-        if (uiState is UpdateUiState.Idle) {
+    val isIdle = uiState is UpdateUiState.Idle
+    LaunchedEffect(isIdle) {
+        if (isIdle) {
             onCheckForUpdates()
         }
     }
@@ -134,7 +137,8 @@ fun UpdateScreen(
                 actions = {
                     val isBusy = uiState is UpdateUiState.Checking ||
                         uiState is UpdateUiState.Downloading ||
-                        uiState is UpdateUiState.Verifying
+                        uiState is UpdateUiState.Verifying ||
+                        uiState is UpdateUiState.InstallingViaShizuku
                     IconButton(
                         onClick = onCheckForUpdates,
                         enabled = !isBusy,
@@ -204,6 +208,8 @@ fun UpdateScreen(
                                 is UpdateUiState.Downloading -> "downloading"
                                 is UpdateUiState.Verifying -> "verifying"
                                 is UpdateUiState.ReadyToInstall -> "ready_to_install"
+                                is UpdateUiState.InstallingViaShizuku -> "installing_shizuku"
+                                is UpdateUiState.InstalledViaShizuku -> "installed_shizuku"
                                 is UpdateUiState.Error -> "error"
                             }
                         },
@@ -411,6 +417,20 @@ fun UpdateScreen(
                             )
                             Spacer(modifier = Modifier.height(14.dp))
 
+                            if (shizukuConnected) {
+                                FilledTonalButton(
+                                    onClick = { onInstallViaShizuku(currentState.release, currentState.apkPath) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("updates_install_shizuku_button")
+                                ) {
+                                    Icon(Icons.Outlined.InstallMobile, null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Install Silently via Shizuku")
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                            }
+
                             if (!currentState.canRequestInstall) {
                                 NoticeBanner(
                                     text = stringResource(R.string.update_install_permission_needed),
@@ -457,6 +477,46 @@ fun UpdateScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("View Release on GitHub")
                             }
+                        }
+                    }
+
+                    is UpdateUiState.InstallingViaShizuku -> {
+                        DiagnosticCard {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+                                Column {
+                                    Text(
+                                        text = "Installing via Shizuku",
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    Text(
+                                        text = currentState.stage,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    is UpdateUiState.InstalledViaShizuku -> {
+                        DiagnosticCard {
+                            SectionHeader(
+                                title = "Update Installed via Shizuku",
+                                subtitle = "v${currentState.release.versionName}",
+                                icon = Icons.Outlined.CheckCircle,
+                                trailing = { StatusPill("Installed", StatusTone.POSITIVE) }
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = currentState.message,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
 

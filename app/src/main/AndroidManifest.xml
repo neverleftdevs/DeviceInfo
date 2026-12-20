@@ -12,8 +12,15 @@
     <!-- Required only when user explicitly approves installing a verified DeviceInfo release APK -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Required for launching the system uninstall confirmation dialog from Apps Analyzer -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
     <!-- Scoped package visibility queries (compliant with Play Policy; avoids QUERY_ALL_PACKAGES) -->
     <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <package android:name="com.google.android.gms" />
         <package android:name="com.android.vending" />
         <package android:name="moe.shizuku.privileged.api" />

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.repository.SettingsRepository
 import com.example.model.AppSettings
+import com.example.model.OverviewCustomizationConfig
 import com.example.model.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -39,6 +40,18 @@ class SettingsViewModel(
 
     fun setAutoCheckUpdates(enabled: Boolean) {
         viewModelScope.launch { repository.setAutoCheckUpdates(enabled) }
+    }
+
+    fun setAutoInstallUpdatesWithShizuku(enabled: Boolean) {
+        viewModelScope.launch { repository.setAutoInstallUpdatesWithShizuku(enabled) }
+    }
+
+    fun setOverviewCustomization(config: OverviewCustomizationConfig) {
+        viewModelScope.launch { repository.setOverviewCustomization(config) }
+    }
+
+    fun resetOverviewCustomization() {
+        viewModelScope.launch { repository.resetOverviewCustomization() }
     }
 
     companion object {

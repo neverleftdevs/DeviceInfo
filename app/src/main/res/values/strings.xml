@@ -8,11 +8,16 @@
     <string name="screen_settings">Settings</string>
     <string name="screen_updates">In-App Updates</string>
     <string name="screen_about">About DeviceInfo</string>
+    <string name="screen_apps_analyzer">Apps &amp; APK Analyzer</string>
 
     <!-- Actions & Common -->
+    <string name="action_customize">Customize layout</string>
+    <string name="action_customize_done">Done organizing</string>
     <string name="action_refresh">Refresh diagnostics</string>
     <string name="action_settings">Open settings</string>
     <string name="action_back">Navigate back</string>
+    <string name="action_reset_layout">Reset</string>
+    <string name="edit_mode_hint">Drag tabs, nav bar &amp; cards to organize</string>
 
     <!-- Settings -->
     <string name="settings_appearance">Appearance</string>
@@ -31,6 +36,9 @@
     <string name="settings_check_updates_desc">Query official GitHub Releases for neverleftdevs/DeviceInfo</string>
     <string name="settings_auto_check_updates">Check on startup</string>
     <string name="settings_auto_check_updates_desc">Non-intrusively check for stable releases in the background when app starts</string>
+    <string name="settings_auto_install_shizuku">Auto-install updates via Shizuku</string>
+    <string name="settings_auto_install_shizuku_desc">Automatically download, verify SHA-256 &amp; certificate, and install DeviceInfo updates when Shizuku is connected</string>
+    <string name="settings_auto_install_shizuku_inactive">Requires Shizuku connected (verified SHA-256 &amp; signature before install)</string>
     <string name="settings_info_section">Information &amp; Privacy</string>
     <string name="settings_about">About DeviceInfo</string>
     <string name="settings_about_desc">Developer identity, installed version, GitHub &amp; Instagram links</string>

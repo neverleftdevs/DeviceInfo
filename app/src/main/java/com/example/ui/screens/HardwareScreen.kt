@@ -39,11 +39,14 @@ import com.example.model.CpuInfo
 import com.example.model.DisplayInfo
 import com.example.model.GpuInfo
 import com.example.model.HardwareInfo
+import com.example.model.OverviewCustomizationConfig
 import com.example.model.RamInfo
 import com.example.model.SpecRow
 import com.example.model.StatusTone
 import com.example.ui.components.CircularMetricGauge
 import com.example.ui.components.DiagnosticCard
+import com.example.ui.components.DraggableHorizontalItemBox
+import com.example.ui.components.DraggableVerticalCardSlot
 import com.example.ui.components.ExpressiveLinearMeter
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.SectionHeader
@@ -67,10 +70,28 @@ private enum class HardwareFilter(val label: String) {
 fun HardwareScreen(
     hardware: HardwareInfo,
     onCopy: (String, String) -> Unit,
+    isEditMode: Boolean = false,
+    onEnterEditMode: () -> Unit = {},
+    hardwareTabOrder: List<String> = OverviewCustomizationConfig.DEFAULT_HARDWARE_TAB_ORDER,
+    onReorderHardwareTab: (from: Int, to: Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var selectedFilter by rememberSaveable { mutableStateOf(HardwareFilter.ALL) }
     var sensorQuery by rememberSaveable { mutableStateOf("") }
+
+    val orderedFilters = remember(hardwareTabOrder) {
+        val byName = HardwareFilter.entries.associateBy { it.name }
+        val merged = hardwareTabOrder.mapNotNull { byName[it] }.toMutableList()
+        for (entry in HardwareFilter.entries) {
+            if (entry !in merged) merged.add(entry)
+        }
+        merged
+    }
+
+    val sectionFilters = remember(orderedFilters, selectedFilter) {
+        val sections = orderedFilters.filter { it != HardwareFilter.ALL }
+        if (selectedFilter == HardwareFilter.ALL) sections else sections.filter { it == selectedFilter }
+    }
 
     val filteredSensors = remember(hardware.sensors, sensorQuery) {
         if (sensorQuery.isBlank()) hardware.sensors
@@ -95,82 +116,149 @@ fun HardwareScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                items(
-                    items = HardwareFilter.entries,
-                    key = { it.name },
-                    contentType = { "filter_chip" }
-                ) { filter ->
-                    FilterChip(
-                        selected = selectedFilter == filter,
-                        onClick = { selectedFilter = filter },
-                        label = { Text(filter.label) },
-                        modifier = Modifier.testTag("hardware_filter_${filter.name.lowercase()}")
-                    )
-                }
-            }
-        }
-
-        if (selectedFilter == HardwareFilter.ALL || selectedFilter == HardwareFilter.CPU) {
-            item(key = "cpu_card", contentType = "cpu_card") {
-                CpuSectionCard(
-                    cpu = hardware.cpu,
-                    onCopy = onCopy
-                )
-            }
-        }
-
-        if (selectedFilter == HardwareFilter.ALL || selectedFilter == HardwareFilter.GPU) {
-            item(key = "gpu_card", contentType = "gpu_card") {
-                GpuSectionCard(
-                    gpu = hardware.gpu,
-                    onCopy = onCopy
-                )
-            }
-        }
-
-        if (selectedFilter == HardwareFilter.ALL || selectedFilter == HardwareFilter.RAM) {
-            item(key = "ram_card", contentType = "ram_card") {
-                RamSectionCard(
-                    ram = hardware.ram,
-                    onCopy = onCopy
-                )
-            }
-        }
-
-        if (selectedFilter == HardwareFilter.ALL || selectedFilter == HardwareFilter.DISPLAY) {
-            item(key = "display_card", contentType = "display_card") {
-                DisplaySectionCard(
-                    display = hardware.display,
-                    onCopy = onCopy
-                )
-            }
-        }
-
-        if (selectedFilter == HardwareFilter.ALL || selectedFilter == HardwareFilter.SENSORS) {
-            item(key = "sensors_header", contentType = "sensors_header") {
-                SensorsHeaderCard(
-                    totalCount = hardware.sensors.size,
-                    filteredCount = filteredSensors.size,
-                    sensorQuery = sensorQuery,
-                    onSensorQueryChange = { sensorQuery = it }
-                )
-            }
-
-            if (filteredSensors.isNotEmpty()) {
                 itemsIndexed(
-                    items = filteredSensors,
-                    key = { index, sensor ->
-                        "sensor_${sensor.rawType}_${sensor.rawName}_${sensor.isWakeUp}_$index"
-                    },
-                    contentType = { _, _ -> "sensor_entry" }
-                ) { index, sensor ->
-                    val stableKey = "${sensor.rawType}_${sensor.rawName}_${sensor.isWakeUp}_$index"
-                    SensorEntryCard(
-                        sensor = sensor,
-                        onCopy = onCopy,
-                        itemKey = stableKey
-                    )
+                    items = orderedFilters,
+                    key = { _, filter -> filter.name },
+                    contentType = { _, _ -> "filter_chip" }
+                ) { index, filter ->
+                    DraggableHorizontalItemBox(
+                        itemKey = "hw_tab_${filter.name}",
+                        index = index,
+                        itemCount = orderedFilters.size,
+                        isEditMode = isEditMode,
+                        onEnterEditMode = onEnterEditMode,
+                        onMove = onReorderHardwareTab,
+                        spacingDp = 8.dp,
+                        wobbleDegrees = 1.2f,
+                        cornerRadius = 10.dp,
+                        modifier = Modifier.animateItem()
+                    ) {
+                        FilterChip(
+                            selected = selectedFilter == filter,
+                            onClick = { selectedFilter = filter },
+                            label = { Text(filter.label) },
+                            modifier = Modifier.testTag("hardware_filter_${filter.name.lowercase()}")
+                        )
+                    }
                 }
+            }
+        }
+
+        sectionFilters.forEach { section ->
+            val orderIndex = orderedFilters.indexOf(section).coerceAtLeast(0)
+            when (section) {
+                HardwareFilter.CPU -> item(key = "cpu_card", contentType = "cpu_card") {
+                    DraggableVerticalCardSlot(
+                        itemKey = "hw_cpu",
+                        label = "CPU",
+                        index = orderIndex,
+                        itemCount = orderedFilters.size,
+                        isEditMode = isEditMode,
+                        onEnterEditMode = onEnterEditMode,
+                        onMove = onReorderHardwareTab,
+                        spacingDp = 16.dp,
+                        modifier = Modifier.animateItem()
+                    ) {
+                        CpuSectionCard(
+                            cpu = hardware.cpu,
+                            onCopy = onCopy
+                        )
+                    }
+                }
+                HardwareFilter.GPU -> item(key = "gpu_card", contentType = "gpu_card") {
+                    DraggableVerticalCardSlot(
+                        itemKey = "hw_gpu",
+                        label = "GPU",
+                        index = orderIndex,
+                        itemCount = orderedFilters.size,
+                        isEditMode = isEditMode,
+                        onEnterEditMode = onEnterEditMode,
+                        onMove = onReorderHardwareTab,
+                        spacingDp = 16.dp,
+                        modifier = Modifier.animateItem()
+                    ) {
+                        GpuSectionCard(
+                            gpu = hardware.gpu,
+                            onCopy = onCopy
+                        )
+                    }
+                }
+                HardwareFilter.RAM -> item(key = "ram_card", contentType = "ram_card") {
+                    DraggableVerticalCardSlot(
+                        itemKey = "hw_ram",
+                        label = "RAM",
+                        index = orderIndex,
+                        itemCount = orderedFilters.size,
+                        isEditMode = isEditMode,
+                        onEnterEditMode = onEnterEditMode,
+                        onMove = onReorderHardwareTab,
+                        spacingDp = 16.dp,
+                        modifier = Modifier.animateItem()
+                    ) {
+                        RamSectionCard(
+                            ram = hardware.ram,
+                            onCopy = onCopy
+                        )
+                    }
+                }
+                HardwareFilter.DISPLAY -> item(key = "display_card", contentType = "display_card") {
+                    DraggableVerticalCardSlot(
+                        itemKey = "hw_display",
+                        label = "Display",
+                        index = orderIndex,
+                        itemCount = orderedFilters.size,
+                        isEditMode = isEditMode,
+                        onEnterEditMode = onEnterEditMode,
+                        onMove = onReorderHardwareTab,
+                        spacingDp = 16.dp,
+                        modifier = Modifier.animateItem()
+                    ) {
+                        DisplaySectionCard(
+                            display = hardware.display,
+                            onCopy = onCopy
+                        )
+                    }
+                }
+                HardwareFilter.SENSORS -> {
+                    item(key = "sensors_header", contentType = "sensors_header") {
+                        DraggableVerticalCardSlot(
+                            itemKey = "hw_sensors",
+                            label = "Sensors",
+                            index = orderIndex,
+                            itemCount = orderedFilters.size,
+                            isEditMode = isEditMode,
+                            onEnterEditMode = onEnterEditMode,
+                            onMove = onReorderHardwareTab,
+                            spacingDp = 16.dp,
+                            modifier = Modifier.animateItem()
+                        ) {
+                            SensorsHeaderCard(
+                                totalCount = hardware.sensors.size,
+                                filteredCount = filteredSensors.size,
+                                sensorQuery = sensorQuery,
+                                onSensorQueryChange = { sensorQuery = it }
+                            )
+                        }
+                    }
+
+                    if (filteredSensors.isNotEmpty()) {
+                        itemsIndexed(
+                            items = filteredSensors,
+                            key = { index, sensor ->
+                                "sensor_${sensor.rawType}_${sensor.rawName}_${sensor.isWakeUp}_$index"
+                            },
+                            contentType = { _, _ -> "sensor_entry" }
+                        ) { index, sensor ->
+                            val stableKey = "${sensor.rawType}_${sensor.rawName}_${sensor.isWakeUp}_$index"
+                            SensorEntryCard(
+                                sensor = sensor,
+                                onCopy = onCopy,
+                                itemKey = stableKey
+                            )
+                        }
+                    }
+                }
+                HardwareFilter.ALL -> Unit
             }
         }
 

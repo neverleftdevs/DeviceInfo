@@ -1,7 +1,10 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BatteryStd
@@ -23,7 +27,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,15 +38,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.model.BatteryInfo
 import com.example.model.ConnectivityInfo
+import com.example.model.OverviewCustomizationConfig
 import com.example.model.SpecRow
 import com.example.model.StatusTone
 import com.example.model.StorageInfo
 import com.example.ui.components.CircularMetricGauge
 import com.example.ui.components.DiagnosticCard
+import com.example.ui.components.DraggableHorizontalItemBox
 import com.example.ui.components.ExpressiveLinearMeter
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.SectionHeader
@@ -64,10 +77,22 @@ fun BatteryStorageScreen(
     storage: StorageInfo,
     connectivity: ConnectivityInfo,
     onCopy: (String, String) -> Unit,
+    isEditMode: Boolean = false,
+    onEnterEditMode: () -> Unit = {},
+    powerTabOrder: List<String> = OverviewCustomizationConfig.DEFAULT_POWER_TAB_ORDER,
+    onReorderPowerTab: (from: Int, to: Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
+    val haptics = LocalHapticFeedback.current
     var selectedTab by rememberSaveable { mutableStateOf(PowerIoTab.BATTERY) }
+
+    val orderedTabs = remember(powerTabOrder) {
+        val byName = PowerIoTab.entries.associateBy { it.name }
+        val merged = powerTabOrder.mapNotNull { byName[it] }.toMutableList()
+        PowerIoTab.entries.forEach { if (it !in merged) merged.add(it) }
+        merged
+    }
 
     LazyColumn(
         modifier = modifier
@@ -77,18 +102,84 @@ fun BatteryStorageScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item(key = "segmented_switcher", contentType = "segmented_switcher") {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                PowerIoTab.entries.forEachIndexed { index, tab ->
-                    SegmentedButton(
-                        selected = selectedTab == tab,
-                        onClick = { selectedTab = tab },
-                        shape = SegmentedButtonDefaults.itemShape(
+            if (isEditMode) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    orderedTabs.forEachIndexed { index, tab ->
+                        val isSelected = selectedTab == tab
+                        DraggableHorizontalItemBox(
+                            itemKey = "power_tab_${tab.name}",
                             index = index,
-                            count = PowerIoTab.entries.size
-                        ),
-                        modifier = Modifier.testTag("power_tab_${tab.name.lowercase()}")
-                    ) {
-                        Text(tab.label)
+                            itemCount = orderedTabs.size,
+                            isEditMode = true,
+                            onEnterEditMode = onEnterEditMode,
+                            onMove = onReorderPowerTab,
+                            spacingDp = 8.dp,
+                            wobbleDegrees = 1.2f,
+                            cornerRadius = 18.dp,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .clickable { selectedTab = tab }
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("power_tab_${tab.name.lowercase()}")
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = tab.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                SingleChoiceSegmentedButtonRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(Unit) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onEnterEditMode()
+                                },
+                                onDrag = { _, _ -> }
+                            )
+                        }
+                ) {
+                    orderedTabs.forEachIndexed { index, tab ->
+                        SegmentedButton(
+                            selected = selectedTab == tab,
+                            onClick = { selectedTab = tab },
+                            shape = SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                count = orderedTabs.size
+                            ),
+                            modifier = Modifier.testTag("power_tab_${tab.name.lowercase()}")
+                        ) {
+                            Text(tab.label)
+                        }
                     }
                 }
             }
@@ -98,8 +189,10 @@ fun BatteryStorageScreen(
             AnimatedContent(
                 targetState = selectedTab,
                 transitionSpec = {
+                    val targetPos = orderedTabs.indexOf(targetState).coerceAtLeast(0)
+                    val initialPos = orderedTabs.indexOf(initialState).coerceAtLeast(0)
                     DeviceInfoMotion.directionalTabTransform(
-                        forward = targetState.ordinal >= initialState.ordinal,
+                        forward = targetPos >= initialPos,
                         reducedMotion = reducedMotion
                     )
                 },

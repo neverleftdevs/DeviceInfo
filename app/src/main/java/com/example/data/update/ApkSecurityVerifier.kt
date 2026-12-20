@@ -21,6 +21,17 @@ object ApkSecurityVerifier {
 
     private val SHA256_HEX_REGEX = Regex("^[a-fA-F0-9]{64}$")
     private val DIGEST_ALGORITHM_REGEX = Regex("^[a-z0-9][a-z0-9._-]*$")
+    private val HEX_LOWER_CHARS = "0123456789abcdef".toCharArray()
+
+    private fun ByteArray.toHexLower(): String {
+        val out = CharArray(size * 2)
+        for (i in indices) {
+            val v = this[i].toInt() and 0xFF
+            out[i * 2] = HEX_LOWER_CHARS[v ushr 4]
+            out[i * 2 + 1] = HEX_LOWER_CHARS[v and 0x0F]
+        }
+        return String(out)
+    }
 
     sealed interface DigestParseResult {
         data class Valid(val sha256Hex: String) : DigestParseResult
@@ -75,10 +86,6 @@ object ApkSecurityVerifier {
         return DigestParseResult.Valid(hashPart.lowercase())
     }
 
-    fun extractValidGitHubSha256Digest(rawDigest: String?): String? {
-        return (parseGitHubAssetDigest(rawDigest) as? DigestParseResult.Valid)?.sha256Hex
-    }
-
     fun computeSha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().buffered().use { input ->
@@ -89,7 +96,7 @@ object ApkSecurityVerifier {
                 bytesRead = input.read(buffer)
             }
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        return digest.digest().toHexLower()
     }
 
     fun verifyFileSha256(file: File, expectedSha256Hex: String?): Pair<Boolean, String> {
@@ -174,7 +181,7 @@ object ApkSecurityVerifier {
         return signatures.mapNotNull { sig ->
             runCatching {
                 val md = MessageDigest.getInstance("SHA-256")
-                md.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+                md.digest(sig.toByteArray()).toHexLower()
             }.getOrNull()
         }.toSet()
     }

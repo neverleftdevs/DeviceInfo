@@ -66,13 +66,18 @@ class DeviceInfoRepository(
     suspend fun collectSnapshot(forceRefreshStatic: Boolean = false): DeviceDiagnosticsSnapshot =
         withContext(Dispatchers.IO) {
             coroutineScope {
+                val cachedGpu = if (!forceRefreshStatic) gpuCollector.peekCached() else null
+                val cachedSensors = if (!forceRefreshStatic) sensorCollector.peekCached() else null
+                val cachedSystem = if (!forceRefreshStatic) systemCollector.peekCachedSystemInfo() else null
+                val cachedDeviceName = if (!forceRefreshStatic) systemCollector.peekCachedDeviceName() else null
+
                 val cpuDeferred = async { cpuCollector.collect() }
-                val gpuDeferred = async { gpuCollector.collect(forceRefresh = forceRefreshStatic) }
+                val gpuDeferred = if (cachedGpu == null) async { gpuCollector.collect(forceRefresh = forceRefreshStatic) } else null
                 val ramDeferred = async { ramCollector.collect() }
                 val displayDeferred = async { displayCollector.collect(forceRefresh = forceRefreshStatic) }
-                val sensorsDeferred = async { sensorCollector.collect(forceRefresh = forceRefreshStatic) }
-                val systemDeferred = async { systemCollector.collect(forceRefresh = forceRefreshStatic) }
-                val deviceNameDeferred = async { systemCollector.readDeviceName(forceRefresh = forceRefreshStatic) }
+                val sensorsDeferred = if (cachedSensors == null) async { sensorCollector.collect(forceRefresh = forceRefreshStatic) } else null
+                val systemDeferred = if (cachedSystem == null) async { systemCollector.collect(forceRefresh = forceRefreshStatic) } else null
+                val deviceNameDeferred = if (cachedDeviceName == null) async { systemCollector.readDeviceName(forceRefresh = forceRefreshStatic) } else null
                 val rootDeferred = async { rootDetector.detectPassive(forceRefresh = forceRefreshStatic) }
                 val shizukuDeferred = async { shizukuMonitor.refresh(forceManagerRescan = forceRefreshStatic) }
                 val adbDeferred = async { adbCollector.collect() }
@@ -81,12 +86,12 @@ class DeviceInfoRepository(
                 val connectivityDeferred = async { connectivityCollector.collect() }
 
                 val cpu = cpuDeferred.await()
-                val gpu = gpuDeferred.await()
+                val gpu = cachedGpu ?: gpuDeferred!!.await()
                 val ram = ramDeferred.await()
                 val display = displayDeferred.await()
-                val sensors = sensorsDeferred.await()
-                val system = systemDeferred.await()
-                val deviceName = deviceNameDeferred.await()
+                val sensors = cachedSensors ?: sensorsDeferred!!.await()
+                val system = cachedSystem ?: systemDeferred!!.await()
+                val deviceName = cachedDeviceName ?: deviceNameDeferred!!.await()
                 val root = rootDeferred.await()
                 val shizuku = shizukuDeferred.await()
                 val adb = adbDeferred.await()

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
 import com.example.data.repository.UpdateRepository
+import com.example.data.shizuku.ShizukuPrivilegeBridge
 import com.example.data.update.ApkInstaller
 import com.example.model.ReleaseInfo
 import com.example.model.UpdateUiState
@@ -14,9 +15,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.io.File
 
 class UpdateViewModel(
-    private val repository: UpdateRepository
+    private val repository: UpdateRepository,
+    private val shizukuBridge: ShizukuPrivilegeBridge? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
@@ -26,14 +29,43 @@ class UpdateViewModel(
     val hasUpdateBadge: StateFlow<Boolean> = _hasUpdateBadge.asStateFlow()
 
     private var hasCheckedOnStartup = false
+    private var hasAutoInstalledTag: String? = null
 
-    fun checkOnStartupIfEnabled(autoCheckEnabled: Boolean) {
+    fun checkOnStartupIfEnabled(
+        autoCheckEnabled: Boolean,
+        autoInstallWithShizuku: Boolean = false,
+        shizukuConnected: Boolean = false
+    ) {
         if (!autoCheckEnabled || hasCheckedOnStartup) return
         hasCheckedOnStartup = true
-        checkForUpdates(silent = true)
+        checkForUpdates(
+            silent = true,
+            autoInstallWithShizuku = autoInstallWithShizuku,
+            shizukuConnected = shizukuConnected
+        )
     }
 
-    fun checkForUpdates(silent: Boolean = false) {
+    fun tryAutoInstallIfAvailable(
+        autoInstallWithShizuku: Boolean,
+        shizukuConnected: Boolean
+    ) {
+        if (!autoInstallWithShizuku || !shizukuConnected) return
+        val current = _uiState.value
+        if (current is UpdateUiState.UpdateAvailable &&
+            hasAutoInstalledTag != current.release.tagName &&
+            current.release.apkDownloadUrl != null &&
+            current.release.expectedSha256 != null
+        ) {
+            hasAutoInstalledTag = current.release.tagName
+            downloadAndVerify(current.release, installWithShizukuWhenVerified = true)
+        }
+    }
+
+    fun checkForUpdates(
+        silent: Boolean = false,
+        autoInstallWithShizuku: Boolean = false,
+        shizukuConnected: Boolean = false
+    ) {
         viewModelScope.launch {
             if (!silent) {
                 _uiState.value = UpdateUiState.Checking
@@ -56,6 +88,16 @@ class UpdateViewModel(
                             currentVersion = currentVersion,
                             release = release
                         )
+                        if (autoInstallWithShizuku &&
+                            shizukuConnected &&
+                            shizukuBridge?.isReady() == true &&
+                            hasAutoInstalledTag != release.tagName &&
+                            release.apkDownloadUrl != null &&
+                            release.expectedSha256 != null
+                        ) {
+                            hasAutoInstalledTag = release.tagName
+                            downloadAndVerify(release, installWithShizukuWhenVerified = true)
+                        }
                     } else {
                         _hasUpdateBadge.value = false
                         if (!silent) {
@@ -79,7 +121,10 @@ class UpdateViewModel(
         }
     }
 
-    fun downloadAndVerify(release: ReleaseInfo) {
+    fun downloadAndVerify(
+        release: ReleaseInfo,
+        installWithShizukuWhenVerified: Boolean = false
+    ) {
         viewModelScope.launch {
             _uiState.value = UpdateUiState.Downloading(
                 release = release,
@@ -105,14 +150,18 @@ class UpdateViewModel(
 
             result.fold(
                 onSuccess = { verified ->
-                    _uiState.value = UpdateUiState.ReadyToInstall(
-                        release = release,
-                        apkPath = verified.apkFile.absolutePath,
-                        verifiedSha256 = verified.computedSha256,
-                        checksumMatched = verified.checksumMatched,
-                        signatureMatched = verified.signatureMatched,
-                        canRequestInstall = verified.canRequestInstall
-                    )
+                    if (installWithShizukuWhenVerified && shizukuBridge != null && shizukuBridge.isReady()) {
+                        performShizukuInstall(release, verified.apkFile)
+                    } else {
+                        _uiState.value = UpdateUiState.ReadyToInstall(
+                            release = release,
+                            apkPath = verified.apkFile.absolutePath,
+                            verifiedSha256 = verified.computedSha256,
+                            checksumMatched = verified.checksumMatched,
+                            signatureMatched = verified.signatureMatched,
+                            canRequestInstall = verified.canRequestInstall
+                        )
+                    }
                 },
                 onFailure = { error ->
                     _uiState.value = UpdateUiState.Error(
@@ -125,6 +174,45 @@ class UpdateViewModel(
         }
     }
 
+    fun installVerifiedApkViaShizuku(release: ReleaseInfo, apkPath: String) {
+        viewModelScope.launch {
+            performShizukuInstall(release, File(apkPath))
+        }
+    }
+
+    private suspend fun performShizukuInstall(release: ReleaseInfo, apkFile: File) {
+        val bridge = shizukuBridge
+        if (bridge == null || !bridge.isReady()) {
+            _uiState.value = UpdateUiState.Error(
+                title = "Shizuku Unavailable",
+                message = "Shizuku service is not connected or permission was not granted.",
+                releaseUrl = release.htmlUrl
+            )
+            return
+        }
+        _uiState.value = UpdateUiState.InstallingViaShizuku(
+            release = release,
+            stage = "Installing verified v${release.versionName} APK via Shizuku..."
+        )
+        val installResult = bridge.installApk(apkFile)
+        installResult.fold(
+            onSuccess = { msg ->
+                _hasUpdateBadge.value = false
+                _uiState.value = UpdateUiState.InstalledViaShizuku(
+                    release = release,
+                    message = msg
+                )
+            },
+            onFailure = { err ->
+                _uiState.value = UpdateUiState.Error(
+                    title = "Shizuku Auto-Install Failed",
+                    message = err.message ?: "Unable to install update via Shizuku.",
+                    releaseUrl = release.htmlUrl
+                )
+            }
+        )
+    }
+
     fun refreshInstallPermission(context: Context) {
         val current = _uiState.value
         if (current is UpdateUiState.ReadyToInstall) {
@@ -135,11 +223,14 @@ class UpdateViewModel(
     }
 
     companion object {
-        fun factory(repository: UpdateRepository): ViewModelProvider.Factory =
+        fun factory(
+            repository: UpdateRepository,
+            shizukuBridge: ShizukuPrivilegeBridge? = null
+        ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return UpdateViewModel(repository) as T
+                    return UpdateViewModel(repository, shizukuBridge) as T
                 }
             }
     }

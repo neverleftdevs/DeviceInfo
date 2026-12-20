@@ -14,6 +14,8 @@ class GpuInfoCollector(private val context: Context) {
     @Volatile
     private var cachedGpuInfo: GpuInfo? = null
 
+    internal fun peekCached(): GpuInfo? = cachedGpuInfo
+
     fun collect(forceRefresh: Boolean = false): GpuInfo {
         if (!forceRefresh) {
             cachedGpuInfo?.let { return it }

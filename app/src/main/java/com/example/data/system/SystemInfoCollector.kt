@@ -20,6 +20,10 @@ class SystemInfoCollector(private val context: Context) {
     @Volatile
     private var cachedDeviceName: String? = null
 
+    internal fun peekCachedSystemInfo(): SystemInfo? = cachedSystemInfo
+
+    internal fun peekCachedDeviceName(): String? = cachedDeviceName
+
     fun invalidateDeviceNameCache() {
         cachedDeviceName = null
     }

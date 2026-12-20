@@ -14,10 +14,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Android
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.PictureAsPdf
@@ -36,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -43,12 +48,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.model.CpuInfo
 import com.example.model.DeviceDiagnosticsSnapshot
+import com.example.model.OverviewCustomizationConfig
+import com.example.model.OverviewGaugeId
 import com.example.model.OverviewInfo
+import com.example.model.OverviewSectionId
 import com.example.model.SpecRow
 import com.example.model.StatusTone
 import com.example.ui.components.CircularMetricGauge
 import com.example.ui.components.DiagnosticCard
+import com.example.ui.components.DraggableHorizontalItemBox
+import com.example.ui.components.DraggableVerticalCardSlot
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
@@ -65,11 +76,27 @@ fun OverviewScreen(
     onNavigateToBatteryStorage: () -> Unit,
     isExportingReport: Boolean = false,
     onExportReportPdf: () -> Unit = {},
+    onNavigateToApps: () -> Unit = {},
+    customization: OverviewCustomizationConfig = OverviewCustomizationConfig(),
+    isEditMode: Boolean = false,
+    onEnterEditMode: () -> Unit = {},
+    onUpdateCustomization: (OverviewCustomizationConfig) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val overview = snapshot.overview
     val lastUpdatedMillis = snapshot.lastUpdatedMillis
     val chargingStatus = snapshot.battery.chargingStatus
+    val normalizedConfig = remember(customization) { customization.normalized() }
+    val displayedSections = remember(normalizedConfig, isEditMode) {
+        if (isEditMode) {
+            normalizedConfig.sectionOrder
+        } else {
+            normalizedConfig.sectionOrder.filter { it !in normalizedConfig.hiddenSections }
+        }
+    }
+    val visibleSectionCount = remember(normalizedConfig.hiddenSections) {
+        OverviewSectionId.entries.size - normalizedConfig.hiddenSections.size
+    }
 
     LazyColumn(
         modifier = modifier
@@ -78,37 +105,65 @@ fun OverviewScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item(key = "hero", contentType = "hero") {
-            OverviewHeroCard(overview = overview)
-        }
-
-        item(key = "gauges", contentType = "gauges") {
-            OverviewTelemetryCard(
-                overview = overview,
-                lastUpdatedMillis = lastUpdatedMillis,
-                onNavigateToHardware = onNavigateToHardware,
-                onNavigateToBatteryStorage = onNavigateToBatteryStorage
-            )
-        }
-
-        item(key = "access_status", contentType = "access_status") {
-            OverviewAccessAndExportSection(
-                rootSummary = overview.rootSummary,
-                rootTone = overview.rootTone,
-                shizukuSummary = overview.shizukuSummary,
-                shizukuTone = overview.shizukuTone,
-                onNavigateToAccess = onNavigateToAccess,
-                isExportingReport = isExportingReport,
-                onExportReportPdf = onExportReportPdf
-            )
-        }
-
-        item(key = "overview_specs", contentType = "overview_specs") {
-            OverviewSummaryCard(
-                overview = overview,
-                chargingStatus = chargingStatus,
-                onCopy = onCopy
-            )
+        itemsIndexed(
+            items = displayedSections,
+            key = { _, section -> section.name },
+            contentType = { _, section -> section.name }
+        ) { index, section ->
+            val isVisible = section !in normalizedConfig.hiddenSections
+            DraggableVerticalCardSlot(
+                itemKey = "overview_${section.name.lowercase()}",
+                label = section.label,
+                index = normalizedConfig.sectionOrder.indexOf(section).coerceAtLeast(0),
+                itemCount = normalizedConfig.sectionOrder.size,
+                isEditMode = isEditMode,
+                isVisible = isVisible,
+                canHide = visibleSectionCount > 1,
+                onToggleVisibility = {
+                    onUpdateCustomization(normalizedConfig.toggleSectionVisible(section))
+                },
+                onEnterEditMode = onEnterEditMode,
+                onMove = { from, to ->
+                    onUpdateCustomization(normalizedConfig.moveSection(from, to))
+                },
+                spacingDp = 16.dp,
+                modifier = Modifier.animateItem()
+            ) {
+                when (section) {
+                    OverviewSectionId.HERO -> OverviewHeroCard(overview = overview)
+                    OverviewSectionId.TELEMETRY -> OverviewTelemetryCard(
+                        overview = overview,
+                        cpu = snapshot.hardware.cpu,
+                        config = normalizedConfig,
+                        lastUpdatedMillis = lastUpdatedMillis,
+                        isEditMode = isEditMode,
+                        onEnterEditMode = onEnterEditMode,
+                        onMoveGauge = { from, to ->
+                            onUpdateCustomization(normalizedConfig.moveGauge(from, to))
+                        },
+                        onToggleGauge = { gauge ->
+                            onUpdateCustomization(normalizedConfig.toggleGaugeVisible(gauge))
+                        },
+                        onNavigateToHardware = onNavigateToHardware,
+                        onNavigateToBatteryStorage = onNavigateToBatteryStorage
+                    )
+                    OverviewSectionId.ACCESS_AND_TOOLS -> OverviewAccessAndExportSection(
+                        rootSummary = overview.rootSummary,
+                        rootTone = overview.rootTone,
+                        shizukuSummary = overview.shizukuSummary,
+                        shizukuTone = overview.shizukuTone,
+                        onNavigateToAccess = onNavigateToAccess,
+                        onNavigateToApps = onNavigateToApps,
+                        isExportingReport = isExportingReport,
+                        onExportReportPdf = onExportReportPdf
+                    )
+                    OverviewSectionId.SUMMARY -> OverviewSummaryCard(
+                        overview = overview,
+                        chargingStatus = chargingStatus,
+                        onCopy = onCopy
+                    )
+                }
+            }
         }
 
         item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }
@@ -199,47 +254,124 @@ private fun OverviewHeroCard(overview: OverviewInfo) {
 @Composable
 private fun OverviewTelemetryCard(
     overview: OverviewInfo,
+    cpu: CpuInfo,
+    config: OverviewCustomizationConfig,
     lastUpdatedMillis: Long,
+    isEditMode: Boolean,
+    onEnterEditMode: () -> Unit,
+    onMoveGauge: (from: Int, to: Int) -> Unit,
+    onToggleGauge: (OverviewGaugeId) -> Unit,
     onNavigateToHardware: () -> Unit,
     onNavigateToBatteryStorage: () -> Unit
 ) {
-    DiagnosticCard {
+    val displayedGauges = remember(config, isEditMode) {
+        if (isEditMode) {
+            config.gaugeOrder
+        } else {
+            config.gaugeOrder.filter { it in config.visibleGauges }.ifEmpty { listOf(OverviewGaugeId.RAM) }
+        }
+    }
+    DiagnosticCard(modifier = Modifier.testTag("overview_telemetry_card")) {
         SectionHeader(
             title = "Live Telemetry",
-            subtitle = "Updated ${FormatUtils.formatTimestamp(lastUpdatedMillis)}"
+            subtitle = if (isEditMode) {
+                "Drag gauges left/right or tap to show/hide"
+            } else {
+                "Updated ${FormatUtils.formatTimestamp(lastUpdatedMillis)}"
+            }
         )
         Spacer(modifier = Modifier.height(14.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            GaugeTile(
-                title = "RAM",
-                progress = overview.ramUsagePercent / 100f,
-                centerLabel = "${overview.ramUsagePercent}%",
-                centerSubLabel = FormatUtils.formatBytesBinary(overview.totalRamBytes),
-                accentColor = MaterialTheme.colorScheme.primary,
-                onClick = onNavigateToHardware,
-                testTag = "overview_ram_gauge"
-            )
-            GaugeTile(
-                title = "Storage",
-                progress = overview.internalStoragePercent / 100f,
-                centerLabel = "${overview.internalStoragePercent}%",
-                centerSubLabel = FormatUtils.formatStorageDecimal(overview.internalStorageTotalBytes),
-                accentColor = MaterialTheme.colorScheme.secondary,
-                onClick = onNavigateToBatteryStorage,
-                testTag = "overview_storage_gauge"
-            )
-            GaugeTile(
-                title = "Battery",
-                progress = (overview.batteryPercent ?: 0) / 100f,
-                centerLabel = overview.batteryPercent?.let { "$it%" } ?: "N/A",
-                centerSubLabel = if (overview.isCharging) "Charging" else "Battery",
-                accentColor = MaterialTheme.colorScheme.tertiary,
-                onClick = onNavigateToBatteryStorage,
-                testTag = "overview_battery_gauge"
-            )
+            displayedGauges.forEachIndexed { index, gauge ->
+                val isVisible = gauge in config.visibleGauges
+                val onGaugeClick: () -> Unit = if (isEditMode) {
+                    { onToggleGauge(gauge) }
+                } else {
+                    when (gauge) {
+                        OverviewGaugeId.RAM, OverviewGaugeId.CPU -> onNavigateToHardware
+                        OverviewGaugeId.STORAGE, OverviewGaugeId.BATTERY -> onNavigateToBatteryStorage
+                    }
+                }
+                DraggableHorizontalItemBox(
+                    itemKey = "gauge_${gauge.name}",
+                    index = config.gaugeOrder.indexOf(gauge).coerceAtLeast(0),
+                    itemCount = config.gaugeOrder.size,
+                    isEditMode = isEditMode,
+                    onEnterEditMode = onEnterEditMode,
+                    onMove = onMoveGauge,
+                    spacingDp = 4.dp,
+                    wobbleDegrees = 1.2f,
+                    cornerRadius = 16.dp,
+                    modifier = Modifier
+                        .weight(1f)
+                        .alpha(if (isEditMode && !isVisible) 0.45f else 1f)
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                        when (gauge) {
+                            OverviewGaugeId.RAM -> GaugeTile(
+                                title = "RAM",
+                                progress = overview.ramUsagePercent / 100f,
+                                centerLabel = "${overview.ramUsagePercent}%",
+                                centerSubLabel = FormatUtils.formatBytesBinary(overview.totalRamBytes),
+                                accentColor = MaterialTheme.colorScheme.primary,
+                                onClick = onGaugeClick,
+                                testTag = "overview_ram_gauge"
+                            )
+                            OverviewGaugeId.STORAGE -> GaugeTile(
+                                title = "Storage",
+                                progress = overview.internalStoragePercent / 100f,
+                                centerLabel = "${overview.internalStoragePercent}%",
+                                centerSubLabel = FormatUtils.formatStorageDecimal(overview.internalStorageTotalBytes),
+                                accentColor = MaterialTheme.colorScheme.secondary,
+                                onClick = onGaugeClick,
+                                testTag = "overview_storage_gauge"
+                            )
+                            OverviewGaugeId.BATTERY -> GaugeTile(
+                                title = "Battery",
+                                progress = (overview.batteryPercent ?: 0) / 100f,
+                                centerLabel = overview.batteryPercent?.let { "$it%" } ?: "N/A",
+                                centerSubLabel = if (overview.isCharging) "Charging" else "Battery",
+                                accentColor = MaterialTheme.colorScheme.tertiary,
+                                onClick = onGaugeClick,
+                                testTag = "overview_battery_gauge"
+                            )
+                            OverviewGaugeId.CPU -> {
+                                val peakCurrent = cpu.coreFrequencies.mapNotNull { it.currentKHz }.maxOrNull()
+                                val peakMax = cpu.coreFrequencies.mapNotNull { it.maxKHz }.maxOrNull()
+                                val ratio = if (peakCurrent != null && peakMax != null && peakMax > 0L) {
+                                    (peakCurrent.toFloat() / peakMax.toFloat()).coerceIn(0f, 1f)
+                                } else {
+                                    0f
+                                }
+                                GaugeTile(
+                                    title = "CPU",
+                                    progress = ratio,
+                                    centerLabel = peakCurrent?.let { FormatUtils.formatFrequencyKHz(it) } ?: "N/A",
+                                    centerSubLabel = "${cpu.coreCount} Cores",
+                                    accentColor = MaterialTheme.colorScheme.primary,
+                                    onClick = onGaugeClick,
+                                    testTag = "overview_cpu_gauge"
+                                )
+                            }
+                        }
+                        if (isEditMode) {
+                            Icon(
+                                imageVector = if (isVisible) Icons.Filled.CheckCircle else Icons.Filled.AddCircleOutline,
+                                contentDescription = if (isVisible) "Hide ${gauge.label}" else "Show ${gauge.label}",
+                                tint = if (isVisible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(4.dp)
+                                    .size(18.dp)
+                                    .testTag("customize_gauge_${gauge.name.lowercase()}")
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -251,6 +383,7 @@ private fun OverviewAccessAndExportSection(
     shizukuSummary: String,
     shizukuTone: StatusTone,
     onNavigateToAccess: () -> Unit,
+    onNavigateToApps: () -> Unit,
     isExportingReport: Boolean,
     onExportReportPdf: () -> Unit
 ) {
@@ -284,6 +417,58 @@ private fun OverviewAccessAndExportSection(
                     .weight(1f)
                     .testTag("overview_shizuku_card")
             )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.large)
+                .clickable(onClick = onNavigateToApps)
+                .minimumInteractiveComponentSize()
+                .testTag("overview_apps_analyzer_card"),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            ),
+            border = amoledCardBorder()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 15.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Apps,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            text = stringResource(R.string.screen_apps_analyzer),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Inspect APK certificates, permissions, extract APKs & manage apps",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = stringResource(R.string.screen_apps_analyzer),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         Spacer(modifier = Modifier.height(12.dp))
         Card(
@@ -394,7 +579,7 @@ private fun OverviewSummaryCard(
             SpecRow("Shizuku Status", overview.shizukuSummary, tone = overview.shizukuTone)
         )
     }
-    DiagnosticCard {
+    DiagnosticCard(modifier = Modifier.testTag("overview_summary_card")) {
         SectionHeader(
             title = "Device Summary",
             subtitle = "Tap any value to copy",
@@ -468,7 +653,7 @@ private fun GaugeTile(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 4.dp)
+            .padding(horizontal = 4.dp, vertical = 4.dp)
             .testTag(testTag),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -477,7 +662,7 @@ private fun GaugeTile(
             centerLabel = centerLabel,
             centerSubLabel = centerSubLabel,
             accentColor = accentColor,
-            size = 86.dp,
+            size = 78.dp,
             strokeWidth = 8.dp
         )
         Spacer(modifier = Modifier.height(6.dp))

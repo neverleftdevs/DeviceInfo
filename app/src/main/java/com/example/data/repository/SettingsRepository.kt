@@ -8,6 +8,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AppSettings
+import com.example.model.OverviewCustomizationConfig
+import com.example.model.OverviewGaugeId
+import com.example.model.OverviewSectionId
 import com.example.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -22,15 +25,70 @@ class SettingsRepository(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
+        val AUTO_INSTALL_SHIZUKU = booleanPreferencesKey("auto_install_updates_shizuku")
+        val OVERVIEW_SECTION_ORDER = stringPreferencesKey("overview_section_order")
+        val OVERVIEW_HIDDEN_SECTIONS = stringPreferencesKey("overview_hidden_sections")
+        val OVERVIEW_GAUGE_ORDER = stringPreferencesKey("overview_gauge_order")
+        val OVERVIEW_VISIBLE_GAUGES = stringPreferencesKey("overview_visible_gauges")
+        val BOTTOM_NAV_ORDER = stringPreferencesKey("bottom_nav_order")
+        val HARDWARE_TAB_ORDER = stringPreferencesKey("hardware_tab_order")
+        val POWER_TAB_ORDER = stringPreferencesKey("power_tab_order")
+        val ACCESS_CARD_ORDER = stringPreferencesKey("access_card_order")
+        val SYSTEM_CATEGORY_ORDER = stringPreferencesKey("system_category_order")
     }
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
         val themeName = prefs[Keys.THEME_MODE] ?: ThemeMode.SYSTEM.name
         val themeMode = runCatching { ThemeMode.valueOf(themeName) }.getOrDefault(ThemeMode.SYSTEM)
+
+        val defaultCustomization = OverviewCustomizationConfig()
+        val parsedOrder = prefs[Keys.OVERVIEW_SECTION_ORDER]
+            ?.split(',')
+            ?.mapNotNull { name -> runCatching { OverviewSectionId.valueOf(name.trim()) }.getOrNull() }
+            ?.takeIf { it.isNotEmpty() }
+            ?: defaultCustomization.sectionOrder
+
+        val parsedHidden = prefs[Keys.OVERVIEW_HIDDEN_SECTIONS]
+            ?.split(',')
+            ?.filter { it.isNotBlank() }
+            ?.mapNotNull { name -> runCatching { OverviewSectionId.valueOf(name.trim()) }.getOrNull() }
+            ?.toSet()
+            ?: defaultCustomization.hiddenSections
+
+        val parsedGaugeOrder = prefs[Keys.OVERVIEW_GAUGE_ORDER]
+            ?.split(',')
+            ?.mapNotNull { name -> runCatching { OverviewGaugeId.valueOf(name.trim()) }.getOrNull() }
+            ?.takeIf { it.isNotEmpty() }
+            ?: defaultCustomization.gaugeOrder
+
+        val parsedGauges = prefs[Keys.OVERVIEW_VISIBLE_GAUGES]
+            ?.split(',')
+            ?.filter { it.isNotBlank() }
+            ?.mapNotNull { name -> runCatching { OverviewGaugeId.valueOf(name.trim()) }.getOrNull() }
+            ?.toSet()
+            ?.takeIf { it.isNotEmpty() }
+            ?: defaultCustomization.visibleGauges
+
+        fun parseStringOrder(key: Preferences.Key<String>, fallback: List<String>): List<String> =
+            prefs[key]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }
+                ?: fallback
+
         AppSettings(
             themeMode = themeMode,
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: true,
-            autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: false
+            autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: false,
+            autoInstallUpdatesWithShizuku = prefs[Keys.AUTO_INSTALL_SHIZUKU] ?: false,
+            overviewCustomization = OverviewCustomizationConfig(
+                sectionOrder = parsedOrder,
+                hiddenSections = parsedHidden,
+                gaugeOrder = parsedGaugeOrder,
+                visibleGauges = parsedGauges,
+                bottomNavOrder = parseStringOrder(Keys.BOTTOM_NAV_ORDER, defaultCustomization.bottomNavOrder),
+                hardwareTabOrder = parseStringOrder(Keys.HARDWARE_TAB_ORDER, defaultCustomization.hardwareTabOrder),
+                powerTabOrder = parseStringOrder(Keys.POWER_TAB_ORDER, defaultCustomization.powerTabOrder),
+                accessCardOrder = parseStringOrder(Keys.ACCESS_CARD_ORDER, defaultCustomization.accessCardOrder),
+                systemCategoryOrder = parseStringOrder(Keys.SYSTEM_CATEGORY_ORDER, defaultCustomization.systemCategoryOrder)
+            ).normalized()
         )
     }
 
@@ -44,5 +102,28 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAutoCheckUpdates(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.AUTO_CHECK_UPDATES] = enabled }
+    }
+
+    suspend fun setAutoInstallUpdatesWithShizuku(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.AUTO_INSTALL_SHIZUKU] = enabled }
+    }
+
+    suspend fun setOverviewCustomization(config: OverviewCustomizationConfig) {
+        val normalized = config.normalized()
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.OVERVIEW_SECTION_ORDER] = normalized.sectionOrder.joinToString(",") { it.name }
+            prefs[Keys.OVERVIEW_HIDDEN_SECTIONS] = normalized.hiddenSections.joinToString(",") { it.name }
+            prefs[Keys.OVERVIEW_GAUGE_ORDER] = normalized.gaugeOrder.joinToString(",") { it.name }
+            prefs[Keys.OVERVIEW_VISIBLE_GAUGES] = normalized.visibleGauges.joinToString(",") { it.name }
+            prefs[Keys.BOTTOM_NAV_ORDER] = normalized.bottomNavOrder.joinToString(",")
+            prefs[Keys.HARDWARE_TAB_ORDER] = normalized.hardwareTabOrder.joinToString(",")
+            prefs[Keys.POWER_TAB_ORDER] = normalized.powerTabOrder.joinToString(",")
+            prefs[Keys.ACCESS_CARD_ORDER] = normalized.accessCardOrder.joinToString(",")
+            prefs[Keys.SYSTEM_CATEGORY_ORDER] = normalized.systemCategoryOrder.joinToString(",")
+        }
+    }
+
+    suspend fun resetOverviewCustomization() {
+        setOverviewCustomization(OverviewCustomizationConfig())
     }
 }

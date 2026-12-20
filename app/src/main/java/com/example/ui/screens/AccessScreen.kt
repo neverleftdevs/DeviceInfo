@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Info
@@ -37,12 +38,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.model.AccessInfo
+import com.example.model.OverviewCustomizationConfig
 import com.example.model.RootStatusInfo
 import com.example.model.ShizukuConnectionState
 import com.example.model.ShizukuStatusInfo
 import com.example.model.SpecRow
 import com.example.model.StatusTone
 import com.example.ui.components.DiagnosticCard
+import com.example.ui.components.DraggableVerticalCardSlot
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
@@ -61,9 +64,19 @@ fun AccessScreen(
     onOpenShizukuApp: (String) -> Unit,
     onOpenUsbDebuggingSettings: () -> Unit,
     onCopy: (String, String) -> Unit,
+    isEditMode: Boolean = false,
+    onEnterEditMode: () -> Unit = {},
+    accessCardOrder: List<String> = OverviewCustomizationConfig.DEFAULT_ACCESS_CARD_ORDER,
+    onReorderAccessCard: (from: Int, to: Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var showRootConfirmDialog by rememberSaveable { mutableStateOf(false) }
+
+    val orderedCards = remember(accessCardOrder) {
+        val merged = accessCardOrder.filter { it in OverviewCustomizationConfig.DEFAULT_ACCESS_CARD_ORDER }.toMutableList()
+        OverviewCustomizationConfig.DEFAULT_ACCESS_CARD_ORDER.forEach { if (it !in merged) merged.add(it) }
+        merged
+    }
 
     if (showRootConfirmDialog) {
         AlertDialog(
@@ -101,37 +114,52 @@ fun AccessScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item(key = "root_card", contentType = "root_card") {
-            RootStatusCard(
-                root = access.root,
-                isVerifying = isVerifyingRoot,
-                onRequestVerify = { showRootConfirmDialog = true },
-                onCopy = onCopy
-            )
-        }
-
-        item(key = "shizuku_card", contentType = "shizuku_card") {
-            ShizukuStatusCard(
-                shizuku = access.shizuku,
-                onRequestPermission = onRequestShizukuPermission,
-                onReconnect = onReconnectShizuku,
-                onOpenShizukuApp = onOpenShizukuApp,
-                onCopy = onCopy
-            )
-        }
-
-        item(key = "adb_card", contentType = "adb_card") {
-            AdbStatusCard(
-                adb = access.adb,
-                onCopy = onCopy
-            )
-        }
-
-        item(key = "usb_debugging_guide_card", contentType = "usb_debugging_guide_card") {
-            UsbDebuggingGuideCard(
-                adb = access.adb,
-                onOpenUsbDebuggingSettings = onOpenUsbDebuggingSettings
-            )
+        itemsIndexed(
+            items = orderedCards,
+            key = { _, id -> id },
+            contentType = { _, id -> id }
+        ) { index, cardId ->
+            val label = when (cardId) {
+                "root_card" -> "Root Status"
+                "shizuku_card" -> "Shizuku Status"
+                "adb_card" -> "ADB Status"
+                else -> "USB Debugging Guide"
+            }
+            DraggableVerticalCardSlot(
+                itemKey = "access_$cardId",
+                label = label,
+                index = index,
+                itemCount = orderedCards.size,
+                isEditMode = isEditMode,
+                onEnterEditMode = onEnterEditMode,
+                onMove = onReorderAccessCard,
+                spacingDp = 16.dp,
+                modifier = Modifier.animateItem()
+            ) {
+                when (cardId) {
+                    "root_card" -> RootStatusCard(
+                        root = access.root,
+                        isVerifying = isVerifyingRoot,
+                        onRequestVerify = { showRootConfirmDialog = true },
+                        onCopy = onCopy
+                    )
+                    "shizuku_card" -> ShizukuStatusCard(
+                        shizuku = access.shizuku,
+                        onRequestPermission = onRequestShizukuPermission,
+                        onReconnect = onReconnectShizuku,
+                        onOpenShizukuApp = onOpenShizukuApp,
+                        onCopy = onCopy
+                    )
+                    "adb_card" -> AdbStatusCard(
+                        adb = access.adb,
+                        onCopy = onCopy
+                    )
+                    else -> UsbDebuggingGuideCard(
+                        adb = access.adb,
+                        onOpenUsbDebuggingSettings = onOpenUsbDebuggingSettings
+                    )
+                }
+            }
         }
 
         item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }

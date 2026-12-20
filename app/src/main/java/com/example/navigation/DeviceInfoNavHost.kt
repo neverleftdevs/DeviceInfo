@@ -1,9 +1,15 @@
 package com.example.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,13 +18,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.PhoneAndroid
@@ -28,15 +38,19 @@ import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.DeveloperBoard
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -45,7 +59,9 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
@@ -54,13 +70,24 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -77,16 +104,22 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
+import com.example.data.apps.AppAnalyzerRepository
+import com.example.data.shizuku.LiveShizukuPrivilegeBridge
 import com.example.data.shizuku.ShizukuMonitor
 import com.example.model.BatteryInfo
 import com.example.model.ConnectivityInfo
 import com.example.model.DeviceDiagnosticsSnapshot
 import com.example.model.DiagnosticsUiState
+import com.example.model.OverviewCustomizationConfig
+import com.example.model.ShizukuConnectionState
 import com.example.model.StorageInfo
 import com.example.report.DeviceReportNaming
 import com.example.report.PdfExportUiState
+import com.example.ui.components.DraggableHorizontalItemBox
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AccessScreen
+import com.example.ui.screens.AppAnalyzerScreen
 import com.example.ui.screens.BatteryStorageScreen
 import com.example.ui.screens.HardwareScreen
 import com.example.ui.screens.OverviewScreen
@@ -98,6 +131,7 @@ import com.example.ui.theme.LocalIsAmoledTheme
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.ClipboardUtils
 import com.example.util.SettingsNavigator
+import com.example.viewmodel.AppAnalyzerViewModel
 import com.example.viewmodel.DeviceInfoViewModel
 import com.example.viewmodel.SettingsViewModel
 import com.example.viewmodel.UpdateViewModel
@@ -115,6 +149,7 @@ object DeviceInfoRoutes {
     const val SETTINGS = "settings"
     const val UPDATES = "updates"
     const val ABOUT = "about"
+    const val APPS = "apps"
 }
 
 data class MainNavDestination(
@@ -169,7 +204,8 @@ fun DeviceInfoApp(
     widthSizeClass: WindowWidthSizeClass,
     deviceInfoViewModel: DeviceInfoViewModel,
     settingsViewModel: SettingsViewModel,
-    updateViewModel: UpdateViewModel
+    updateViewModel: UpdateViewModel,
+    appAnalyzerViewModel: AppAnalyzerViewModel? = null
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -178,6 +214,20 @@ fun DeviceInfoApp(
     val isRefreshing by deviceInfoViewModel.isRefreshing.collectAsStateWithLifecycle()
     val autoCheckUpdates by remember(settingsViewModel) {
         settingsViewModel.settings.map { it.autoCheckUpdates }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false)
+    val autoInstallWithShizuku by remember(settingsViewModel) {
+        settingsViewModel.settings.map { it.autoInstallUpdatesWithShizuku }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false)
+    val overviewCustomization by remember(settingsViewModel) {
+        settingsViewModel.settings.map { it.overviewCustomization }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = OverviewCustomizationConfig())
+    val shizukuConnected by remember(deviceInfoViewModel) {
+        deviceInfoViewModel.uiState
+            .map { state ->
+                (state as? DiagnosticsUiState.Ready)?.snapshot?.access?.shizuku?.state ==
+                    ShizukuConnectionState.CONNECTED
+            }
+            .distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
     val hasUpdateBadge by updateViewModel.hasUpdateBadge.collectAsStateWithLifecycle()
 
@@ -270,9 +320,21 @@ fun DeviceInfoApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Non-intrusive startup update check if enabled in Settings
-    LaunchedEffect(autoCheckUpdates) {
-        updateViewModel.checkOnStartupIfEnabled(autoCheckUpdates)
+    // Non-intrusive startup update check (and optional Shizuku auto-install) if enabled in Settings
+    LaunchedEffect(autoCheckUpdates, autoInstallWithShizuku, shizukuConnected) {
+        updateViewModel.checkOnStartupIfEnabled(
+            autoCheckEnabled = autoCheckUpdates,
+            autoInstallWithShizuku = autoInstallWithShizuku,
+            shizukuConnected = shizukuConnected
+        )
+    }
+
+    // If an update is already available when Shizuku connects or auto-install is toggled on, trigger auto-install
+    LaunchedEffect(autoInstallWithShizuku, shizukuConnected) {
+        updateViewModel.tryAutoInstallIfAvailable(
+            autoInstallWithShizuku = autoInstallWithShizuku,
+            shizukuConnected = shizukuConnected
+        )
     }
 
     val onCopy: (String, String) -> Unit = remember(context, snackbarHostState) {
@@ -286,13 +348,24 @@ fun DeviceInfoApp(
     }
 
     val reducedMotion = rememberReducedMotionEnabled()
-    val mainTabOrder = remember {
-        mainDestinations.mapIndexed { index, destination -> destination.route to index }.toMap()
+    val normalizedCustomization = remember(overviewCustomization) { overviewCustomization.normalized() }
+    val destinationByRoute = remember { mainDestinations.associateBy { it.route } }
+    val orderedDestinations = remember(normalizedCustomization.bottomNavOrder) {
+        normalizedCustomization.bottomNavOrder.mapNotNull { destinationByRoute[it] }
+    }
+    val mainTabOrder = remember(orderedDestinations) {
+        orderedDestinations.mapIndexed { index, destination -> destination.route to index }.toMap()
     }
 
-    val activeMainDestination = mainDestinations.firstOrNull { it.route == currentRoute }
+    val activeMainDestination = orderedDestinations.firstOrNull { it.route == currentRoute }
     val showPrimaryChrome = activeMainDestination != null
     val useNavigationRail = widthSizeClass != WindowWidthSizeClass.Compact
+
+    var isEditMode by rememberSaveable { mutableStateOf(false) }
+
+    BackHandler(enabled = showPrimaryChrome && isEditMode) {
+        isEditMode = false
+    }
 
     val navigateToMainTab: (String) -> Unit = remember(navController) {
         { route ->
@@ -323,7 +396,16 @@ fun DeviceInfoApp(
         { deviceInfoViewModel.refresh(forceRefreshStatic = true) }
     }
     val onOpenSettings: () -> Unit = remember(navController) {
-        { navController.navigate(DeviceInfoRoutes.SETTINGS) }
+        {
+            isEditMode = false
+            navController.navigate(DeviceInfoRoutes.SETTINGS)
+        }
+    }
+    val onOpenAppsAnalyzer: () -> Unit = remember(navController) {
+        {
+            isEditMode = false
+            navController.navigate(DeviceInfoRoutes.APPS)
+        }
     }
     val onNavigateBack: () -> Unit = remember(navController) {
         { navController.popBackStack() }
@@ -336,19 +418,56 @@ fun DeviceInfoApp(
             }
         }
     }
+    val onToggleEditMode: () -> Unit = remember {
+        { isEditMode = !isEditMode }
+    }
+    val onEnterEditMode: () -> Unit = remember {
+        { isEditMode = true }
+    }
+    val onResetLayout: () -> Unit = remember(settingsViewModel, snackbarHostState) {
+        {
+            settingsViewModel.resetOverviewCustomization()
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar("Restored default layout")
+            }
+        }
+    }
+    val resolvedAppAnalyzerViewModel = appAnalyzerViewModel ?: remember(context) {
+        AppAnalyzerViewModel(
+            AppAnalyzerRepository(
+                context.applicationContext,
+                LiveShizukuPrivilegeBridge(context.applicationContext)
+            )
+        )
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             if (activeMainDestination != null) {
-                DeviceInfoPrimaryTopBar(
-                    title = activeMainDestination.title,
-                    isRefreshing = isRefreshing,
-                    hasUpdateBadge = hasUpdateBadge,
-                    onRefresh = onRefresh,
-                    onOpenSettings = onOpenSettings
-                )
+                Column {
+                    DeviceInfoPrimaryTopBar(
+                        title = activeMainDestination.title,
+                        isRefreshing = isRefreshing,
+                        hasUpdateBadge = hasUpdateBadge,
+                        onRefresh = onRefresh,
+                        onOpenSettings = onOpenSettings,
+                        isCustomizeMode = isEditMode,
+                        onToggleCustomize = onToggleEditMode
+                    )
+                    AnimatedVisibility(
+                        visible = isEditMode,
+                        enter = expandVertically(),
+                        exit = shrinkVertically()
+                    ) {
+                        EditModeBanner(
+                            onReset = onResetLayout,
+                            onDone = { isEditMode = false }
+                        )
+                    }
+                }
             }
         },
         bottomBar = {
@@ -361,35 +480,58 @@ fun DeviceInfoApp(
                         )
                     }
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.testTag("main_bottom_navigation_bar")
                     ) {
-                    mainDestinations.forEach { dest ->
-                        val selected = currentRoute == dest.route
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { navigateToMainTab(dest.route) },
-                            icon = {
-                                Icon(
-                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                    contentDescription = dest.title
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = dest.navLabel,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 10.sp,
-                                        lineHeight = 11.5.sp
-                                    ),
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            modifier = Modifier.testTag("nav_tab_${dest.route}")
-                        )
+                        orderedDestinations.forEachIndexed { index, dest ->
+                            val selected = currentRoute == dest.route
+                            DraggableHorizontalItemBox(
+                                itemKey = "nav_${dest.route}",
+                                index = index,
+                                itemCount = orderedDestinations.size,
+                                isEditMode = isEditMode,
+                                onEnterEditMode = onEnterEditMode,
+                                onMove = { from, to ->
+                                    settingsViewModel.setOverviewCustomization(
+                                        normalizedCustomization.moveBottomNav(from, to)
+                                    )
+                                },
+                                spacingDp = 0.dp,
+                                wobbleDegrees = 1.4f,
+                                cornerRadius = 18.dp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 2.dp, vertical = 2.dp)
+                                    .testTag("nav_drag_slot_${dest.route}")
+                            ) {
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = { navigateToMainTab(dest.route) },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                                contentDescription = dest.title
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = dest.navLabel,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontSize = 10.sp,
+                                                    lineHeight = 11.5.sp
+                                                ),
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("nav_tab_${dest.route}")
+                                    )
+                                }
+                            }
+                        }
                     }
-                }
                 }
             }
         }
@@ -400,31 +542,82 @@ fun DeviceInfoApp(
                 .padding(innerPadding)
         ) {
             if (showPrimaryChrome && useNavigationRail) {
+                val haptics = LocalHapticFeedback.current
                 NavigationRail(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxHeight()
                 ) {
                     Spacer(modifier = Modifier.height(12.dp))
-                    mainDestinations.forEach { dest ->
+                    orderedDestinations.forEachIndexed { index, dest ->
                         val selected = currentRoute == dest.route
-                        NavigationRailItem(
-                            selected = selected,
-                            onClick = { navigateToMainTab(dest.route) },
-                            icon = {
-                                Icon(
-                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                    contentDescription = dest.title
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = dest.navLabel.replace("\n", " "),
-                                    maxLines = 2,
-                                    textAlign = TextAlign.Center
-                                )
-                            },
-                            modifier = Modifier.testTag("rail_tab_${dest.route}")
-                        )
+                        val latestIdx by rememberUpdatedState(index)
+                        val latestCount by rememberUpdatedState(orderedDestinations.size)
+                        val latestConfig by rememberUpdatedState(normalizedCustomization)
+                        var railHeightPx by remember { mutableIntStateOf(0) }
+                        var railDragY by remember { mutableFloatStateOf(0f) }
+                        Box(
+                            modifier = Modifier
+                                .onSizeChanged { railHeightPx = it.height }
+                                .graphicsLayer { translationY = railDragY }
+                                .pointerInput(dest.route, isEditMode) {
+                                    if (isEditMode) {
+                                        detectVerticalDragGestures(
+                                            onDragStart = {
+                                                railDragY = 0f
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            },
+                                            onVerticalDrag = { change, amount ->
+                                                change.consume()
+                                                railDragY += amount
+                                                val h = (railHeightPx.takeIf { it > 0 } ?: 110).toFloat()
+                                                val cur = latestIdx
+                                                if (railDragY > h * 0.52f && cur < latestCount - 1) {
+                                                    settingsViewModel.setOverviewCustomization(
+                                                        latestConfig.moveBottomNav(cur, cur + 1)
+                                                    )
+                                                    railDragY -= h
+                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                } else if (railDragY < -h * 0.52f && cur > 0) {
+                                                    settingsViewModel.setOverviewCustomization(
+                                                        latestConfig.moveBottomNav(cur, cur - 1)
+                                                    )
+                                                    railDragY += h
+                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                            },
+                                            onDragEnd = { railDragY = 0f },
+                                            onDragCancel = { railDragY = 0f }
+                                        )
+                                    } else {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = {
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                onEnterEditMode()
+                                            },
+                                            onDrag = { _, _ -> }
+                                        )
+                                    }
+                                }
+                        ) {
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { navigateToMainTab(dest.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = dest.title
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = dest.navLabel.replace("\n", " "),
+                                        maxLines = 2,
+                                        textAlign = TextAlign.Center
+                                    )
+                                },
+                                modifier = Modifier.testTag("rail_tab_${dest.route}")
+                            )
+                        }
                     }
                 }
             }
@@ -503,7 +696,12 @@ fun DeviceInfoApp(
                                 onNavigateToHardware = onNavigateToHardware,
                                 onNavigateToBatteryStorage = onNavigateToBatteryStorage,
                                 isExportingReport = pdfExportState != PdfExportUiState.Idle,
-                                onExportReportPdf = onExportReportPdf
+                                onExportReportPdf = onExportReportPdf,
+                                onNavigateToApps = onOpenAppsAnalyzer,
+                                customization = normalizedCustomization,
+                                isEditMode = isEditMode,
+                                onEnterEditMode = onEnterEditMode,
+                                onUpdateCustomization = { settingsViewModel.setOverviewCustomization(it) }
                             )
                         }
                     }
@@ -516,7 +714,15 @@ fun DeviceInfoApp(
                         ) { hardware ->
                             HardwareScreen(
                                 hardware = hardware,
-                                onCopy = onCopy
+                                onCopy = onCopy,
+                                isEditMode = isEditMode,
+                                onEnterEditMode = onEnterEditMode,
+                                hardwareTabOrder = normalizedCustomization.hardwareTabOrder,
+                                onReorderHardwareTab = { from, to ->
+                                    settingsViewModel.setOverviewCustomization(
+                                        normalizedCustomization.moveHardwareTab(from, to)
+                                    )
+                                }
                             )
                         }
                     }
@@ -529,7 +735,16 @@ fun DeviceInfoApp(
                         ) { system ->
                             SystemScreen(
                                 system = system,
-                                onCopy = onCopy
+                                onCopy = onCopy,
+                                onOpenAppsAnalyzer = onOpenAppsAnalyzer,
+                                isEditMode = isEditMode,
+                                onEnterEditMode = onEnterEditMode,
+                                systemCategoryOrder = normalizedCustomization.systemCategoryOrder,
+                                onReorderSystemCategory = { from, to ->
+                                    settingsViewModel.setOverviewCustomization(
+                                        normalizedCustomization.moveSystemCategory(from, to)
+                                    )
+                                }
                             )
                         }
                     }
@@ -594,7 +809,15 @@ fun DeviceInfoApp(
                                         }
                                     }
                                 },
-                                onCopy = onCopy
+                                onCopy = onCopy,
+                                isEditMode = isEditMode,
+                                onEnterEditMode = onEnterEditMode,
+                                accessCardOrder = normalizedCustomization.accessCardOrder,
+                                onReorderAccessCard = { from, to ->
+                                    settingsViewModel.setOverviewCustomization(
+                                        normalizedCustomization.moveAccessCard(from, to)
+                                    )
+                                }
                             )
                         }
                     }
@@ -615,7 +838,15 @@ fun DeviceInfoApp(
                                 battery = slice.battery,
                                 storage = slice.storage,
                                 connectivity = slice.connectivity,
-                                onCopy = onCopy
+                                onCopy = onCopy,
+                                isEditMode = isEditMode,
+                                onEnterEditMode = onEnterEditMode,
+                                powerTabOrder = normalizedCustomization.powerTabOrder,
+                                onReorderPowerTab = { from, to ->
+                                    settingsViewModel.setOverviewCustomization(
+                                        normalizedCustomization.movePowerTab(from, to)
+                                    )
+                                }
                             )
                         }
                     }
@@ -640,7 +871,9 @@ fun DeviceInfoApp(
                             onBack = onNavigateBack,
                             isExportingReport = pdfExportState != PdfExportUiState.Idle,
                             onExportReportPdf = onExportReportPdf,
-                            onLinkOpenFailed = onLinkOpenFailed
+                            onLinkOpenFailed = onLinkOpenFailed,
+                            isShizukuConnected = shizukuConnected,
+                            onToggleAutoInstallShizuku = { settingsViewModel.setAutoInstallUpdatesWithShizuku(it) }
                         )
                     }
 
@@ -648,10 +881,25 @@ fun DeviceInfoApp(
                         val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
                         UpdateScreen(
                             uiState = updateState,
-                            onCheckForUpdates = { updateViewModel.checkForUpdates(silent = false) },
-                            onDownloadAndVerify = { updateViewModel.downloadAndVerify(it) },
+                            onCheckForUpdates = {
+                                updateViewModel.checkForUpdates(
+                                    silent = false,
+                                    autoInstallWithShizuku = autoInstallWithShizuku,
+                                    shizukuConnected = shizukuConnected
+                                )
+                            },
+                            onDownloadAndVerify = { release ->
+                                updateViewModel.downloadAndVerify(
+                                    release = release,
+                                    installWithShizukuWhenVerified = autoInstallWithShizuku && shizukuConnected
+                                )
+                            },
                             onRefreshInstallPermission = { updateViewModel.refreshInstallPermission(context) },
-                            onBack = onNavigateBack
+                            onBack = onNavigateBack,
+                            shizukuConnected = shizukuConnected,
+                            onInstallViaShizuku = { release, apkPath ->
+                                updateViewModel.installVerifiedApkViaShizuku(release, apkPath)
+                            }
                         )
                     }
 
@@ -660,6 +908,15 @@ fun DeviceInfoApp(
                             onCopy = onCopy,
                             onBack = onNavigateBack,
                             onLinkOpenFailed = onLinkOpenFailed
+                        )
+                    }
+
+                    composable(DeviceInfoRoutes.APPS) {
+                        AppAnalyzerScreen(
+                            viewModel = resolvedAppAnalyzerViewModel,
+                            onCopy = onCopy,
+                            onShowMessage = onLinkOpenFailed,
+                            onBack = onNavigateBack
                         )
                     }
                 }
@@ -780,7 +1037,9 @@ internal fun DeviceInfoPrimaryTopBar(
     isRefreshing: Boolean,
     hasUpdateBadge: Boolean,
     onRefresh: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    isCustomizeMode: Boolean = false,
+    onToggleCustomize: () -> Unit = {}
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
 
@@ -798,6 +1057,31 @@ internal fun DeviceInfoPrimaryTopBar(
             }
         },
         actions = {
+            if (isCustomizeMode) {
+                FilledTonalIconButton(
+                    onClick = onToggleCustomize,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ),
+                    modifier = Modifier.testTag("topbar_customize_toggle")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = stringResource(R.string.action_customize_done)
+                    )
+                }
+            } else {
+                IconButton(
+                    onClick = onToggleCustomize,
+                    modifier = Modifier.testTag("topbar_customize_toggle")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Tune,
+                        contentDescription = stringResource(R.string.action_customize)
+                    )
+                }
+            }
             IconButton(
                 onClick = onRefresh,
                 enabled = !isRefreshing,
@@ -837,4 +1121,65 @@ internal fun DeviceInfoPrimaryTopBar(
             containerColor = MaterialTheme.colorScheme.surface
         )
     )
+}
+
+@Composable
+private fun EditModeBanner(
+    onReset: () -> Unit,
+    onDone: () -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("edit_mode_banner")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Tune,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.edit_mode_hint),
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    onClick = onReset,
+                    modifier = Modifier.testTag("edit_mode_reset_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.RestartAlt,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(stringResource(R.string.action_reset_layout))
+                }
+                TextButton(
+                    onClick = onDone,
+                    modifier = Modifier.testTag("edit_mode_done_button")
+                ) {
+                    Text("Done")
+                }
+            }
+        }
+    }
 }

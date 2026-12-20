@@ -88,6 +88,18 @@ fun StatusColorsFor(tone: StatusTone): Triple<Color, Color, Color> {
 }
 
 @Composable
+private fun statusAccentColor(tone: StatusTone): Color {
+    val colors = LocalStatusColors.current
+    return when (tone) {
+        StatusTone.POSITIVE -> colors.positive
+        StatusTone.INFO -> colors.info
+        StatusTone.WARNING -> colors.warning
+        StatusTone.CRITICAL -> colors.critical
+        StatusTone.NEUTRAL -> colors.neutral
+    }
+}
+
+@Composable
 fun SectionHeader(
     title: String,
     subtitle: String? = null,
@@ -228,7 +240,7 @@ fun SpecRowItem(
     showDivider: Boolean = true
 ) {
     val valueColor = if (row.tone != null) {
-        StatusColorsFor(row.tone).first
+        statusAccentColor(row.tone)
     } else {
         MaterialTheme.colorScheme.onSurface
     }

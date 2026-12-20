@@ -97,6 +97,8 @@ fun SettingsScreen(
     isExportingReport: Boolean = false,
     onExportReportPdf: () -> Unit = {},
     onLinkOpenFailed: (String) -> Unit = {},
+    isShizukuConnected: Boolean = false,
+    onToggleAutoInstallShizuku: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -327,6 +329,43 @@ fun SettingsScreen(
                             checked = settings.autoCheckUpdates,
                             onCheckedChange = onToggleAutoCheckUpdates,
                             modifier = Modifier.testTag("auto_check_updates_switch")
+                        )
+                    }
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_auto_install_shizuku),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (isShizukuConnected) {
+                                    stringResource(R.string.settings_auto_install_shizuku_desc)
+                                } else {
+                                    stringResource(R.string.settings_auto_install_shizuku_inactive)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = settings.autoInstallUpdatesWithShizuku,
+                            onCheckedChange = onToggleAutoInstallShizuku,
+                            modifier = Modifier.testTag("auto_install_shizuku_switch")
                         )
                     }
                 }

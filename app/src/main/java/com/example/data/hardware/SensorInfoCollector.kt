@@ -11,6 +11,8 @@ class SensorInfoCollector(private val context: Context) {
     @Volatile
     private var cachedSensors: List<SensorDetail>? = null
 
+    internal fun peekCached(): List<SensorDetail>? = cachedSensors
+
     fun collect(forceRefresh: Boolean = false): List<SensorDetail> {
         if (!forceRefresh) {
             cachedSensors?.let { return it }

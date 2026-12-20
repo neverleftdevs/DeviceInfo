@@ -11,7 +11,6 @@ import com.example.model.ReleaseInfo
 import com.example.model.Sha256Source
 import com.example.util.VersionComparator
 import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -72,7 +71,7 @@ class UpdateRepository internal constructor(
         .client(okHttpClient)
         .addConverterFactory(
             MoshiConverterFactory.create(
-                Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
+                Moshi.Builder().build()
             )
         )
         .build()
@@ -292,6 +291,8 @@ class UpdateRepository internal constructor(
                     targetFile.outputStream().buffered().use { output ->
                         val buffer = ByteArray(16 * 1024)
                         var downloaded = 0L
+                        var lastReportedPercent = -1
+                        var lastReportedBytes = 0L
                         var read = input.read(buffer)
                         while (read != -1) {
                             output.write(buffer, 0, read)
@@ -299,8 +300,24 @@ class UpdateRepository internal constructor(
                             val fraction = if (totalBytes > 0L) {
                                 (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
                             } else 0f
-                            onProgress(downloaded, totalBytes, fraction)
+                            val percent = (fraction * 100f).toInt()
+                            val shouldReport = if (totalBytes > 0L) {
+                                percent != lastReportedPercent || downloaded >= totalBytes
+                            } else {
+                                downloaded - lastReportedBytes >= 131_072L || lastReportedBytes == 0L
+                            }
+                            if (shouldReport) {
+                                lastReportedPercent = percent
+                                lastReportedBytes = downloaded
+                                onProgress(downloaded, totalBytes, fraction)
+                            }
                             read = input.read(buffer)
+                        }
+                        if (downloaded != lastReportedBytes) {
+                            val finalFraction = if (totalBytes > 0L) {
+                                (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+                            } else 1f
+                            onProgress(downloaded, totalBytes, finalFraction)
                         }
                     }
                 }

@@ -20,6 +20,7 @@ import com.example.model.DiagnosticsUiState
 import com.example.navigation.DeviceInfoApp
 import com.example.ui.components.DeviceInfoSplitSplashOverlay
 import com.example.ui.theme.DeviceInfoTheme
+import com.example.viewmodel.AppAnalyzerViewModel
 import com.example.viewmodel.DeviceInfoViewModel
 import com.example.viewmodel.SettingsViewModel
 import com.example.viewmodel.UpdateViewModel
@@ -43,8 +44,15 @@ class MainActivity : ComponentActivity() {
         )[DeviceInfoViewModel::class.java]
         val updateViewModel = ViewModelProvider(
             this,
-            UpdateViewModel.factory(container.updateRepository)
+            UpdateViewModel.factory(
+                repository = container.updateRepository,
+                shizukuBridge = container.shizukuPrivilegeBridge
+            )
         )[UpdateViewModel::class.java]
+        val appAnalyzerViewModel = ViewModelProvider(
+            this,
+            AppAnalyzerViewModel.factory(container.appAnalyzerRepository)
+        )[AppAnalyzerViewModel::class.java]
 
         val isColdLaunch = savedInstanceState == null
         splashScreen.setKeepOnScreenCondition {
@@ -75,7 +83,8 @@ class MainActivity : ComponentActivity() {
                         widthSizeClass = windowSizeClass.widthSizeClass,
                         deviceInfoViewModel = deviceInfoViewModel,
                         settingsViewModel = settingsViewModel,
-                        updateViewModel = updateViewModel
+                        updateViewModel = updateViewModel,
+                        appAnalyzerViewModel = appAnalyzerViewModel
                     )
 
                     if (showSplashOverlay) {
