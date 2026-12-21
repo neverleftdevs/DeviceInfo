@@ -51,6 +51,10 @@ class SettingsViewModel(
         viewModelScope.launch { repository.setCopyMode(mode) }
     }
 
+    fun markVersionSeen(versionCode: Long, versionName: String) {
+        viewModelScope.launch { repository.markVersionSeen(versionCode, versionName) }
+    }
+
     fun setOverviewCustomization(config: OverviewCustomizationConfig) {
         viewModelScope.launch { repository.setOverviewCustomization(config) }
     }

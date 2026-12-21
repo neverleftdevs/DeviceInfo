@@ -103,6 +103,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.BuildConfig
 import com.example.R
 import com.example.data.apps.AppAnalyzerRepository
 import com.example.data.shizuku.LiveShizukuPrivilegeBridge
@@ -120,6 +121,9 @@ import com.example.report.PdfExportUiState
 import com.example.ui.components.DraggableHorizontalItemBox
 import com.example.ui.components.ExpressiveMorphRefreshButton
 import com.example.ui.components.LocalCopyMode
+import com.example.ui.components.ProvideEditModeWobble
+import com.example.ui.components.UpiSupportDialog
+import com.example.ui.components.WhatsNewChangelogDialog
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AccessScreen
 import com.example.ui.screens.AppAnalyzerScreen
@@ -134,6 +138,7 @@ import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.LocalIsAmoledTheme
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.ClipboardUtils
+import com.example.util.InstalledAppVersionReader
 import com.example.util.SettingsNavigator
 import com.example.viewmodel.AppAnalyzerViewModel
 import com.example.viewmodel.DeviceInfoViewModel
@@ -212,7 +217,8 @@ fun DeviceInfoApp(
     settingsViewModel: SettingsViewModel,
     updateViewModel: UpdateViewModel,
     appAnalyzerViewModel: AppAnalyzerViewModel? = null,
-    speedTestViewModel: SpeedTestViewModel? = null
+    speedTestViewModel: SpeedTestViewModel? = null,
+    enableAutoReleasePopup: Boolean = false
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -240,11 +246,50 @@ fun DeviceInfoApp(
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
     val hasUpdateBadge by updateViewModel.hasUpdateBadge.collectAsStateWithLifecycle()
+    val hasLoadedSettings by settingsViewModel.hasLoadedSettings.collectAsStateWithLifecycle()
+    val lastSeenVersion by remember(settingsViewModel) {
+        settingsViewModel.settings
+            .map { it.lastSeenVersionCode to it.lastSeenVersionName }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        initialValue = settingsViewModel.settings.value.let {
+            it.lastSeenVersionCode to it.lastSeenVersionName
+        }
+    )
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val installedVersion = remember(context) { InstalledAppVersionReader.read(context) }
+    val currentVersionCode = remember(installedVersion) {
+        installedVersion.versionCode.takeIf { it > 0L } ?: BuildConfig.VERSION_CODE.toLong()
+    }
+    val currentVersionName = remember(installedVersion) {
+        installedVersion.versionName.takeIf { it != "Unknown" && it.isNotBlank() } ?: BuildConfig.VERSION_NAME
+    }
+
+    var releaseFlowStage by rememberSaveable { mutableStateOf(ReleaseFlowStage.NONE) }
+    var releaseFlowPreviousVersion by rememberSaveable { mutableStateOf<String?>(null) }
+    var hasEvaluatedReleasePopup by rememberSaveable { mutableStateOf(false) }
+    var showManualChangelogDialog by rememberSaveable { mutableStateOf(false) }
+    var showManualSupportDialog by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(enableAutoReleasePopup, hasLoadedSettings, currentVersionCode, currentVersionName) {
+        if (enableAutoReleasePopup && hasLoadedSettings && !hasEvaluatedReleasePopup) {
+            hasEvaluatedReleasePopup = true
+            val (lastSeenCode, prevName) = lastSeenVersion
+            if (lastSeenCode < currentVersionCode) {
+                releaseFlowPreviousVersion = prevName
+                releaseFlowStage = ReleaseFlowStage.CHANGELOG
+                updateViewModel.loadChangelog(
+                    previousVersionName = prevName,
+                    currentVersionName = currentVersionName,
+                    showAllWhenEmptyPrevious = false
+                )
+            }
+        }
+    }
 
     val createPdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(DeviceReportNaming.REPORT_MIME_TYPE)
@@ -464,6 +509,7 @@ fun DeviceInfoApp(
     }
 
     CompositionLocalProvider(LocalCopyMode provides copyMode) {
+        ProvideEditModeWobble(isEditMode = isEditMode) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -898,7 +944,16 @@ fun DeviceInfoApp(
                             onLinkOpenFailed = onLinkOpenFailed,
                             isShizukuConnected = shizukuConnected,
                             onToggleAutoInstallShizuku = { settingsViewModel.setAutoInstallUpdatesWithShizuku(it) },
-                            onSelectCopyMode = { settingsViewModel.setCopyMode(it) }
+                            onSelectCopyMode = { settingsViewModel.setCopyMode(it) },
+                            onOpenChangelog = {
+                                showManualChangelogDialog = true
+                                updateViewModel.loadChangelog(
+                                    previousVersionName = null,
+                                    currentVersionName = currentVersionName,
+                                    showAllWhenEmptyPrevious = true
+                                )
+                            },
+                            onOpenSupport = { showManualSupportDialog = true }
                         )
                     }
 
@@ -932,7 +987,16 @@ fun DeviceInfoApp(
                         AboutScreen(
                             onCopy = onCopy,
                             onBack = onNavigateBack,
-                            onLinkOpenFailed = onLinkOpenFailed
+                            onLinkOpenFailed = onLinkOpenFailed,
+                            onOpenChangelog = {
+                                showManualChangelogDialog = true
+                                updateViewModel.loadChangelog(
+                                    previousVersionName = null,
+                                    currentVersionName = currentVersionName,
+                                    showAllWhenEmptyPrevious = true
+                                )
+                            },
+                            onOpenSupport = { showManualSupportDialog = true }
                         )
                     }
 
@@ -963,7 +1027,93 @@ fun DeviceInfoApp(
             }
         }
         }
+        }
     }
+
+    when (releaseFlowStage) {
+        ReleaseFlowStage.CHANGELOG -> {
+            val changelogState by updateViewModel.changelogState.collectAsStateWithLifecycle()
+            WhatsNewChangelogDialog(
+                state = changelogState,
+                currentVersionName = currentVersionName,
+                previousVersionName = releaseFlowPreviousVersion,
+                isReleaseFlow = true,
+                onRetry = {
+                    updateViewModel.loadChangelog(
+                        previousVersionName = releaseFlowPreviousVersion,
+                        currentVersionName = currentVersionName,
+                        showAllWhenEmptyPrevious = false
+                    )
+                },
+                onPrimaryAction = {
+                    settingsViewModel.markVersionSeen(currentVersionCode, currentVersionName)
+                    releaseFlowStage = ReleaseFlowStage.SUPPORT
+                },
+                onDismiss = {
+                    settingsViewModel.markVersionSeen(currentVersionCode, currentVersionName)
+                    releaseFlowStage = ReleaseFlowStage.NONE
+                },
+                onLinkOpenFailed = onLinkOpenFailed
+            )
+        }
+        ReleaseFlowStage.SUPPORT -> {
+            UpiSupportDialog(
+                isReleaseFlow = true,
+                onDismiss = {
+                    settingsViewModel.markVersionSeen(currentVersionCode, currentVersionName)
+                    releaseFlowStage = ReleaseFlowStage.NONE
+                },
+                onCopiedUpiId = {
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(context.getString(R.string.support_copied_upi))
+                    }
+                },
+                onFeedback = onLinkOpenFailed
+            )
+        }
+        ReleaseFlowStage.NONE -> Unit
+    }
+
+    if (showManualChangelogDialog) {
+        val changelogState by updateViewModel.changelogState.collectAsStateWithLifecycle()
+        WhatsNewChangelogDialog(
+            state = changelogState,
+            currentVersionName = currentVersionName,
+            previousVersionName = null,
+            isReleaseFlow = false,
+            onRetry = {
+                updateViewModel.loadChangelog(
+                    previousVersionName = null,
+                    currentVersionName = currentVersionName,
+                    showAllWhenEmptyPrevious = true
+                )
+            },
+            onPrimaryAction = { showManualChangelogDialog = false },
+            onDismiss = { showManualChangelogDialog = false },
+            onLinkOpenFailed = onLinkOpenFailed
+        )
+    }
+
+    if (showManualSupportDialog) {
+        UpiSupportDialog(
+            isReleaseFlow = false,
+            onDismiss = { showManualSupportDialog = false },
+            onCopiedUpiId = {
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(context.getString(R.string.support_copied_upi))
+                }
+            },
+            onFeedback = onLinkOpenFailed
+        )
+    }
+}
+
+private enum class ReleaseFlowStage {
+    NONE,
+    CHANGELOG,
+    SUPPORT
 }
 
 @Immutable

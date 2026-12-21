@@ -76,4 +76,37 @@
     <string name="export_report_success">Saved report: %1$s</string>
     <string name="export_report_cancelled">PDF export cancelled</string>
     <string name="export_report_failed">Failed to export PDF report: %1$s</string>
+
+    <!-- Support & Changelog -->
+    <string name="support_title">Support DeviceInfo</string>
+    <string name="support_subtitle">Jahanzeb | neverleftdevs</string>
+    <string name="support_message">If DeviceInfo helps you inspect and understand your Android device, you can support ongoing development via UPI.</string>
+    <string name="support_upi_id">6006029540@fam</string>
+    <string name="support_scan_qr_hint">Scan this QR with any UPI app (GPay, PhonePe, Paytm, BHIM, FamPay)</string>
+    <string name="support_qr_cd">UPI QR code for Jahanzeb | neverleftdevs</string>
+    <string name="support_copy_upi">Copy UPI ID</string>
+    <string name="support_copied_upi">Copied UPI ID</string>
+    <string name="support_open_upi">Open UPI App</string>
+    <string name="support_open_upi_amount">Open UPI App · ₹%1$d</string>
+    <string name="support_amount_label">Optional amount (INR)</string>
+    <string name="support_amount_custom">Custom</string>
+    <string name="support_amount_custom_hint">Enter amount in ₹</string>
+    <string name="support_maybe_later">Maybe later</string>
+    <string name="support_close">Close</string>
+    <string name="support_row_title">Support Development (UPI)</string>
+    <string name="support_row_desc">QR code, copy UPI ID &amp; open UPI app · 6006029540@fam</string>
+
+    <string name="changelog_title">What\'s New</string>
+    <string name="changelog_welcome_title">Welcome to DeviceInfo</string>
+    <string name="changelog_loading">Loading release notes from GitHub…</string>
+    <string name="changelog_fallback_notice">Showing offline release summary. Connect to view full GitHub release notes.</string>
+    <string name="changelog_retry">Retry</string>
+    <string name="changelog_view_github">View on GitHub</string>
+    <string name="changelog_continue">Continue</string>
+    <string name="changelog_done">Got it</string>
+    <string name="changelog_row_title">Changelog &amp; What\'s New</string>
+    <string name="changelog_row_desc">View release notes from GitHub Releases</string>
+    <string name="about_support_section">Support &amp; Changelog</string>
+    <string name="about_support_section_desc">Optional UPI support and release notes</string>
+    <string name="about_show_qr">Show QR</string>
 </resources>

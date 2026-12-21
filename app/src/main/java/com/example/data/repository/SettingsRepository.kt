@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AppSettings
@@ -28,6 +29,8 @@ class SettingsRepository(private val context: Context) {
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val AUTO_INSTALL_SHIZUKU = booleanPreferencesKey("auto_install_updates_shizuku")
         val COPY_MODE = stringPreferencesKey("copy_mode")
+        val LAST_SEEN_VERSION_CODE = longPreferencesKey("last_seen_version_code")
+        val LAST_SEEN_VERSION_NAME = stringPreferencesKey("last_seen_version_name")
         val OVERVIEW_SECTION_ORDER = stringPreferencesKey("overview_section_order")
         val OVERVIEW_HIDDEN_SECTIONS = stringPreferencesKey("overview_hidden_sections")
         val OVERVIEW_GAUGE_ORDER = stringPreferencesKey("overview_gauge_order")
@@ -83,6 +86,8 @@ class SettingsRepository(private val context: Context) {
             autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: false,
             autoInstallUpdatesWithShizuku = prefs[Keys.AUTO_INSTALL_SHIZUKU] ?: false,
             copyMode = copyMode,
+            lastSeenVersionCode = prefs[Keys.LAST_SEEN_VERSION_CODE] ?: 0L,
+            lastSeenVersionName = prefs[Keys.LAST_SEEN_VERSION_NAME]?.takeIf { it.isNotBlank() },
             overviewCustomization = OverviewCustomizationConfig(
                 sectionOrder = parsedOrder,
                 hiddenSections = parsedHidden,
@@ -115,6 +120,13 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setCopyMode(mode: CopyMode) {
         context.settingsDataStore.edit { it[Keys.COPY_MODE] = mode.name }
+    }
+
+    suspend fun markVersionSeen(versionCode: Long, versionName: String) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.LAST_SEEN_VERSION_CODE] = versionCode
+            prefs[Keys.LAST_SEEN_VERSION_NAME] = versionName.trim()
+        }
     }
 
     suspend fun setOverviewCustomization(config: OverviewCustomizationConfig) {

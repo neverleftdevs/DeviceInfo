@@ -8,6 +8,7 @@ import com.example.BuildConfig
 import com.example.data.repository.UpdateRepository
 import com.example.data.shizuku.ShizukuPrivilegeBridge
 import com.example.data.update.ApkInstaller
+import com.example.model.ChangelogUiState
 import com.example.model.ReleaseInfo
 import com.example.model.UpdateUiState
 import com.example.util.VersionComparator
@@ -27,6 +28,9 @@ class UpdateViewModel(
 
     private val _hasUpdateBadge = MutableStateFlow(false)
     val hasUpdateBadge: StateFlow<Boolean> = _hasUpdateBadge.asStateFlow()
+
+    private val _changelogState = MutableStateFlow<ChangelogUiState>(ChangelogUiState.Idle)
+    val changelogState: StateFlow<ChangelogUiState> = _changelogState.asStateFlow()
 
     private var hasCheckedOnStartup = false
     private var hasAutoInstalledTag: String? = null
@@ -218,6 +222,45 @@ class UpdateViewModel(
         if (current is UpdateUiState.ReadyToInstall) {
             _uiState.value = current.copy(
                 canRequestInstall = ApkInstaller.canRequestPackageInstalls(context)
+            )
+        }
+    }
+
+    fun loadChangelog(
+        previousVersionName: String? = null,
+        currentVersionName: String = BuildConfig.VERSION_NAME,
+        showAllWhenEmptyPrevious: Boolean = false
+    ) {
+        viewModelScope.launch {
+            _changelogState.value = ChangelogUiState.Loading
+            val result = repository.fetchChangelogEntries(
+                previousVersionName = previousVersionName,
+                currentVersionName = currentVersionName,
+                showAllWhenEmptyPrevious = showAllWhenEmptyPrevious
+            )
+            result.fold(
+                onSuccess = { entries ->
+                    if (entries.isNotEmpty()) {
+                        _changelogState.value = ChangelogUiState.Loaded(
+                            entries = entries,
+                            isFallback = false
+                        )
+                    } else {
+                        _changelogState.value = ChangelogUiState.Loaded(
+                            entries = UpdateRepository.fallbackChangelogForVersion(currentVersionName),
+                            isFallback = true,
+                            noticeMessage = "No GitHub release notes found for this version range yet. Showing built-in summary."
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _changelogState.value = ChangelogUiState.Loaded(
+                        entries = UpdateRepository.fallbackChangelogForVersion(currentVersionName),
+                        isFallback = true,
+                        noticeMessage = error.message
+                            ?: "Showing offline release summary. Connect to view full GitHub release notes."
+                    )
+                }
             )
         }
     }

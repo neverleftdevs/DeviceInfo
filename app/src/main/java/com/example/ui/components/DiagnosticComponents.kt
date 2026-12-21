@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
@@ -69,6 +68,11 @@ import com.example.ui.theme.LocalStatusColors
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.ui.theme.MonoValueStyle
 import com.example.ui.theme.rememberReducedMotionEnabled
+
+private val IconContainerShape12 = RoundedCornerShape(12.dp)
+private val IconContainerShape14 = RoundedCornerShape(14.dp)
+private val SpecRowClipShape = RoundedCornerShape(10.dp)
+private val StatusPillShape = RoundedCornerShape(50)
 
 @Composable
 fun amoledCardBorder(alpha: Float = 0.7f): BorderStroke? =
@@ -123,7 +127,7 @@ fun SectionHeader(
         ) {
             if (icon != null) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = IconContainerShape12,
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier.size(36.dp)
                 ) {
@@ -179,7 +183,7 @@ fun StatusPill(
 
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(50),
+        shape = StatusPillShape,
         color = container
     ) {
         Row(
@@ -300,7 +304,7 @@ fun SpecRowItem(
     val clickableModifier = if (clickHandler != null) {
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(SpecRowClipShape)
             .clickable(onClick = clickHandler)
             .minimumInteractiveComponentSize()
             .padding(vertical = 8.dp, horizontal = 4.dp)
@@ -399,7 +403,7 @@ fun ExpandableDiagnosticCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = IconContainerShape14,
                         color = MaterialTheme.colorScheme.primaryContainer,
                         modifier = Modifier.size(40.dp)
                     ) {
@@ -478,29 +482,37 @@ fun CircularMetricGauge(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.size(size)) {
-            val strokePx = strokeWidth.toPx()
-            val inset = strokePx / 2f
-            val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
-            drawArc(
-                color = trackColor,
-                startAngle = 135f,
-                sweepAngle = 270f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = strokePx, cap = StrokeCap.Round)
-            )
-            drawArc(
-                color = accentColor,
-                startAngle = 135f,
-                sweepAngle = 270f * animatedProgressState.value,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(width = strokePx, cap = StrokeCap.Round)
-            )
-        }
+        Spacer(
+            modifier = Modifier
+                .size(size)
+                .drawWithCache {
+                    val strokePx = strokeWidth.toPx()
+                    val inset = strokePx / 2f
+                    val topLeft = Offset(inset, inset)
+                    val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
+                    val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
+                    onDrawBehind {
+                        drawArc(
+                            color = trackColor,
+                            startAngle = 135f,
+                            sweepAngle = 270f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = stroke
+                        )
+                        drawArc(
+                            color = accentColor,
+                            startAngle = 135f,
+                            sweepAngle = 270f * animatedProgressState.value,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = stroke
+                        )
+                    }
+                }
+        )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = centerLabel,
@@ -537,19 +549,21 @@ fun ExpressiveLinearMeter(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .drawBehind {
+            .drawWithCache {
                 val corner = CornerRadius(this.size.height / 2f, this.size.height / 2f)
-                drawRoundRect(
-                    color = trackColor,
-                    cornerRadius = corner
-                )
-                val fillWidth = (this.size.width * animatedProgressState.value).coerceIn(0f, this.size.width)
-                if (fillWidth > 0f) {
+                onDrawBehind {
                     drawRoundRect(
-                        color = accentColor,
-                        size = Size(fillWidth, this.size.height),
+                        color = trackColor,
                         cornerRadius = corner
                     )
+                    val fillWidth = (this.size.width * animatedProgressState.value).coerceIn(0f, this.size.width)
+                    if (fillWidth > 0f) {
+                        drawRoundRect(
+                            color = accentColor,
+                            size = Size(fillWidth, this.size.height),
+                            cornerRadius = corner
+                        )
+                    }
                 }
             }
     )

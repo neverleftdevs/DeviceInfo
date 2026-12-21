@@ -26,8 +26,10 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,12 +45,32 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+private const val MORPH_LOBES = 8
+private const val MORPH_STEPS = 48
+
+// Precomputed unit-circle and 8-lobe wave tables to eliminate per-frame Double trig calls
+private val MORPH_COS = FloatArray(MORPH_STEPS + 1) { i ->
+    val theta = (i.toDouble() / MORPH_STEPS.toDouble()) * 2.0 * PI
+    cos(theta).toFloat()
+}
+private val MORPH_SIN = FloatArray(MORPH_STEPS + 1) { i ->
+    val theta = (i.toDouble() / MORPH_STEPS.toDouble()) * 2.0 * PI
+    sin(theta).toFloat()
+}
+private val MORPH_WAVE = FloatArray(MORPH_STEPS + 1) { i ->
+    val theta = (i.toDouble() / MORPH_STEPS.toDouble()) * 2.0 * PI
+    cos(MORPH_LOBES * theta).toFloat()
+}
+
+private val ZeroRotationState: State<Float> = mutableStateOf(0f)
+
 /**
  * Material 3 Expressive refresh toggle with parametric shape morphing:
- * - Rests as a crisp circle (subtle container on press).
- * - On tap or while refreshing, springs smoothly into an 8-lobe scalloped M3 cookie/burst
+ * - Rests as a crisp circle (zero continuous animations or per-frame recompositions).
+ * - On tap or while refreshing, springs smoothly into an 8-lobe scalloped M3 burst
  *   container that slowly rotates while the inner refresh glyph spins.
- * - Keeps a full 48.dp interactive touch target and respects reduced-motion settings.
+ * - All continuous animation reads are deferred to the graphicsLayer/draw phase so
+ *   zero recompositions happen per frame during rotation or morph impulses.
  */
 @Composable
 fun ExpressiveMorphRefreshButton(
@@ -61,21 +83,26 @@ fun ExpressiveMorphRefreshButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    // Track tap impulses so fast refreshes still show the full morph + spin animation
     var tapImpulseCount by remember { mutableIntStateOf(0) }
+    var isImpulseHighlighted by remember { mutableStateOf(false) }
     val impulseAnim = remember { Animatable(0f) }
     val spinImpulseAnim = remember { Animatable(0f) }
 
     LaunchedEffect(tapImpulseCount, reducedMotion) {
         if (tapImpulseCount == 0 || reducedMotion) return@LaunchedEffect
+        isImpulseHighlighted = true
         impulseAnim.snapTo(1f)
-        impulseAnim.animateTo(
-            targetValue = 0f,
-            animationSpec = spring(
-                dampingRatio = 0.58f,
-                stiffness = Spring.StiffnessLow
+        try {
+            impulseAnim.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = 0.58f,
+                    stiffness = Spring.StiffnessLow
+                )
             )
-        )
+        } finally {
+            isImpulseHighlighted = false
+        }
     }
 
     LaunchedEffect(tapImpulseCount, reducedMotion) {
@@ -96,7 +123,7 @@ fun ExpressiveMorphRefreshButton(
         isPressed -> 0.55f
         else -> 0f
     }
-    val baseMorph by animateFloatAsState(
+    val baseMorphState = animateFloatAsState(
         targetValue = morphTarget,
         animationSpec = if (reducedMotion) {
             tween(durationMillis = 0)
@@ -108,9 +135,8 @@ fun ExpressiveMorphRefreshButton(
         },
         label = "refresh_shape_morph"
     )
-    val morphAmount = maxOf(baseMorph, impulseAnim.value).coerceIn(0f, 1.15f)
 
-    val containerScale by animateFloatAsState(
+    val containerScaleState = animateFloatAsState(
         targetValue = when {
             reducedMotion -> 1f
             isRefreshing -> 1.06f
@@ -128,10 +154,10 @@ fun ExpressiveMorphRefreshButton(
         label = "refresh_container_scale"
     )
 
-    val containerColor by animateColorAsState(
+    val containerColorState = animateColorAsState(
         targetValue = when {
             isRefreshing -> MaterialTheme.colorScheme.primaryContainer
-            isPressed || impulseAnim.value > 0.15f -> MaterialTheme.colorScheme.secondaryContainer
+            isPressed || isImpulseHighlighted -> MaterialTheme.colorScheme.secondaryContainer
             else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0f)
         },
         animationSpec = tween(
@@ -143,7 +169,7 @@ fun ExpressiveMorphRefreshButton(
     val iconTint by animateColorAsState(
         targetValue = when {
             isRefreshing -> MaterialTheme.colorScheme.onPrimaryContainer
-            isPressed || impulseAnim.value > 0.15f -> MaterialTheme.colorScheme.onSecondaryContainer
+            isPressed || isImpulseHighlighted -> MaterialTheme.colorScheme.onSecondaryContainer
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
         animationSpec = tween(
@@ -152,11 +178,11 @@ fun ExpressiveMorphRefreshButton(
         label = "refresh_icon_tint"
     )
 
-    val continuousIconRotation: Float
-    val continuousShapeRotation: Float
+    val iconRotState: State<Float>
+    val shapeRotState: State<Float>
     if (isRefreshing && !reducedMotion) {
         val infiniteTransition = rememberInfiniteTransition(label = "refresh_active_spin")
-        val iconRot by infiniteTransition.animateFloat(
+        iconRotState = infiniteTransition.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
@@ -165,7 +191,7 @@ fun ExpressiveMorphRefreshButton(
             ),
             label = "refresh_icon_rotation"
         )
-        val shapeRot by infiniteTransition.animateFloat(
+        shapeRotState = infiniteTransition.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
@@ -174,11 +200,9 @@ fun ExpressiveMorphRefreshButton(
             ),
             label = "refresh_shape_rotation"
         )
-        continuousIconRotation = iconRot
-        continuousShapeRotation = shapeRot
     } else {
-        continuousIconRotation = 0f
-        continuousShapeRotation = 0f
+        iconRotState = ZeroRotationState
+        shapeRotState = ZeroRotationState
     }
 
     val shapePath = remember { Path() }
@@ -204,26 +228,26 @@ fun ExpressiveMorphRefreshButton(
             modifier = Modifier
                 .size(36.dp)
                 .graphicsLayer {
-                    scaleX = containerScale
-                    scaleY = containerScale
-                    rotationZ = continuousShapeRotation
+                    val scale = containerScaleState.value
+                    scaleX = scale
+                    scaleY = scale
+                    rotationZ = shapeRotState.value
                 }
         ) {
+            val containerColor = containerColorState.value
             if (containerColor.alpha > 0.01f) {
+                val morphAmount = maxOf(baseMorphState.value, impulseAnim.value).coerceIn(0f, 1.15f)
                 val cx = size.width / 2f
                 val cy = size.height / 2f
-                val baseRadius = (minOf(size.width, size.height) / 2f) * (1f - 0.11f * morphAmount.coerceAtMost(1f))
+                val baseRadius = (minOf(size.width, size.height) / 2f) *
+                    (1f - 0.11f * morphAmount.coerceAtMost(1f))
                 val lobeDepth = 0.145f * morphAmount
-                val lobes = 8
-                val steps = 64
 
                 shapePath.reset()
-                for (i in 0..steps) {
-                    val theta = (i.toDouble() / steps.toDouble()) * 2.0 * PI
-                    val wave = cos(lobes * theta)
-                    val radius = baseRadius * (1.0 + lobeDepth * wave)
-                    val x = cx + (radius * cos(theta)).toFloat()
-                    val y = cy + (radius * sin(theta)).toFloat()
+                for (i in 0..MORPH_STEPS) {
+                    val radius = baseRadius * (1f + lobeDepth * MORPH_WAVE[i])
+                    val x = cx + radius * MORPH_COS[i]
+                    val y = cy + radius * MORPH_SIN[i]
                     if (i == 0) {
                         shapePath.moveTo(x, y)
                     } else {
@@ -242,7 +266,7 @@ fun ExpressiveMorphRefreshButton(
             modifier = Modifier
                 .size(22.dp)
                 .graphicsLayer {
-                    rotationZ = if (isRefreshing) continuousIconRotation else spinImpulseAnim.value
+                    rotationZ = if (isRefreshing) iconRotState.value else spinImpulseAnim.value
                 }
         )
     }

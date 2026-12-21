@@ -25,8 +25,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PictureAsPdf
@@ -102,6 +104,8 @@ fun SettingsScreen(
     isShizukuConnected: Boolean = false,
     onToggleAutoInstallShizuku: (Boolean) -> Unit = {},
     onSelectCopyMode: (CopyMode) -> Unit = {},
+    onOpenChangelog: () -> Unit = {},
+    onOpenSupport: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -442,6 +446,28 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
+                    SettingsActionRow(
+                        icon = Icons.Outlined.AutoAwesome,
+                        title = stringResource(R.string.changelog_row_title),
+                        subtitle = stringResource(R.string.changelog_row_desc),
+                        onClick = onOpenChangelog,
+                        testTag = "settings_changelog_row"
+                    )
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
+                    SettingsActionRow(
+                        icon = Icons.Outlined.FavoriteBorder,
+                        title = stringResource(R.string.support_row_title),
+                        subtitle = stringResource(R.string.support_row_desc),
+                        onClick = onOpenSupport,
+                        testTag = "settings_support_row"
+                    )
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
                     SettingsActionRow(
                         icon = Icons.Outlined.Info,
                         title = stringResource(R.string.settings_about),

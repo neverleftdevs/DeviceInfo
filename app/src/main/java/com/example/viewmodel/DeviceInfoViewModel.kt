@@ -155,7 +155,7 @@ class DeviceInfoViewModel(
         liveRefreshJob?.cancel()
         liveRefreshJob = viewModelScope.launch {
             while (isActive) {
-                delay(8_000L)
+                delay(15_000L)
                 if (isForegroundActive &&
                     _uiState.value is DiagnosticsUiState.Ready &&
                     !_isRefreshing.value &&

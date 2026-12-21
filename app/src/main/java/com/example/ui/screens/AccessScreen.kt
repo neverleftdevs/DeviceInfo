@@ -134,7 +134,7 @@ fun AccessScreen(
                 onEnterEditMode = onEnterEditMode,
                 onMove = onReorderAccessCard,
                 spacingDp = 16.dp,
-                modifier = Modifier.animateItem()
+                modifier = if (isEditMode) Modifier.animateItem() else Modifier
             ) {
                 when (cardId) {
                     "root_card" -> RootStatusCard(

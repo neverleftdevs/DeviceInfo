@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Sensors
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,11 +48,14 @@ import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
-import com.example.ui.theme.AnimatedExpandChevron
-import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.MonoCaptionStyle
-import com.example.ui.theme.rememberReducedMotionEnabled
 import java.util.Locale
+
+private val SensorSearchShape = RoundedCornerShape(16.dp)
+private val SensorCardShape = RoundedCornerShape(16.dp)
+private val SensorToggleShape = RoundedCornerShape(10.dp)
+private val SensorDetailsShape = RoundedCornerShape(12.dp)
+private val SensorMetaChipShape = RoundedCornerShape(8.dp)
 
 @Composable
 fun SensorsHeaderCard(
@@ -96,7 +102,7 @@ fun SensorsHeaderCard(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = SensorSearchShape,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("sensor_search_input")
@@ -123,14 +129,13 @@ internal fun SensorEntryCard(
     onCopy: (String, String) -> Unit,
     itemKey: String = "${sensor.rawType}_${sensor.rawName}_${sensor.isWakeUp}"
 ) {
-    val reducedMotion = rememberReducedMotionEnabled()
     var detailsExpanded by rememberSaveable(itemKey) { mutableStateOf(false) }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("sensor_entry_card"),
-        shape = RoundedCornerShape(16.dp),
+        shape = SensorCardShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = amoledCardBorder(0.55f)
     ) {
@@ -157,12 +162,15 @@ internal fun SensorEntryCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            val powerLabel = remember(sensor.powerMa) {
+                String.format(Locale.US, "%.2f mA", sensor.powerMa)
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 SensorMetaChip(text = "v${sensor.version}")
-                SensorMetaChip(text = String.format(Locale.US, "%.2f mA", sensor.powerMa))
+                SensorMetaChip(text = powerLabel)
                 if (sensor.isWakeUp) {
                     SensorMetaChip(
                         text = "Wake-up",
@@ -176,7 +184,7 @@ internal fun SensorEntryCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(SensorToggleShape)
                     .clickable(onClick = { detailsExpanded = !detailsExpanded })
                     .minimumInteractiveComponentSize()
                     .padding(horizontal = 4.dp, vertical = 6.dp)
@@ -189,22 +197,23 @@ internal fun SensorEntryCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
-                AnimatedExpandChevron(
-                    expanded = detailsExpanded,
+                Icon(
+                    imageVector = Icons.Rounded.ExpandMore,
                     contentDescription = if (detailsExpanded) {
                         "Hide technical details for ${sensor.displayName}"
                     } else {
                         "Show technical details for ${sensor.displayName}"
                     },
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .graphicsLayer {
+                            rotationZ = if (detailsExpanded) 180f else 0f
+                        }
                 )
             }
 
-            AnimatedVisibility(
-                visible = detailsExpanded,
-                enter = DeviceInfoMotion.expandEnter(reducedMotion),
-                exit = DeviceInfoMotion.expandExit(reducedMotion)
-            ) {
+            if (detailsExpanded) {
                 val detailRows = remember(sensor) {
                     listOf(
                         SpecRow("Raw Name", sensor.rawName, isMonospace = true),
@@ -230,7 +239,7 @@ internal fun SensorEntryCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 4.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = SensorDetailsShape,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = amoledCardBorder(0.55f)
                 ) {
@@ -259,7 +268,7 @@ private fun SensorMetaChip(
     highlighted: Boolean = false
 ) {
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = SensorMetaChipShape,
         color = if (highlighted) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {

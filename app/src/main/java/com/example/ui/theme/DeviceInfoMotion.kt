@@ -48,11 +48,11 @@ import androidx.compose.ui.unit.dp
 object DeviceInfoMotion {
     const val DURATION_FAST_MS = 150
     const val DURATION_STANDARD_MS = 220
-    const val DURATION_TAB_TRANSITION_MS = 270
-    const val DURATION_MEDIUM_MS = 280
-    const val DURATION_COUNTER_MS = 320
+    const val DURATION_TAB_TRANSITION_MS = 250
+    const val DURATION_MEDIUM_MS = 260
+    const val DURATION_COUNTER_MS = 300
 
-    const val TAB_TRANSITION_ALPHA = 0.78f
+    const val TAB_TRANSITION_ALPHA = 1f
 
     val StandardEasing = FastOutSlowInEasing
     val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
@@ -167,9 +167,6 @@ object DeviceInfoMotion {
             slideInHorizontally(
                 animationSpec = tween(DURATION_TAB_TRANSITION_MS, easing = StandardEasing),
                 initialOffsetX = { fullWidth -> fullWidth * shift }
-            ) + fadeIn(
-                animationSpec = tween(DURATION_TAB_TRANSITION_MS, easing = StandardEasing),
-                initialAlpha = TAB_TRANSITION_ALPHA
             )
         }
     }
@@ -185,9 +182,6 @@ object DeviceInfoMotion {
             slideOutHorizontally(
                 animationSpec = tween(DURATION_TAB_TRANSITION_MS, easing = StandardEasing),
                 targetOffsetX = { fullWidth -> -fullWidth * shift }
-            ) + fadeOut(
-                animationSpec = tween(DURATION_TAB_TRANSITION_MS, easing = StandardEasing),
-                targetAlpha = TAB_TRANSITION_ALPHA
             )
         }
     }

@@ -10,6 +10,7 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -25,6 +26,8 @@ import com.example.viewmodel.DeviceInfoViewModel
 import com.example.viewmodel.SettingsViewModel
 import com.example.viewmodel.SpeedTestViewModel
 import com.example.viewmodel.UpdateViewModel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 class MainActivity : ComponentActivity() {
 
@@ -72,7 +75,13 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val windowSizeClass = calculateWindowSizeClass(this)
-            val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
+            val themeConfig by remember(settingsViewModel) {
+                settingsViewModel.settings
+                    .map { it.themeMode to it.dynamicColor }
+                    .distinctUntilChanged()
+            }.collectAsStateWithLifecycle(
+                initialValue = settingsViewModel.settings.value.let { it.themeMode to it.dynamicColor }
+            )
             val hasLoadedSettings by settingsViewModel.hasLoadedSettings.collectAsStateWithLifecycle()
             val isInitialDiagnosticsReady by deviceInfoViewModel.isInitialLoadComplete.collectAsStateWithLifecycle()
 
@@ -80,8 +89,8 @@ class MainActivity : ComponentActivity() {
             val isAppReady = hasLoadedSettings && isInitialDiagnosticsReady
 
             DeviceInfoTheme(
-                themeMode = settings.themeMode,
-                dynamicColor = settings.dynamicColor
+                themeMode = themeConfig.first,
+                dynamicColor = themeConfig.second
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     DeviceInfoApp(
@@ -90,7 +99,8 @@ class MainActivity : ComponentActivity() {
                         settingsViewModel = settingsViewModel,
                         updateViewModel = updateViewModel,
                         appAnalyzerViewModel = appAnalyzerViewModel,
-                        speedTestViewModel = speedTestViewModel
+                        speedTestViewModel = speedTestViewModel,
+                        enableAutoReleasePopup = !showSplashOverlay
                     )
 
                     if (showSplashOverlay) {

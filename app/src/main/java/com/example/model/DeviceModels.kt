@@ -202,6 +202,8 @@ data class AppSettings(
     val autoCheckUpdates: Boolean = false,
     val autoInstallUpdatesWithShizuku: Boolean = false,
     val copyMode: CopyMode = CopyMode.ALL,
+    val lastSeenVersionCode: Long = 0L,
+    val lastSeenVersionName: String? = null,
     val overviewCustomization: OverviewCustomizationConfig = OverviewCustomizationConfig()
 )
 
@@ -615,6 +617,28 @@ sealed interface UpdateUiState {
         val message: String,
         val releaseUrl: String? = null
     ) : UpdateUiState
+}
+
+// --- Release Changelog ---
+@Immutable
+data class ChangelogEntry(
+    val versionName: String,
+    val tagName: String,
+    val releaseName: String,
+    val publishedAt: String,
+    val body: String,
+    val htmlUrl: String
+)
+
+@Immutable
+sealed interface ChangelogUiState {
+    data object Idle : ChangelogUiState
+    data object Loading : ChangelogUiState
+    data class Loaded(
+        val entries: List<ChangelogEntry>,
+        val isFallback: Boolean = false,
+        val noticeMessage: String? = null
+    ) : ChangelogUiState
 }
 
 // --- Aggregate Dashboard State ---

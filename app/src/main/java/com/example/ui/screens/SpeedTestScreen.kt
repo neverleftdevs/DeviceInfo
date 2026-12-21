@@ -120,7 +120,7 @@ fun SpeedTestScreen(
         else -> 0.0
     }
     val targetFraction = remember(targetGaugeMbps) { mbpsToGaugeFraction(targetGaugeMbps) }
-    val animatedGaugeFraction by animateFloatAsState(
+    val animatedGaugeFractionState = animateFloatAsState(
         targetValue = targetFraction,
         animationSpec = if (reducedMotion) tween(0) else DeviceInfoMotion.meterSpring(),
         label = "speedometer_sweep"
@@ -218,7 +218,7 @@ fun SpeedTestScreen(
                                 style = Stroke(width = strokePx, cap = StrokeCap.Round)
                             )
 
-                            val activeSweep = (totalSweep * animatedGaugeFraction).coerceIn(0f, totalSweep)
+                            val activeSweep = (totalSweep * animatedGaugeFractionState.value).coerceIn(0f, totalSweep)
                             if (activeSweep > 0.5f) {
                                 drawArc(
                                     brush = Brush.sweepGradient(
@@ -577,44 +577,51 @@ private fun SpeedSparklineChart(
         1f
     )
 
+    val seriesPath = remember { Path() }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(92.dp)
         ) {
+            val gridStroke = 1.dp.toPx()
             val midY = size.height / 2f
             drawLine(
                 color = gridColor,
                 start = Offset(0f, midY),
                 end = Offset(size.width, midY),
-                strokeWidth = 1.dp.toPx()
+                strokeWidth = gridStroke
             )
             drawLine(
                 color = gridColor,
-                start = Offset(0f, size.height - 1.dp.toPx()),
-                end = Offset(size.width, size.height - 1.dp.toPx()),
-                strokeWidth = 1.dp.toPx()
+                start = Offset(0f, size.height - gridStroke),
+                end = Offset(size.width, size.height - gridStroke),
+                strokeWidth = gridStroke
             )
+
+            val seriesStroke = Stroke(
+                width = 2.5.dp.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+            val verticalPad = 4.dp.toPx()
+            val chartHeight = size.height - verticalPad * 2f
 
             fun drawSeries(points: List<Float>, color: Color) {
                 if (points.size < 2) return
-                val path = Path()
+                seriesPath.reset()
                 val stepX = size.width / (points.size - 1).coerceAtLeast(1)
                 points.forEachIndexed { idx, v ->
                     val x = idx * stepX
                     val normalized = (v / peak).coerceIn(0f, 1f)
-                    val y = size.height - normalized * (size.height - 8.dp.toPx()) - 4.dp.toPx()
-                    if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    val y = size.height - normalized * chartHeight - verticalPad
+                    if (idx == 0) seriesPath.moveTo(x, y) else seriesPath.lineTo(x, y)
                 }
                 drawPath(
-                    path = path,
+                    path = seriesPath,
                     color = color,
-                    style = Stroke(
-                        width = 2.5.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round
-                    )
+                    style = seriesStroke
                 )
             }
 

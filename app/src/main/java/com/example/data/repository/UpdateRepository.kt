@@ -7,6 +7,7 @@ import com.example.data.update.ApkSecurityVerifier
 import com.example.data.update.GitHubAssetDto
 import com.example.data.update.GitHubReleaseDto
 import com.example.data.update.GitHubReleasesApi
+import com.example.model.ChangelogEntry
 import com.example.model.ReleaseInfo
 import com.example.model.Sha256Source
 import com.example.util.VersionComparator
@@ -47,6 +48,70 @@ class UpdateRepository internal constructor(
         const val GITHUB_ORG_URL = "https://github.com/neverleftdevs"
         const val GITHUB_RELEASES_URL = "https://github.com/neverleftdevs/DeviceInfo/releases"
         private val SHA256_REGEX = Regex("\\b([a-fA-F0-9]{64})\\b")
+
+        fun filterReleasesForChangelog(
+            releases: List<GitHubReleaseDto>,
+            previousVersionName: String?,
+            currentVersionName: String,
+            showAllWhenEmptyPrevious: Boolean = false
+        ): List<ChangelogEntry> {
+            val stable = releases.filter { !it.draft && !it.prerelease }
+            if (stable.isEmpty()) return emptyList()
+
+            val normalizedPrev = previousVersionName?.trim()?.takeIf { it.isNotEmpty() }
+            val filtered = if (normalizedPrev != null &&
+                VersionComparator.compare(currentVersionName, normalizedPrev) > 0
+            ) {
+                stable.filter { dto ->
+                    VersionComparator.compare(dto.tagName, normalizedPrev) > 0 &&
+                        VersionComparator.compare(dto.tagName, currentVersionName) <= 0
+                }
+            } else if (showAllWhenEmptyPrevious) {
+                stable.take(10)
+            } else {
+                val upToCurrent = stable.filter { dto ->
+                    VersionComparator.compare(dto.tagName, currentVersionName) <= 0
+                }
+                (if (upToCurrent.isNotEmpty()) upToCurrent else stable).take(3)
+            }
+
+            return filtered
+                .sortedWith { a, b -> VersionComparator.compare(b.tagName, a.tagName) }
+                .map { dto ->
+                    ChangelogEntry(
+                        versionName = VersionComparator.normalize(dto.tagName),
+                        tagName = dto.tagName,
+                        releaseName = dto.name?.takeIf { it.isNotBlank() } ?: dto.tagName,
+                        publishedAt = dto.publishedAt.orEmpty(),
+                        body = dto.body?.trim().orEmpty().ifBlank { "No release notes provided." },
+                        htmlUrl = dto.htmlUrl.ifBlank { GITHUB_RELEASES_URL }
+                    )
+                }
+        }
+
+        fun fallbackChangelogForVersion(versionName: String): List<ChangelogEntry> {
+            val cleanVersion = VersionComparator.normalize(versionName).ifBlank { BuildConfig.VERSION_NAME }
+            val tag = "v$cleanVersion"
+            val summary = buildString {
+                appendLine("### Highlights")
+                appendLine("- Expressive Material 3 refresh button animation with spring morphing")
+                appendLine("- Primary sensor deduplication for a cleaner hardware sensor list")
+                appendLine("- Dedicated Sensors tab directly inside the Hardware tab bar")
+                appendLine("- Tap to Copy controls in Settings (Everything, Important, or None)")
+                appendLine("- Built-in Internet Speed Test for ping, jitter, download, and upload")
+                append("- What's New changelog popup and optional UPI support section")
+            }
+            return listOf(
+                ChangelogEntry(
+                    versionName = cleanVersion,
+                    tagName = tag,
+                    releaseName = "DeviceInfo $tag",
+                    publishedAt = "",
+                    body = summary,
+                    htmlUrl = GITHUB_RELEASES_URL
+                )
+            )
+        }
     }
 
     private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
@@ -95,6 +160,29 @@ class UpdateRepository internal constructor(
             Result.failure(IOException("Unable to reach GitHub. Check your internet connection and try again.", e))
         } catch (e: Throwable) {
             Result.failure(IOException("Invalid release response received from GitHub.", e))
+        }
+    }
+
+    suspend fun fetchChangelogEntries(
+        previousVersionName: String?,
+        currentVersionName: String,
+        showAllWhenEmptyPrevious: Boolean = false
+    ): Result<List<ChangelogEntry>> = withContext(ioDispatcher) {
+        try {
+            val releases = api.listReleases()
+            val entries = filterReleasesForChangelog(
+                releases = releases,
+                previousVersionName = previousVersionName,
+                currentVersionName = currentVersionName,
+                showAllWhenEmptyPrevious = showAllWhenEmptyPrevious
+            )
+            Result.success(entries)
+        } catch (e: HttpException) {
+            Result.failure(IOException("GitHub API returned HTTP ${e.code()}.", e))
+        } catch (e: IOException) {
+            Result.failure(IOException("Unable to reach GitHub releases.", e))
+        } catch (e: Throwable) {
+            Result.failure(IOException("Invalid release notes received from GitHub.", e))
         }
     }
 
