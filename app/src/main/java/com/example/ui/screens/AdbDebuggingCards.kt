@@ -262,7 +262,7 @@ private val UsbGuideSteps = listOf(
     GuideStep(
         number = 4,
         title = "Understand the RSA Authorization Prompt",
-        detail = "On first connection, Android shows \"Allow USB debugging?\" with the computer's RSA key fingerprint. Only tap Allow if you trust that computer—DeviceInfo cannot bypass or auto-approve this check."
+        detail = "On first connection, Android shows \"Allow USB debugging?\" with the computer's RSA key fingerprint. Only tap Allow if you trust that computer—Bonnet cannot bypass or auto-approve this check."
     ),
     GuideStep(
         number = 5,

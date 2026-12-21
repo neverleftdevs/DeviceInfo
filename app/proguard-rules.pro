@@ -1,4 +1,4 @@
-# DeviceInfo R8 / ProGuard rules for smooth, optimized release builds
+# Bonnet R8 / ProGuard rules for smooth, optimized release builds
 
 # Preserve line numbers for readable crash diagnostics
 -keepattributes SourceFile,LineNumberTable

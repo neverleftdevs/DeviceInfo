@@ -670,7 +670,7 @@ class InternetSpeedTester(
             .writeTimeout(15, TimeUnit.SECONDS)
             .addInterceptor { chain ->
                 val req = chain.request().newBuilder()
-                    .header("User-Agent", "DeviceInfo-Android/${BuildConfig.VERSION_NAME}")
+                    .header("User-Agent", "Bonnet-Android/${BuildConfig.VERSION_NAME}")
                     .build()
                 chain.proceed(req)
             }

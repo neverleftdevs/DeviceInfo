@@ -132,8 +132,7 @@ fun OverviewScreen(
                 onMove = { from, to ->
                     onUpdateCustomization(normalizedConfig.moveSection(from, to))
                 },
-                spacingDp = 16.dp,
-                modifier = if (isEditMode) Modifier.animateItem() else Modifier
+                spacingDp = 16.dp
             ) {
                 when (section) {
                     OverviewSectionId.HERO -> OverviewHeroCard(overview = overview)
@@ -293,31 +292,32 @@ private fun OverviewTelemetryCard(
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             displayedGauges.forEachIndexed { index, gauge ->
-                val isVisible = gauge in config.visibleGauges
-                val onGaugeClick: () -> Unit = if (isEditMode) {
-                    { onToggleGauge(gauge) }
-                } else {
-                    when (gauge) {
-                        OverviewGaugeId.RAM, OverviewGaugeId.CPU -> onNavigateToHardware
-                        OverviewGaugeId.STORAGE, OverviewGaugeId.BATTERY -> onNavigateToBatteryStorage
-                    }
-                }
-                DraggableHorizontalItemBox(
-                    itemKey = "gauge_${gauge.name}",
-                    index = config.gaugeOrder.indexOf(gauge).coerceAtLeast(0),
-                    itemCount = config.gaugeOrder.size,
-                    isEditMode = isEditMode,
-                    onEnterEditMode = onEnterEditMode,
-                    onMove = onMoveGauge,
-                    spacingDp = 4.dp,
-                    wobbleDegrees = 1.2f,
-                    cornerRadius = 16.dp,
-                    modifier = Modifier
-                        .weight(1f)
-                        .alpha(if (isEditMode && !isVisible) 0.45f else 1f)
-                ) {
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                key(gauge.name) {
+                    val isVisible = gauge in config.visibleGauges
+                    val onGaugeClick: () -> Unit = if (isEditMode) {
+                        { onToggleGauge(gauge) }
+                    } else {
                         when (gauge) {
+                            OverviewGaugeId.RAM, OverviewGaugeId.CPU -> onNavigateToHardware
+                            OverviewGaugeId.STORAGE, OverviewGaugeId.BATTERY -> onNavigateToBatteryStorage
+                        }
+                    }
+                    DraggableHorizontalItemBox(
+                        itemKey = "gauge_${gauge.name}",
+                        index = index,
+                        itemCount = displayedGauges.size,
+                        isEditMode = isEditMode,
+                        onEnterEditMode = onEnterEditMode,
+                        onMove = onMoveGauge,
+                        spacingDp = 4.dp,
+                        wobbleDegrees = 1.2f,
+                        cornerRadius = 16.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .alpha(if (isEditMode && !isVisible) 0.45f else 1f)
+                    ) {
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                            when (gauge) {
                             OverviewGaugeId.RAM -> GaugeTile(
                                 title = "RAM",
                                 progress = overview.ramUsagePercent / 100f,
@@ -391,6 +391,7 @@ private fun OverviewTelemetryCard(
             }
         }
     }
+}
 }
 
 @Composable

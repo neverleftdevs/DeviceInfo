@@ -71,7 +71,7 @@ object DeviceReportNaming {
         zoneId: ZoneId = ZoneId.systemDefault()
     ): String {
         val date = Instant.ofEpochMilli(epochMillis).atZone(zoneId).toLocalDate()
-        return "DeviceInfo_Report_${fileDateFormatter.format(date)}.pdf"
+        return "Bonnet_Report_${fileDateFormatter.format(date)}.pdf"
     }
 
     fun formatGeneratedTimestamp(

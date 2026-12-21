@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.adb.AdbInfoCollector
 import com.example.data.apps.AppAnalyzerRepository
@@ -68,6 +70,7 @@ import com.example.model.ThemeMode
 import com.example.model.UpdateUiState
 import com.example.navigation.DeviceInfoApp
 import com.example.ui.screens.AppAnalyzerScreen
+import com.example.ui.screens.HardwareScreen
 import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.UpdateScreen
@@ -535,6 +538,15 @@ class NewFeaturesVerificationTest {
         val reorderedOrder = runBlocking { settingsRepo.settingsFlow.first().overviewCustomization.bottomNavOrder }
         assertTrue(reorderedOrder.indexOf("overview") > 0)
 
+        reorderedOrder.zipWithNext().forEach { (leftRoute, rightRoute) ->
+            val leftBounds = composeTestRule.onNodeWithTag("nav_drag_slot_$leftRoute").getUnclippedBoundsInRoot()
+            val rightBounds = composeTestRule.onNodeWithTag("nav_drag_slot_$rightRoute").getUnclippedBoundsInRoot()
+            assertTrue(
+                "Expected $leftRoute (${leftBounds.right}) not to overlap $rightRoute (${rightBounds.left})",
+                leftBounds.right <= rightBounds.left + 1.dp
+            )
+        }
+
         composeTestRule.onNodeWithTag("edit_mode_reset_button").performClick()
         composeTestRule.waitForIdle()
         val resetOrder = runBlocking { settingsRepo.settingsFlow.first().overviewCustomization.bottomNavOrder }
@@ -543,6 +555,50 @@ class NewFeaturesVerificationTest {
         composeTestRule.onNodeWithTag("edit_mode_done_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("edit_mode_banner").assertDoesNotExist()
+    }
+
+    @Test
+    fun `HardwareScreen edit mode chip drag reorders cleanly without leaving overlapping tabs`() {
+        val sample = sampleSnapshot()
+        var currentOrder by mutableStateOf(OverviewCustomizationConfig.DEFAULT_HARDWARE_TAB_ORDER)
+
+        composeTestRule.setContent {
+            DeviceInfoTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
+                HardwareScreen(
+                    hardware = sample.hardware,
+                    onCopy = { _, _ -> },
+                    isEditMode = true,
+                    onEnterEditMode = {},
+                    hardwareTabOrder = currentOrder,
+                    onReorderHardwareTab = { from, to ->
+                        currentOrder = OverviewCustomizationConfig(hardwareTabOrder = currentOrder)
+                            .moveHardwareTab(from, to)
+                            .hardwareTabOrder
+                    }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("hardware_filter_all").performTouchInput {
+            swipeRight(startX = centerX, endX = centerX + 260f, durationMillis = 320)
+        }
+        composeTestRule.waitForIdle()
+
+        assertTrue("Expected ALL tab to move right: $currentOrder", currentOrder.indexOf("ALL") > 0)
+
+        currentOrder.zipWithNext().forEach { (leftTab, rightTab) ->
+            val leftBounds = composeTestRule
+                .onNodeWithTag("hardware_filter_${leftTab.lowercase()}")
+                .getUnclippedBoundsInRoot()
+            val rightBounds = composeTestRule
+                .onNodeWithTag("hardware_filter_${rightTab.lowercase()}")
+                .getUnclippedBoundsInRoot()
+            assertTrue(
+                "Expected $leftTab (${leftBounds.right}) not to overlap $rightTab (${rightBounds.left})",
+                leftBounds.right <= rightBounds.left + 1.dp
+            )
+        }
     }
 
     @Test

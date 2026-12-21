@@ -134,7 +134,7 @@ fun SettingsScreen(
             title = { Text(stringResource(R.string.settings_licenses)) },
             text = {
                 Text(
-                    "DeviceInfo is licensed under the Apache License, Version 2.0.\n\n" +
+                    "Bonnet is licensed under the Apache License, Version 2.0.\n\n" +
                         "Key Open-Source Libraries:\n" +
                         "• Jetpack Compose & Material 3 (Apache 2.0)\n" +
                         "• AndroidX Core, Lifecycle, Navigation, DataStore (Apache 2.0)\n" +
@@ -509,7 +509,7 @@ fun SettingsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "DeviceInfo v${installedVersion.versionName} (${installedVersion.versionCode})",
+                        text = "Bonnet v${installedVersion.versionName} (${installedVersion.versionCode})",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

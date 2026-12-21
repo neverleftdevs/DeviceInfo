@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -161,46 +162,48 @@ fun HardwareScreen(
                         val selectedFg = MaterialTheme.colorScheme.onSecondaryContainer
                         val unselectedFg = MaterialTheme.colorScheme.onSurfaceVariant
                         orderedFilters.forEachIndexed { index, filter ->
-                            val isSelected = selectedFilter == filter
-                            DraggableHorizontalItemBox(
-                                itemKey = "hw_tab_${filter.name}",
-                                index = index,
-                                itemCount = orderedFilters.size,
-                                isEditMode = isEditMode,
-                                onEnterEditMode = onEnterEditMode,
-                                onMove = onReorderHardwareTab,
-                                spacingDp = 4.dp,
-                                wobbleDegrees = 1.2f,
-                                cornerRadius = 14.dp
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .height(48.dp)
-                                        .clip(HardwareFilterPillShape)
-                                        .clickable(role = Role.Tab) { selectedFilter = filter }
-                                        .semantics {
-                                            selected = isSelected
-                                            role = Role.Tab
-                                        }
-                                        .testTag("hardware_filter_${filter.name.lowercase()}"),
-                                    contentAlignment = Alignment.Center
+                            key(filter.name) {
+                                val isSelected = selectedFilter == filter
+                                DraggableHorizontalItemBox(
+                                    itemKey = "hw_tab_${filter.name}",
+                                    index = index,
+                                    itemCount = orderedFilters.size,
+                                    isEditMode = isEditMode,
+                                    onEnterEditMode = onEnterEditMode,
+                                    onMove = onReorderHardwareTab,
+                                    spacingDp = 4.dp,
+                                    wobbleDegrees = 1.2f,
+                                    cornerRadius = 14.dp
                                 ) {
-                                    Surface(
-                                        shape = HardwareFilterPillShape,
-                                        color = if (isSelected) selectedBg else Color.Transparent
+                                    Box(
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .height(48.dp)
+                                            .clip(HardwareFilterPillShape)
+                                            .clickable(role = Role.Tab) { selectedFilter = filter }
+                                            .semantics {
+                                                selected = isSelected
+                                                role = Role.Tab
+                                            }
+                                            .testTag("hardware_filter_${filter.name.lowercase()}"),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Text(
-                                            text = filter.label,
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                                            ),
-                                            color = if (isSelected) selectedFg else unselectedFg,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
-                                        )
+                                        Surface(
+                                            shape = HardwareFilterPillShape,
+                                            color = if (isSelected) selectedBg else Color.Transparent
+                                        ) {
+                                            Text(
+                                                text = filter.label,
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                                ),
+                                                color = if (isSelected) selectedFg else unselectedFg,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -210,20 +213,30 @@ fun HardwareScreen(
             }
         }
 
-        sectionFilters.forEach { section ->
-            val orderIndex = orderedFilters.indexOf(section).coerceAtLeast(0)
+        val onMoveSectionCard: (Int, Int) -> Unit = { fromCardIndex, toCardIndex ->
+            val fromSection = sectionFilters.getOrNull(fromCardIndex)
+            val toSection = sectionFilters.getOrNull(toCardIndex)
+            if (fromSection != null && toSection != null && fromSection != toSection) {
+                val realFrom = orderedFilters.indexOf(fromSection)
+                val realTo = orderedFilters.indexOf(toSection)
+                if (realFrom >= 0 && realTo >= 0) {
+                    onReorderHardwareTab(realFrom, realTo)
+                }
+            }
+        }
+
+        sectionFilters.forEachIndexed { sectionIndex, section ->
             when (section) {
                 HardwareFilter.CPU -> item(key = "cpu_card", contentType = "cpu_card") {
                     DraggableVerticalCardSlot(
                         itemKey = "hw_cpu",
                         label = "CPU",
-                        index = orderIndex,
-                        itemCount = orderedFilters.size,
+                        index = sectionIndex,
+                        itemCount = sectionFilters.size,
                         isEditMode = isEditMode,
                         onEnterEditMode = onEnterEditMode,
-                        onMove = onReorderHardwareTab,
-                        spacingDp = 16.dp,
-                        modifier = if (isEditMode) Modifier.animateItem() else Modifier
+                        onMove = onMoveSectionCard,
+                        spacingDp = 16.dp
                     ) {
                         CpuSectionCard(
                             cpu = hardware.cpu,
@@ -235,13 +248,12 @@ fun HardwareScreen(
                     DraggableVerticalCardSlot(
                         itemKey = "hw_gpu",
                         label = "GPU",
-                        index = orderIndex,
-                        itemCount = orderedFilters.size,
+                        index = sectionIndex,
+                        itemCount = sectionFilters.size,
                         isEditMode = isEditMode,
                         onEnterEditMode = onEnterEditMode,
-                        onMove = onReorderHardwareTab,
-                        spacingDp = 16.dp,
-                        modifier = if (isEditMode) Modifier.animateItem() else Modifier
+                        onMove = onMoveSectionCard,
+                        spacingDp = 16.dp
                     ) {
                         GpuSectionCard(
                             gpu = hardware.gpu,
@@ -253,13 +265,12 @@ fun HardwareScreen(
                     DraggableVerticalCardSlot(
                         itemKey = "hw_ram",
                         label = "RAM",
-                        index = orderIndex,
-                        itemCount = orderedFilters.size,
+                        index = sectionIndex,
+                        itemCount = sectionFilters.size,
                         isEditMode = isEditMode,
                         onEnterEditMode = onEnterEditMode,
-                        onMove = onReorderHardwareTab,
-                        spacingDp = 16.dp,
-                        modifier = if (isEditMode) Modifier.animateItem() else Modifier
+                        onMove = onMoveSectionCard,
+                        spacingDp = 16.dp
                     ) {
                         RamSectionCard(
                             ram = hardware.ram,
@@ -271,13 +282,12 @@ fun HardwareScreen(
                     DraggableVerticalCardSlot(
                         itemKey = "hw_display",
                         label = "Display",
-                        index = orderIndex,
-                        itemCount = orderedFilters.size,
+                        index = sectionIndex,
+                        itemCount = sectionFilters.size,
                         isEditMode = isEditMode,
                         onEnterEditMode = onEnterEditMode,
-                        onMove = onReorderHardwareTab,
-                        spacingDp = 16.dp,
-                        modifier = if (isEditMode) Modifier.animateItem() else Modifier
+                        onMove = onMoveSectionCard,
+                        spacingDp = 16.dp
                     ) {
                         DisplaySectionCard(
                             display = hardware.display,
@@ -290,13 +300,12 @@ fun HardwareScreen(
                         DraggableVerticalCardSlot(
                             itemKey = "hw_sensors",
                             label = "Sensors",
-                            index = orderIndex,
-                            itemCount = orderedFilters.size,
+                            index = sectionIndex,
+                            itemCount = sectionFilters.size,
                             isEditMode = isEditMode,
                             onEnterEditMode = onEnterEditMode,
-                            onMove = onReorderHardwareTab,
-                            spacingDp = 16.dp,
-                            modifier = if (isEditMode) Modifier.animateItem() else Modifier
+                            onMove = onMoveSectionCard,
+                            spacingDp = 16.dp
                         ) {
                             SensorsHeaderCard(
                                 totalCount = deduplicatedSensors.size,

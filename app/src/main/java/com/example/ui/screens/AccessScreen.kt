@@ -85,7 +85,7 @@ fun AccessScreen(
             title = { Text("Verify Root Access?") },
             text = {
                 Text(
-                    "DeviceInfo will run a single read-only command ('su -c id') to confirm whether superuser (uid=0) access is actively granted. Your root manager may display an authorization prompt. No system files are modified."
+                    "Bonnet will run a single read-only command ('su -c id') to confirm whether superuser (uid=0) access is actively granted. Your root manager may display an authorization prompt. No system files are modified."
                 )
             },
             confirmButton = {
@@ -133,8 +133,7 @@ fun AccessScreen(
                 isEditMode = isEditMode,
                 onEnterEditMode = onEnterEditMode,
                 onMove = onReorderAccessCard,
-                spacingDp = 16.dp,
-                modifier = if (isEditMode) Modifier.animateItem() else Modifier
+                spacingDp = 16.dp
             ) {
                 when (cardId) {
                     "root_card" -> RootStatusCard(
@@ -398,7 +397,7 @@ private fun ShizukuStatusCard(
                         if (shizuku.shouldShowRationale || shizuku.lastPermissionDenied) {
                             Spacer(modifier = Modifier.height(12.dp))
                             NoticeBanner(
-                                text = "Authorization was denied or suppressed. You can tap Request Shizuku Permission again or grant DeviceInfo access directly in the Shizuku app.",
+                                text = "Authorization was denied or suppressed. You can tap Request Shizuku Permission again or grant Bonnet access directly in the Shizuku app.",
                                 tone = StatusTone.CRITICAL,
                                 icon = Icons.Outlined.Info
                             )

@@ -16,7 +16,6 @@ import com.example.model.AccessInfo
 import com.example.model.DeviceDiagnosticsSnapshot
 import com.example.model.HardwareInfo
 import com.example.model.OverviewInfo
-import com.example.model.RootDetectionState
 import com.example.model.RootStatusInfo
 import com.example.model.ShizukuConnectionState
 import com.example.model.ShizukuStatusInfo
@@ -159,11 +158,6 @@ class DeviceInfoRepository(
 
     fun mapRootTone(root: RootStatusInfo): StatusTone =
         AccessStatusToneMapper.mapRootTone(root)
-
-    fun mapRootTone(
-        state: RootDetectionState,
-        rootAccessVerified: Boolean? = null
-    ): StatusTone = AccessStatusToneMapper.mapRootTone(state, rootAccessVerified)
 
     fun mapShizukuTone(state: ShizukuConnectionState): StatusTone =
         AccessStatusToneMapper.mapShizukuTone(state)

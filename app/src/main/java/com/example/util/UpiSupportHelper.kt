@@ -12,7 +12,7 @@ object UpiSupportHelper {
     const val UPI_ID = "6006029540@fam"
     const val PAYEE_NAME = "Jahanzeb | neverleftdevs"
     const val CURRENCY = "INR"
-    const val TRANSACTION_NOTE = "Support DeviceInfo Development"
+    const val TRANSACTION_NOTE = "Support Bonnet Development"
     val PRESET_AMOUNTS_INR = listOf(49, 99, 199)
 
     data class LaunchResult(

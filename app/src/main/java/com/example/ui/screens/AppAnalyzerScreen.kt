@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.LruCache
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -785,7 +787,7 @@ private fun AppDetailInspectionView(
                     ) {
                         Icon(Icons.Outlined.DeleteOutline, null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (isSelfPackage) "Cannot Uninstall DeviceInfo" else "Uninstall / Delete App")
+                        Text(if (isSelfPackage) "Cannot Uninstall Bonnet" else "Uninstall / Delete App")
                     }
                 }
 
@@ -1105,11 +1107,11 @@ private fun drawableToScaledBitmap(drawable: Drawable, targetPx: Int): Bitmap {
             return if (existing.width == targetPx && existing.height == targetPx) {
                 existing
             } else {
-                Bitmap.createScaledBitmap(existing, targetPx, targetPx, true)
+                existing.scale(targetPx, targetPx)
             }
         }
     }
-    val bmp = Bitmap.createBitmap(targetPx, targetPx, Bitmap.Config.ARGB_8888)
+    val bmp = createBitmap(targetPx, targetPx)
     val canvas = Canvas(bmp)
     drawable.setBounds(0, 0, canvas.width, canvas.height)
     drawable.draw(canvas)

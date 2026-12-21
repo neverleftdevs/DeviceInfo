@@ -33,7 +33,7 @@ class OverviewTopBarTest {
         composeTestRule.setContent {
             DeviceInfoTheme {
                 DeviceInfoPrimaryTopBar(
-                    title = "DeviceInfo",
+                    title = "Bonnet",
                     isRefreshing = false,
                     hasUpdateBadge = false,
                     onRefresh = { refreshClicks++ },
@@ -45,7 +45,7 @@ class OverviewTopBarTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("DeviceInfo").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Bonnet").assertIsDisplayed()
         val customizeBounds = composeTestRule.onNodeWithTag("topbar_customize_toggle").assertIsDisplayed().getUnclippedBoundsInRoot()
         val refreshBounds = composeTestRule.onNodeWithTag("topbar_refresh_button").assertIsDisplayed().getUnclippedBoundsInRoot()
         val settingsBounds = composeTestRule.onNodeWithTag("topbar_settings_button").assertIsDisplayed().getUnclippedBoundsInRoot()

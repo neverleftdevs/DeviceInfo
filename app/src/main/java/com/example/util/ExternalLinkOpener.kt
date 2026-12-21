@@ -4,9 +4,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.core.net.toUri
 
 data class InstalledAppVersion(
     val versionName: String,
@@ -77,7 +77,7 @@ object ExternalLinkOpener {
         url: String,
         preferredAppPackage: String? = null
     ): OpenResult {
-        val uri = runCatching { Uri.parse(url) }.getOrNull()
+        val uri = runCatching { url.toUri() }.getOrNull()
             ?: return OpenResult(
                 launched = false,
                 target = Target.UNAVAILABLE,

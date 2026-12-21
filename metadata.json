@@ -1,5 +1,5 @@
 {
-  "name": "DeviceInfo",
+  "name": "Bonnet",
   "description": "Production-grade native Android hardware, system, root, Shizuku, battery, storage, and connectivity diagnostics by neverleftdevs.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

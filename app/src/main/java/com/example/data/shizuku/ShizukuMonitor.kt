@@ -323,13 +323,13 @@ class ShizukuMonitor(
                 binderAlive && permissionCheckFailed -> Triple(
                     ShizukuConnectionState.CONNECTION_FAILED,
                     "Connection Failed",
-                    "Shizuku binder responded, but permission check failed: ${permissionCheckResult?.exceptionOrNull()?.message ?: "IPC error"}."
+                    "Shizuku binder responded, but permission check failed: ${permissionCheckResult.exceptionOrNull()?.message ?: "IPC error"}."
                 )
                 binderAlive && permissionGranted == true -> Triple(
                     ShizukuConnectionState.CONNECTED,
                     "Connected",
                     buildString {
-                        append("${implementationName ?: "Shizuku"} service is running, binder is reachable, and DeviceInfo is authorized.")
+                        append("${implementationName ?: "Shizuku"} service is running, binder is reachable, and Bonnet is authorized.")
                         serverUid?.let { uid ->
                             val role = if (uid == 0) "Root (uid=0)" else "ADB Shell (uid=$uid)"
                             append(" Active privilege: $role.")
@@ -340,7 +340,7 @@ class ShizukuMonitor(
                     ShizukuConnectionState.PERMISSION_REQUIRED,
                     "Permission Required",
                     if (shouldShowRationale || lastPermissionDenied) {
-                        "${implementationName ?: "Shizuku"} is running and reachable, but permission was denied. Tap Request Permission or authorize DeviceInfo inside the Shizuku app."
+                        "${implementationName ?: "Shizuku"} is running and reachable, but permission was denied. Tap Request Permission or authorize Bonnet inside the Shizuku app."
                     } else {
                         "${implementationName ?: "Shizuku"} service is running and reachable. Grant Shizuku permission to complete authorization."
                     }

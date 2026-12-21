@@ -315,11 +315,11 @@ class DeviceReportBuilderTest {
     )
 
     @Test
-    fun `default filename uses DeviceInfo_Report_YYYY-MM-DD pdf convention`() {
+    fun `default filename uses Bonnet_Report_YYYY-MM-DD pdf convention`() {
         val zone = ZoneId.of("UTC")
         val millis = LocalDateTime.of(2026, 4, 9, 14, 30, 0).atZone(zone).toInstant().toEpochMilli()
         assertEquals(
-            "DeviceInfo_Report_2026-04-09.pdf",
+            "Bonnet_Report_2026-04-09.pdf",
             DeviceReportNaming.defaultFileName(millis, zone)
         )
     }

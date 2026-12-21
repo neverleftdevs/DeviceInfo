@@ -72,6 +72,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -96,6 +97,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -176,7 +178,7 @@ data class MainNavDestination(
 val mainDestinations = listOf(
     MainNavDestination(
         route = DeviceInfoRoutes.OVERVIEW,
-        title = "DeviceInfo",
+        title = "Bonnet",
         navLabel = "Overview",
         selectedIcon = Icons.Filled.Dashboard,
         unselectedIcon = Icons.Outlined.Dashboard
@@ -568,50 +570,52 @@ fun DeviceInfoApp(
                     ) {
                         orderedDestinations.forEachIndexed { index, dest ->
                             val selected = currentRoute == dest.route
-                            DraggableHorizontalItemBox(
-                                itemKey = "nav_${dest.route}",
-                                index = index,
-                                itemCount = orderedDestinations.size,
-                                isEditMode = isEditMode,
-                                onEnterEditMode = onEnterEditMode,
-                                onMove = { from, to ->
-                                    settingsViewModel.setOverviewCustomization(
-                                        normalizedCustomization.moveBottomNav(from, to)
-                                    )
-                                },
-                                spacingDp = 0.dp,
-                                wobbleDegrees = 1.4f,
-                                cornerRadius = 18.dp,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 2.dp, vertical = 2.dp)
-                                    .testTag("nav_drag_slot_${dest.route}")
-                            ) {
-                                Row(modifier = Modifier.fillMaxWidth()) {
-                                    NavigationBarItem(
-                                        selected = selected,
-                                        onClick = { navigateToMainTab(dest.route) },
-                                        icon = {
-                                            Icon(
-                                                imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                                contentDescription = dest.title
-                                            )
-                                        },
-                                        label = {
-                                            Text(
-                                                text = dest.navLabel,
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontSize = 10.sp,
-                                                    lineHeight = 11.5.sp
-                                                ),
-                                                textAlign = TextAlign.Center,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        },
-                                        modifier = Modifier.testTag("nav_tab_${dest.route}")
-                                    )
+                            key(dest.route) {
+                                DraggableHorizontalItemBox(
+                                    itemKey = "nav_${dest.route}",
+                                    index = index,
+                                    itemCount = orderedDestinations.size,
+                                    isEditMode = isEditMode,
+                                    onEnterEditMode = onEnterEditMode,
+                                    onMove = { from, to ->
+                                        settingsViewModel.updateOverviewCustomization {
+                                            it.moveBottomNav(from, to)
+                                        }
+                                    },
+                                    spacingDp = 0.dp,
+                                    wobbleDegrees = 1.4f,
+                                    cornerRadius = 18.dp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = 2.dp, vertical = 2.dp)
+                                        .testTag("nav_drag_slot_${dest.route}")
+                                ) {
+                                    Row(modifier = Modifier.fillMaxWidth()) {
+                                        NavigationBarItem(
+                                            selected = selected,
+                                            onClick = { navigateToMainTab(dest.route) },
+                                            icon = {
+                                                Icon(
+                                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                                    contentDescription = dest.title
+                                                )
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = dest.navLabel,
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontSize = 10.sp,
+                                                        lineHeight = 11.5.sp
+                                                    ),
+                                                    textAlign = TextAlign.Center,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            },
+                                            modifier = Modifier.testTag("nav_tab_${dest.route}")
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -633,74 +637,91 @@ fun DeviceInfoApp(
                 ) {
                     Spacer(modifier = Modifier.height(12.dp))
                     orderedDestinations.forEachIndexed { index, dest ->
-                        val selected = currentRoute == dest.route
-                        val latestIdx by rememberUpdatedState(index)
-                        val latestCount by rememberUpdatedState(orderedDestinations.size)
-                        val latestConfig by rememberUpdatedState(normalizedCustomization)
-                        var railHeightPx by remember { mutableIntStateOf(0) }
-                        var railDragY by remember { mutableFloatStateOf(0f) }
-                        Box(
-                            modifier = Modifier
-                                .onSizeChanged { railHeightPx = it.height }
-                                .graphicsLayer { translationY = railDragY }
-                                .pointerInput(dest.route, isEditMode) {
-                                    if (isEditMode) {
-                                        detectVerticalDragGestures(
-                                            onDragStart = {
+                        key(dest.route) {
+                            val selected = currentRoute == dest.route
+                            val latestIdx by rememberUpdatedState(index)
+                            val latestCount by rememberUpdatedState(orderedDestinations.size)
+                            var railHeightPx by remember(dest.route) { mutableIntStateOf(0) }
+                            var railDragY by remember(dest.route) { mutableFloatStateOf(0f) }
+                            var isRailDragging by remember(dest.route) { mutableStateOf(false) }
+                            Box(
+                                modifier = Modifier
+                                    .zIndex(if (isRailDragging) 12f else 0f)
+                                    .onSizeChanged { railHeightPx = it.height }
+                                    .pointerInput(dest.route, isEditMode) {
+                                        if (isEditMode) {
+                                            try {
+                                                detectVerticalDragGestures(
+                                                    onDragStart = {
+                                                        isRailDragging = true
+                                                        railDragY = 0f
+                                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    },
+                                                    onVerticalDrag = { change, amount ->
+                                                        change.consume()
+                                                        val h = (railHeightPx.takeIf { it > 0 } ?: 110).toFloat()
+                                                        val maxDown = ((latestCount - 1 - latestIdx).coerceAtLeast(0) * h) + h * 0.45f
+                                                        val maxUp = -((latestIdx.coerceAtLeast(0) * h) + h * 0.45f)
+                                                        railDragY = (railDragY + amount).coerceIn(maxUp, maxDown)
+                                                        val cur = latestIdx
+                                                        if (railDragY > h * 0.52f && cur < latestCount - 1) {
+                                                            settingsViewModel.updateOverviewCustomization {
+                                                                it.moveBottomNav(cur, cur + 1)
+                                                            }
+                                                            railDragY -= h
+                                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        } else if (railDragY < -h * 0.52f && cur > 0) {
+                                                            settingsViewModel.updateOverviewCustomization {
+                                                                it.moveBottomNav(cur, cur - 1)
+                                                            }
+                                                            railDragY += h
+                                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        }
+                                                    },
+                                                    onDragEnd = {
+                                                        isRailDragging = false
+                                                        railDragY = 0f
+                                                    },
+                                                    onDragCancel = {
+                                                        isRailDragging = false
+                                                        railDragY = 0f
+                                                    }
+                                                )
+                                            } finally {
+                                                isRailDragging = false
                                                 railDragY = 0f
-                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            },
-                                            onVerticalDrag = { change, amount ->
-                                                change.consume()
-                                                railDragY += amount
-                                                val h = (railHeightPx.takeIf { it > 0 } ?: 110).toFloat()
-                                                val cur = latestIdx
-                                                if (railDragY > h * 0.52f && cur < latestCount - 1) {
-                                                    settingsViewModel.setOverviewCustomization(
-                                                        latestConfig.moveBottomNav(cur, cur + 1)
-                                                    )
-                                                    railDragY -= h
-                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                } else if (railDragY < -h * 0.52f && cur > 0) {
-                                                    settingsViewModel.setOverviewCustomization(
-                                                        latestConfig.moveBottomNav(cur, cur - 1)
-                                                    )
-                                                    railDragY += h
-                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                }
-                                            },
-                                            onDragEnd = { railDragY = 0f },
-                                            onDragCancel = { railDragY = 0f }
-                                        )
-                                    } else {
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = {
-                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                onEnterEditMode()
-                                            },
-                                            onDrag = { _, _ -> }
-                                        )
+                                            }
+                                        } else {
+                                            detectDragGesturesAfterLongPress(
+                                                onDragStart = {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    onEnterEditMode()
+                                                },
+                                                onDrag = { _, _ -> }
+                                            )
+                                        }
                                     }
-                                }
-                        ) {
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = { navigateToMainTab(dest.route) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = dest.title
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = dest.navLabel.replace("\n", " "),
-                                        maxLines = 2,
-                                        textAlign = TextAlign.Center
-                                    )
-                                },
-                                modifier = Modifier.testTag("rail_tab_${dest.route}")
-                            )
+                                    .graphicsLayer { translationY = if (isRailDragging) railDragY else 0f }
+                            ) {
+                                NavigationRailItem(
+                                    selected = selected,
+                                    onClick = { navigateToMainTab(dest.route) },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                            contentDescription = dest.title
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = dest.navLabel.replace("\n", " "),
+                                            maxLines = 2,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("rail_tab_${dest.route}")
+                                )
+                            }
                         }
                     }
                 }
@@ -804,9 +825,9 @@ fun DeviceInfoApp(
                                 onEnterEditMode = onEnterEditMode,
                                 hardwareTabOrder = normalizedCustomization.hardwareTabOrder,
                                 onReorderHardwareTab = { from, to ->
-                                    settingsViewModel.setOverviewCustomization(
-                                        normalizedCustomization.moveHardwareTab(from, to)
-                                    )
+                                    settingsViewModel.updateOverviewCustomization {
+                                        it.moveHardwareTab(from, to)
+                                    }
                                 }
                             )
                         }
@@ -826,9 +847,9 @@ fun DeviceInfoApp(
                                 onEnterEditMode = onEnterEditMode,
                                 systemCategoryOrder = normalizedCustomization.systemCategoryOrder,
                                 onReorderSystemCategory = { from, to ->
-                                    settingsViewModel.setOverviewCustomization(
-                                        normalizedCustomization.moveSystemCategory(from, to)
-                                    )
+                                    settingsViewModel.updateOverviewCustomization {
+                                        it.moveSystemCategory(from, to)
+                                    }
                                 }
                             )
                         }
@@ -851,7 +872,7 @@ fun DeviceInfoApp(
                                         ShizukuMonitor.PermissionRequestDispatchResult.ALREADY_GRANTED -> Unit
                                         ShizukuMonitor.PermissionRequestDispatchResult.RATIONALE_REQUIRED_DISPATCHED -> {
                                             scope.launch {
-                                                snackbarHostState.showSnackbar("If no prompt appears, authorize DeviceInfo in the Shizuku app.")
+                                                snackbarHostState.showSnackbar("If no prompt appears, authorize Bonnet in the Shizuku app.")
                                             }
                                         }
                                         ShizukuMonitor.PermissionRequestDispatchResult.NOT_RUNNING -> {
@@ -899,9 +920,9 @@ fun DeviceInfoApp(
                                 onEnterEditMode = onEnterEditMode,
                                 accessCardOrder = normalizedCustomization.accessCardOrder,
                                 onReorderAccessCard = { from, to ->
-                                    settingsViewModel.setOverviewCustomization(
-                                        normalizedCustomization.moveAccessCard(from, to)
-                                    )
+                                    settingsViewModel.updateOverviewCustomization {
+                                        it.moveAccessCard(from, to)
+                                    }
                                 }
                             )
                         }
@@ -929,9 +950,9 @@ fun DeviceInfoApp(
                                 onEnterEditMode = onEnterEditMode,
                                 powerTabOrder = normalizedCustomization.powerTabOrder,
                                 onReorderPowerTab = { from, to ->
-                                    settingsViewModel.setOverviewCustomization(
-                                        normalizedCustomization.movePowerTab(from, to)
-                                    )
+                                    settingsViewModel.updateOverviewCustomization {
+                                        it.movePowerTab(from, to)
+                                    }
                                 }
                             )
                         }

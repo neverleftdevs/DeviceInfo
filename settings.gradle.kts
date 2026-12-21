@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "DeviceInfo"
+rootProject.name = "Bonnet"
 
 include(":app")

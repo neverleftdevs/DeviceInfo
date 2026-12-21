@@ -8,10 +8,12 @@ import com.example.model.AppSettings
 import com.example.model.CopyMode
 import com.example.model.OverviewCustomizationConfig
 import com.example.model.ThemeMode
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -23,13 +25,31 @@ class SettingsViewModel(
     private val _hasLoadedSettings = MutableStateFlow(false)
     val hasLoadedSettings: StateFlow<Boolean> = _hasLoadedSettings.asStateFlow()
 
-    val settings: StateFlow<AppSettings> = repository.settingsFlow
-        .onEach { _hasLoadedSettings.value = true }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.Eagerly,
-            initialValue = AppSettings()
-        )
+    private val pendingCustomization = MutableStateFlow<OverviewCustomizationConfig?>(null)
+    private val customizationWrites = Channel<OverviewCustomizationConfig>(Channel.CONFLATED)
+
+    init {
+        viewModelScope.launch {
+            for (config in customizationWrites) {
+                repository.setOverviewCustomization(config)
+            }
+        }
+    }
+
+    val settings: StateFlow<AppSettings> = combine(
+        repository.settingsFlow.onEach { _hasLoadedSettings.value = true },
+        pendingCustomization
+    ) { persisted, pending ->
+        if (pending != null) {
+            persisted.copy(overviewCustomization = pending)
+        } else {
+            persisted
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = AppSettings()
+    )
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { repository.setThemeMode(mode) }
@@ -56,11 +76,28 @@ class SettingsViewModel(
     }
 
     fun setOverviewCustomization(config: OverviewCustomizationConfig) {
-        viewModelScope.launch { repository.setOverviewCustomization(config) }
+        val normalized = config.normalized()
+        if (normalized == settings.value.overviewCustomization.normalized() && pendingCustomization.value != null) {
+            return
+        }
+        pendingCustomization.value = normalized
+        customizationWrites.trySend(normalized)
+    }
+
+    fun updateOverviewCustomization(
+        transform: (OverviewCustomizationConfig) -> OverviewCustomizationConfig
+    ) {
+        val current = settings.value.overviewCustomization.normalized()
+        val updated = transform(current).normalized()
+        if (updated == current) return
+        pendingCustomization.value = updated
+        customizationWrites.trySend(updated)
     }
 
     fun resetOverviewCustomization() {
-        viewModelScope.launch { repository.resetOverviewCustomization() }
+        val defaultConfig = OverviewCustomizationConfig()
+        pendingCustomization.value = defaultConfig
+        customizationWrites.trySend(defaultConfig)
     }
 
     companion object {

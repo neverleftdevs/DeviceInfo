@@ -3,8 +3,8 @@ package com.example.ui.theme
 import android.app.Activity
 import android.content.Context
 import android.database.ContentObserver
-import android.graphics.drawable.ColorDrawable
 import android.os.Build
+import androidx.core.graphics.drawable.toDrawable
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -237,7 +237,7 @@ fun DeviceInfoTheme(
         LaunchedEffect(view, windowBgArgb, darkTheme) {
             val window = (view.context as? Activity)?.window
             if (window != null) {
-                window.setBackgroundDrawable(ColorDrawable(windowBgArgb))
+                window.setBackgroundDrawable(windowBgArgb.toDrawable())
                 val controller = WindowCompat.getInsetsController(window, view)
                 controller.isAppearanceLightStatusBars = !darkTheme
                 controller.isAppearanceLightNavigationBars = !darkTheme

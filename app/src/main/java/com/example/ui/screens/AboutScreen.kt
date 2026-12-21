@@ -191,7 +191,7 @@ fun AboutScreen(
                         if (decoded != null) {
                             Image(
                                 bitmap = decoded,
-                                contentDescription = "DeviceInfo App Icon",
+                                contentDescription = "Bonnet App Icon",
                                 contentScale = ContentScale.Crop,
                                 modifier = iconModifier
                             )
@@ -200,7 +200,7 @@ fun AboutScreen(
                                 shape = RoundedCornerShape(22.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = iconModifier.semantics {
-                                    contentDescription = "DeviceInfo App Icon"
+                                    contentDescription = "Bonnet App Icon"
                                 }
                             ) {}
                         }
@@ -421,7 +421,7 @@ fun AboutScreen(
             item(key = "about_content", contentType = "about_card") {
                 DiagnosticCard {
                     SectionHeader(
-                        title = "About DeviceInfo",
+                        title = "About Bonnet",
                         subtitle = "Open-source native Android diagnostics",
                         icon = Icons.Outlined.Code
                     )

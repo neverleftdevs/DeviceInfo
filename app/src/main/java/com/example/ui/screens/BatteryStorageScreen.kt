@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -120,47 +121,49 @@ fun BatteryStorageScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     orderedTabs.forEachIndexed { index, tab ->
-                        val isSelected = selectedTab == tab
-                        DraggableHorizontalItemBox(
-                            itemKey = "power_tab_${tab.name}",
-                            index = index,
-                            itemCount = orderedTabs.size,
-                            isEditMode = true,
-                            onEnterEditMode = onEnterEditMode,
-                            onMove = onReorderPowerTab,
-                            spacingDp = 8.dp,
-                            wobbleDegrees = 1.2f,
-                            cornerRadius = 18.dp,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.secondaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerLow
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .clickable { selectedTab = tab }
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("power_tab_${tab.name.lowercase()}")
+                        key(tab.name) {
+                            val isSelected = selectedTab == tab
+                            DraggableHorizontalItemBox(
+                                itemKey = "power_tab_${tab.name}",
+                                index = index,
+                                itemCount = orderedTabs.size,
+                                isEditMode = true,
+                                onEnterEditMode = onEnterEditMode,
+                                onMove = onReorderPowerTab,
+                                spacingDp = 8.dp,
+                                wobbleDegrees = 1.2f,
+                                cornerRadius = 18.dp,
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Box(
-                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
-                                    contentAlignment = Alignment.Center
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.secondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .clickable { selectedTab = tab }
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("power_tab_${tab.name.lowercase()}")
                                 ) {
-                                    Text(
-                                        text = tab.label,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.onSecondaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        }
-                                    )
+                                    Box(
+                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = tab.label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.onSecondaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }

@@ -63,7 +63,7 @@ object DeviceReportBuilder {
         }
 
         return DeviceReportDocument(
-            reportTitle = "DeviceInfo — Device Report",
+            reportTitle = "Bonnet — Device Report",
             schemaVersion = DeviceReportNaming.REPORT_SCHEMA_VERSION,
             appVersion = appVersion.ifBlank { "Unknown" },
             generatedAtMillis = generatedAtMillis,

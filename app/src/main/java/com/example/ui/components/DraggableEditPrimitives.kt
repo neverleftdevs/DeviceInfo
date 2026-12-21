@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Visibility
@@ -37,6 +39,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -62,8 +66,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.compose.animation.core.VisibilityThreshold
 import com.example.ui.theme.rememberReducedMotionEnabled
 
 private val EditDashPathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f), 0f)
@@ -207,9 +213,24 @@ private fun DraggableHorizontalItemBoxEditing(
     val latestCount by rememberUpdatedState(itemCount)
     val latestOnMove by rememberUpdatedState(onMove)
 
-    var widthPx by remember { mutableIntStateOf(0) }
-    var dragOffsetX by remember { mutableFloatStateOf(0f) }
-    var isDragging by remember { mutableStateOf(false) }
+    var widthPx by remember(itemKey) { mutableIntStateOf(0) }
+    var dragOffsetX by remember(itemKey) { mutableFloatStateOf(0f) }
+    var isDragging by remember(itemKey) { mutableStateOf(false) }
+    var pendingFromIndex by remember(itemKey) { mutableIntStateOf(-1) }
+
+    LaunchedEffect(index) {
+        if (pendingFromIndex != -1 && pendingFromIndex != index) {
+            pendingFromIndex = -1
+        }
+    }
+
+    DisposableEffect(itemKey) {
+        onDispose {
+            isDragging = false
+            dragOffsetX = 0f
+            pendingFromIndex = -1
+        }
+    }
 
     val scaleState = animateFloatAsState(
         targetValue = if (isDragging) 1.07f else 0.96f,
@@ -227,10 +248,60 @@ private fun DraggableHorizontalItemBoxEditing(
         label = "h_outline_color"
     )
 
+    // Keep pointerInput BEFORE graphicsLayer so translationX/scale/wobble never feedback into pointer deltas.
     Box(
         modifier = modifier
             .zIndex(if (isDragging) 12f else 0f)
             .onSizeChanged { widthPx = it.width }
+            .pointerInput(itemKey) {
+                try {
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            isDragging = true
+                            dragOffsetX = 0f
+                            pendingFromIndex = -1
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            val slotWidth = (widthPx.takeIf { it > 0 } ?: 120) + spacingPx
+                            val maxRight = ((latestCount - 1 - latestIndex).coerceAtLeast(0) * slotWidth) + slotWidth * 0.45f
+                            val maxLeft = -((latestIndex.coerceAtLeast(0) * slotWidth) + slotWidth * 0.45f)
+                            dragOffsetX = (dragOffsetX + dragAmount).coerceIn(maxLeft, maxRight)
+
+                            val cur = latestIndex
+                            val count = latestCount
+                            if (pendingFromIndex == cur) return@detectHorizontalDragGestures
+                            val threshold = slotWidth * 0.52f
+                            if (dragOffsetX > threshold && cur < count - 1) {
+                                pendingFromIndex = cur
+                                latestOnMove(cur, cur + 1)
+                                dragOffsetX -= slotWidth
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            } else if (dragOffsetX < -threshold && cur > 0) {
+                                pendingFromIndex = cur
+                                latestOnMove(cur, cur - 1)
+                                dragOffsetX += slotWidth
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        },
+                        onDragEnd = {
+                            isDragging = false
+                            dragOffsetX = 0f
+                            pendingFromIndex = -1
+                        },
+                        onDragCancel = {
+                            isDragging = false
+                            dragOffsetX = 0f
+                            pendingFromIndex = -1
+                        }
+                    )
+                } finally {
+                    isDragging = false
+                    dragOffsetX = 0f
+                    pendingFromIndex = -1
+                }
+            }
             .graphicsLayer {
                 translationX = if (isDragging) dragOffsetX else 0f
                 val s = scaleState.value
@@ -245,40 +316,6 @@ private fun DraggableHorizontalItemBoxEditing(
                 cornerRadius = cornerRadius,
                 strokeWidth = if (isDragging) 2.dp else 1.2.dp
             )
-            .pointerInput(itemKey) {
-                detectHorizontalDragGestures(
-                    onDragStart = {
-                        isDragging = true
-                        dragOffsetX = 0f
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    },
-                    onHorizontalDrag = { change, dragAmount ->
-                        change.consume()
-                        dragOffsetX += dragAmount
-                        val slotWidth = (widthPx.takeIf { it > 0 } ?: 120) + spacingPx
-                        val threshold = slotWidth * 0.52f
-                        val cur = latestIndex
-                        val count = latestCount
-                        if (dragOffsetX > threshold && cur < count - 1) {
-                            latestOnMove(cur, cur + 1)
-                            dragOffsetX -= slotWidth
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        } else if (dragOffsetX < -threshold && cur > 0) {
-                            latestOnMove(cur, cur - 1)
-                            dragOffsetX += slotWidth
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                    },
-                    onDragEnd = {
-                        isDragging = false
-                        dragOffsetX = 0f
-                    },
-                    onDragCancel = {
-                        isDragging = false
-                        dragOffsetX = 0f
-                    }
-                )
-            }
     ) {
         content(isDragging)
     }
@@ -289,7 +326,7 @@ private fun DraggableHorizontalItemBoxEditing(
  * Fast-path when `!isEditMode`: zero animations, zero graphicsLayer, zero onSizeChanged overhead.
  */
 @Composable
-fun DraggableVerticalCardSlot(
+fun LazyItemScope.DraggableVerticalCardSlot(
     itemKey: String,
     label: String,
     index: Int,
@@ -341,7 +378,7 @@ fun DraggableVerticalCardSlot(
 }
 
 @Composable
-private fun DraggableVerticalCardSlotEditing(
+private fun LazyItemScope.DraggableVerticalCardSlotEditing(
     itemKey: String,
     label: String,
     index: Int,
@@ -363,9 +400,25 @@ private fun DraggableVerticalCardSlotEditing(
     val latestCount by rememberUpdatedState(itemCount)
     val latestOnMove by rememberUpdatedState(onMove)
 
-    var heightPx by remember { mutableIntStateOf(0) }
-    var dragOffsetY by remember { mutableFloatStateOf(0f) }
-    var isDragging by remember { mutableStateOf(false) }
+    var heightPx by remember(itemKey) { mutableIntStateOf(0) }
+    var handleHeightPx by remember(itemKey) { mutableIntStateOf(0) }
+    var dragOffsetY by remember(itemKey) { mutableFloatStateOf(0f) }
+    var isDragging by remember(itemKey) { mutableStateOf(false) }
+    var pendingFromIndex by remember(itemKey) { mutableIntStateOf(-1) }
+
+    LaunchedEffect(index) {
+        if (pendingFromIndex != -1 && pendingFromIndex != index) {
+            pendingFromIndex = -1
+        }
+    }
+
+    DisposableEffect(itemKey) {
+        onDispose {
+            isDragging = false
+            dragOffsetY = 0f
+            pendingFromIndex = -1
+        }
+    }
 
     val scaleState = animateFloatAsState(
         targetValue = if (isDragging) 1.025f else 0.98f,
@@ -384,154 +437,209 @@ private fun DraggableVerticalCardSlotEditing(
     )
 
     fun processDelta(dragAmount: Float) {
-        dragOffsetY += dragAmount
         val slotHeight = (heightPx.takeIf { it > 0 } ?: 260) + spacingPx
-        val threshold = slotHeight * 0.45f
+        val maxDown = ((latestCount - 1 - latestIndex).coerceAtLeast(0) * slotHeight) + slotHeight * 0.45f
+        val maxUp = -((latestIndex.coerceAtLeast(0) * slotHeight) + slotHeight * 0.45f)
+        dragOffsetY = (dragOffsetY + dragAmount).coerceIn(maxUp, maxDown)
+
         val cur = latestIndex
         val count = latestCount
+        if (pendingFromIndex == cur) return
+        val threshold = slotHeight * 0.45f
         if (dragOffsetY > threshold && cur < count - 1) {
+            pendingFromIndex = cur
             latestOnMove(cur, cur + 1)
             dragOffsetY -= slotHeight
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         } else if (dragOffsetY < -threshold && cur > 0) {
+            pendingFromIndex = cur
             latestOnMove(cur, cur - 1)
             dragOffsetY += slotHeight
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }
 
-    Column(
+    val handleHeightDp = with(density) { (handleHeightPx.takeIf { it > 0 } ?: 96).toDp() }
+
+    // Outer Box stays un-transformed so pointer coordinates never jump when the visual Column translates.
+    // While dragging, disable LazyColumn placement animation on this item so dragOffsetY stays locked to finger.
+    Box(
         modifier = modifier
+            .animateItem(
+                fadeInSpec = null,
+                placementSpec = if (isDragging) {
+                    null
+                } else {
+                    spring(
+                        stiffness = Spring.StiffnessMediumLow,
+                        visibilityThreshold = IntOffset.VisibilityThreshold
+                    )
+                },
+                fadeOutSpec = null
+            )
             .fillMaxWidth()
             .zIndex(if (isDragging) 16f else 0f)
             .onSizeChanged { heightPx = it.height }
-            .graphicsLayer {
-                translationY = if (isDragging) dragOffsetY else 0f
-                val s = scaleState.value
-                scaleX = s
-                scaleY = s
-                rotationZ = if (isDragging || reducedMotion) 0f else wobblePhaseState.value * 0.45f * sign
-                shadowElevation = if (isDragging) 18f else 0f
-            }
-            .then(if (!isVisible) Modifier.alpha(0.48f) else Modifier)
-            .dashedEditBorder(
-                enabled = true,
-                color = borderColor,
-                cornerRadius = 22.dp,
-                strokeWidth = if (isDragging) 2.dp else 1.3.dp
-            )
             .pointerInput(itemKey) {
-                detectDragGesturesAfterLongPress(
-                    onDragStart = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        isDragging = true
-                        dragOffsetY = 0f
-                    },
-                    onDrag = { change, dragAmount ->
-                        change.consume()
-                        processDelta(dragAmount.y)
-                    },
-                    onDragEnd = {
-                        isDragging = false
-                        dragOffsetY = 0f
-                    },
-                    onDragCancel = {
-                        isDragging = false
-                        dragOffsetY = 0f
-                    }
-                )
-            }
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .pointerInput(itemKey) {
-                    detectVerticalDragGestures(
+                try {
+                    detectDragGesturesAfterLongPress(
                         onDragStart = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             isDragging = true
                             dragOffsetY = 0f
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            pendingFromIndex = -1
                         },
-                        onVerticalDrag = { change, dragAmount ->
+                        onDrag = { change, dragAmount ->
                             change.consume()
-                            processDelta(dragAmount)
+                            processDelta(dragAmount.y)
                         },
                         onDragEnd = {
                             isDragging = false
                             dragOffsetY = 0f
+                            pendingFromIndex = -1
                         },
                         onDragCancel = {
                             isDragging = false
                             dragOffsetY = 0f
+                            pendingFromIndex = -1
                         }
                     )
+                } finally {
+                    isDragging = false
+                    dragOffsetY = 0f
+                    pendingFromIndex = -1
                 }
-                .testTag("drag_handle_$itemKey"),
-            shape = DragHandleShape,
-            color = if (isDragging) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            },
-            border = BorderStroke(
-                0.5.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            )
+            }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    translationY = if (isDragging) dragOffsetY else 0f
+                    val s = scaleState.value
+                    scaleX = s
+                    scaleY = s
+                    rotationZ = if (isDragging || reducedMotion) 0f else wobblePhaseState.value * 0.45f * sign
+                    shadowElevation = if (isDragging) 18f else 0f
+                }
+                .then(if (!isVisible) Modifier.alpha(0.48f) else Modifier)
+                .dashedEditBorder(
+                    enabled = true,
+                    color = borderColor,
+                    cornerRadius = 22.dp,
+                    strokeWidth = if (isDragging) 2.dp else 1.3.dp
+                )
         ) {
-            Row(
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .onSizeChanged { handleHeightPx = it.height },
+                shape = DragHandleShape,
+                color = if (isDragging) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                border = BorderStroke(
+                    0.5.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
             ) {
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.DragIndicator,
-                        contentDescription = "Drag $label",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.DragHandle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (onToggleVisibility != null) {
-                    IconButton(
-                        onClick = onToggleVisibility,
-                        enabled = !isVisible || canHide,
-                        modifier = Modifier.testTag("toggle_visibility_$itemKey")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
                     ) {
                         Icon(
-                            imageVector = if (isVisible) {
-                                Icons.Outlined.Visibility
-                            } else {
-                                Icons.Outlined.VisibilityOff
-                            },
-                            contentDescription = if (isVisible) "Hide $label" else "Show $label",
-                            tint = if (isVisible) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
+                            imageVector = Icons.Rounded.DragIndicator,
+                            contentDescription = "Drag $label",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
                         )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.DragHandle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (onToggleVisibility != null) {
+                        IconButton(
+                            onClick = onToggleVisibility,
+                            enabled = !isVisible || canHide,
+                            modifier = Modifier.testTag("toggle_visibility_$itemKey")
+                        ) {
+                            Icon(
+                                imageVector = if (isVisible) {
+                                    Icons.Outlined.Visibility
+                                } else {
+                                    Icons.Outlined.VisibilityOff
+                                },
+                                contentDescription = if (isVisible) "Hide $label" else "Show $label",
+                                tint = if (isVisible) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
                     }
                 }
             }
+            content()
         }
-        content()
+
+        // Un-transformed top handle drag overlay (excludes trailing visibility button)
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .padding(end = if (onToggleVisibility != null) 60.dp else 0.dp)
+                .height(handleHeightDp)
+                .pointerInput(itemKey) {
+                    try {
+                        detectVerticalDragGestures(
+                            onDragStart = {
+                                isDragging = true
+                                dragOffsetY = 0f
+                                pendingFromIndex = -1
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            },
+                            onVerticalDrag = { change, dragAmount ->
+                                change.consume()
+                                processDelta(dragAmount)
+                            },
+                            onDragEnd = {
+                                isDragging = false
+                                dragOffsetY = 0f
+                                pendingFromIndex = -1
+                            },
+                            onDragCancel = {
+                                isDragging = false
+                                dragOffsetY = 0f
+                                pendingFromIndex = -1
+                            }
+                        )
+                    } finally {
+                        isDragging = false
+                        dragOffsetY = 0f
+                        pendingFromIndex = -1
+                    }
+                }
+                .testTag("drag_handle_$itemKey")
+        )
     }
 }

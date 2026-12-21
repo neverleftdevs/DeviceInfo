@@ -45,7 +45,6 @@ class UpdateRepository internal constructor(
 
     companion object {
         const val GITHUB_REPO_URL = "https://github.com/neverleftdevs/DeviceInfo"
-        const val GITHUB_ORG_URL = "https://github.com/neverleftdevs"
         const val GITHUB_RELEASES_URL = "https://github.com/neverleftdevs/DeviceInfo/releases"
         private val SHA256_REGEX = Regex("\\b([a-fA-F0-9]{64})\\b")
 
@@ -94,18 +93,18 @@ class UpdateRepository internal constructor(
             val tag = "v$cleanVersion"
             val summary = buildString {
                 appendLine("### Highlights")
-                appendLine("- Expressive Material 3 refresh button animation with spring morphing")
-                appendLine("- Primary sensor deduplication for a cleaner hardware sensor list")
-                appendLine("- Dedicated Sensors tab directly inside the Hardware tab bar")
-                appendLine("- Tap to Copy controls in Settings (Everything, Important, or None)")
-                appendLine("- Built-in Internet Speed Test for ping, jitter, download, and upload")
-                append("- What's New changelog popup and optional UPI support section")
+                appendLine("- Rebranded to Bonnet while keeping the existing package ID and update feed")
+                appendLine("- Fixed battery voltage/current scaling, percentage rounding, sensor power, and refresh rate telemetry")
+                appendLine("- Improved PDF report layout, IP masking option, and pagination clarity")
+                appendLine("- Fixed potential Shizuku command pipe deadlock and guarded API-level package flag usage")
+                appendLine("- Removed unused code, template bloat, and redundant resources for a leaner release")
+                append("- Smooth scrolling, Material 3 polish, and updated offline release checks")
             }
             return listOf(
                 ChangelogEntry(
                     versionName = cleanVersion,
                     tagName = tag,
-                    releaseName = "DeviceInfo $tag",
+                    releaseName = "Bonnet $tag",
                     publishedAt = "",
                     body = summary,
                     htmlUrl = GITHUB_RELEASES_URL
@@ -120,7 +119,7 @@ class UpdateRepository internal constructor(
         .followRedirects(true)
         .addInterceptor { chain ->
             val request = chain.request().newBuilder()
-                .header("User-Agent", "DeviceInfo-Android/${BuildConfig.VERSION_NAME}")
+                .header("User-Agent", "Bonnet-Android/${BuildConfig.VERSION_NAME}")
                 .build()
             chain.proceed(request)
         }
@@ -359,7 +358,7 @@ class UpdateRepository internal constructor(
         // Clean previous cached APKs
         updatesDir.listFiles()?.forEach { it.delete() }
 
-        val safeName = (release.apkFileName ?: "DeviceInfo-${release.versionName}.apk")
+        val safeName = (release.apkFileName ?: "Bonnet-${release.versionName}.apk")
             .replace(Regex("[^a-zA-Z0-9._-]"), "_")
         val targetFile = File(updatesDir, safeName)
 
@@ -432,7 +431,7 @@ class UpdateRepository internal constructor(
                 targetFile.delete()
                 return@withContext Result.failure(
                     SecurityException(
-                        "APK signing identity does not match the installed DeviceInfo signature. Installation was blocked to prevent tampering."
+                        "APK signing identity does not match the installed Bonnet signature. Installation was blocked to prevent tampering."
                     )
                 )
             }

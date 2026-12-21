@@ -1,7 +1,7 @@
 package com.example.ui.screens
 
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -112,7 +112,7 @@ fun UpdateScreen(
 
     fun openUrl(url: String) {
         runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
         }
     }
 
@@ -405,7 +405,7 @@ fun UpdateScreen(
                             badgeTone = StatusTone.POSITIVE
                         ) {
                             NoticeBanner(
-                                text = "SHA-256 checksum and APK signing certificate both match the installed DeviceInfo release.",
+                                text = "SHA-256 checksum and APK signing certificate both match the installed Bonnet release.",
                                 tone = StatusTone.POSITIVE,
                                 icon = Icons.Outlined.Security
                             )
@@ -448,7 +448,7 @@ fun UpdateScreen(
                                         .fillMaxWidth()
                                         .testTag("updates_grant_install_perm_button")
                                 ) {
-                                    Text("Allow Install From DeviceInfo")
+                                    Text("Allow Install From Bonnet")
                                 }
                             } else {
                                 Button(
@@ -580,7 +580,7 @@ fun UpdateScreen(
                         text = "• Fetches only stable, non-prerelease builds from github.com/neverleftdevs/DeviceInfo.\n" +
                             "• Downloads exclusively over HTTPS from official GitHub release hosts.\n" +
                             "• Validates published SHA-256 checksum before offering installation.\n" +
-                            "• Verifies APK signing certificate matches the installed DeviceInfo signature.\n" +
+                            "• Verifies APK signing certificate matches the installed Bonnet signature.\n" +
                             "• Never installs updates silently; always requires explicit Android user confirmation.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

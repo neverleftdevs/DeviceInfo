@@ -157,7 +157,7 @@ fun DeviceInfoSplitSplashOverlay(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .semantics { contentDescription = "DeviceInfo Splash" }
+            .semantics { contentDescription = "Bonnet Splash" }
             .testTag("splash_overlay"),
         contentAlignment = Alignment.Center
     ) {

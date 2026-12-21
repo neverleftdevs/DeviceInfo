@@ -1,5 +1,6 @@
 package com.example.report
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -7,10 +8,13 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.graphics.text.LineBreaker
 import android.net.Uri
+import android.os.Build
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import androidx.core.graphics.withTranslation
 import com.example.model.StatusTone
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -647,13 +651,21 @@ object DeviceReportPdfGenerator {
     ): StaticLayout {
         val safeText = insertSoftBreaksForLongTokens(text.ifEmpty { " " })
         val safeWidth = maxWidthPx.coerceAtLeast(16)
-        return StaticLayout.Builder
+        val builder = StaticLayout.Builder
             .obtain(safeText, 0, safeText.length, paint, safeWidth)
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-            .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
             .setLineSpacing(1.5f, 1.0f)
             .setIncludePad(false)
-            .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            builder.setBreakStrategy(LineBreaker.BREAK_STRATEGY_HIGH_QUALITY)
+        } else {
+            @SuppressLint("WrongConstant")
+            fun setLegacyBreakStrategy() {
+                builder.setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
+            }
+            setLegacyBreakStrategy()
+        }
+        return builder.build()
     }
 
     private fun insertSoftBreaksForLongTokens(text: String, maxUnbrokenLength: Int = 24): String {
@@ -789,10 +801,9 @@ object DeviceReportPdfGenerator {
         canvas.drawText(metaText, leftX, y + 10f, suite.bodyBold)
         y += 22f
 
-        canvas.save()
-        canvas.translate(leftX, y)
-        element.privacyLayout.draw(canvas)
-        canvas.restore()
+        canvas.withTranslation(leftX, y) {
+            element.privacyLayout.draw(this)
+        }
     }
 
     private fun drawSectionHeader(
@@ -866,15 +877,13 @@ object DeviceReportPdfGenerator {
         val dividerX = MARGIN_LEFT + KV_PROP_WIDTH
         canvas.drawLine(dividerX, element.top, dividerX, element.bottom, strokePaint)
 
-        canvas.save()
-        canvas.translate(MARGIN_LEFT + CELL_PAD_H, element.top + CELL_PAD_V)
-        element.labelLayout.draw(canvas)
-        canvas.restore()
+        canvas.withTranslation(MARGIN_LEFT + CELL_PAD_H, element.top + CELL_PAD_V) {
+            element.labelLayout.draw(this)
+        }
 
-        canvas.save()
-        canvas.translate(dividerX + CELL_PAD_H, element.top + CELL_PAD_V)
-        element.valueLayout.draw(canvas)
-        canvas.restore()
+        canvas.withTranslation(dividerX + CELL_PAD_H, element.top + CELL_PAD_V) {
+            element.valueLayout.draw(this)
+        }
     }
 
     private fun drawSensorHeader(
@@ -931,10 +940,9 @@ object DeviceReportPdfGenerator {
         )
         var x = MARGIN_LEFT
         cols.forEachIndexed { idx, (width, layout) ->
-            canvas.save()
-            canvas.translate(x + CELL_PAD_H, element.top + CELL_PAD_V)
-            layout.draw(canvas)
-            canvas.restore()
+            canvas.withTranslation(x + CELL_PAD_H, element.top + CELL_PAD_V) {
+                layout.draw(this)
+            }
             x += width
             if (idx < cols.lastIndex) {
                 canvas.drawLine(x, element.top, x, element.bottom, strokePaint)
@@ -954,10 +962,9 @@ object DeviceReportPdfGenerator {
         strokePaint.color = COLOR_BORDER
         canvas.drawRoundRect(rect, 4f, 4f, strokePaint)
 
-        canvas.save()
-        canvas.translate(MARGIN_LEFT + 8f, element.top + 6f)
-        element.noteLayout.draw(canvas)
-        canvas.restore()
+        canvas.withTranslation(MARGIN_LEFT + 8f, element.top + 6f) {
+            element.noteLayout.draw(this)
+        }
     }
 
     private fun drawFooter(
@@ -973,7 +980,7 @@ object DeviceReportPdfGenerator {
         canvas.drawLine(MARGIN_LEFT, lineY, MARGIN_LEFT + CONTENT_WIDTH, lineY, strokePaint)
 
         val baseline = lineY + 14f
-        val leftText = "DeviceInfo v${report.appVersion} · Report Schema v${report.schemaVersion} · Local Diagnostics Only"
+        val leftText = "Bonnet v${report.appVersion} · Report Schema v${report.schemaVersion} · Local Diagnostics Only"
         canvas.drawText(leftText, MARGIN_LEFT, baseline, suite.footer)
 
         val rightText = "Page $pageNumber of $totalPages"

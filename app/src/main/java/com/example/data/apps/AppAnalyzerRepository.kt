@@ -174,42 +174,60 @@ class AppAnalyzerRepository(
     }
 
     @Suppress("DEPRECATION")
+    private fun getPackageInfoCompat(pm: PackageManager, packageName: String): PackageInfo {
+        return when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
+                val flags = (PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNING_CERTIFICATES).toLong()
+                pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(flags))
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> {
+                pm.getPackageInfo(
+                    packageName,
+                    PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNING_CERTIFICATES
+                )
+            }
+            else -> {
+                pm.getPackageInfo(
+                    packageName,
+                    PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNATURES
+                )
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getPackageArchiveInfoCompat(pm: PackageManager, apkPath: String): PackageInfo? {
+        return when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
+                val flags = PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNING_CERTIFICATES
+                pm.getPackageArchiveInfo(apkPath, PackageManager.PackageInfoFlags.of(flags.toLong()))
+                    ?: pm.getPackageArchiveInfo(apkPath, flags)
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> {
+                pm.getPackageArchiveInfo(
+                    apkPath,
+                    PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNING_CERTIFICATES
+                )
+            }
+            else -> {
+                pm.getPackageArchiveInfo(
+                    apkPath,
+                    PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNATURES
+                )
+            }
+        }
+    }
+
     suspend fun inspectInstalledApp(
         packageName: String,
         fallbackApkPath: String? = null
     ): Result<AppDetailedInspection> = withContext(ioDispatcher) {
         runCatching {
             val pm = context.packageManager
-            val flagsLong = (PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNING_CERTIFICATES).toLong()
             val pkgInfo = runCatching {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(flagsLong))
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    pm.getPackageInfo(
-                        packageName,
-                        PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNING_CERTIFICATES
-                    )
-                } else {
-                    pm.getPackageInfo(
-                        packageName,
-                        PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNATURES
-                    )
-                }
+                getPackageInfoCompat(pm, packageName)
             }.getOrNull() ?: fallbackApkPath?.let { path ->
-                val archive = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    pm.getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(flagsLong))
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    pm.getPackageArchiveInfo(
-                        path,
-                        PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNING_CERTIFICATES
-                    )
-                } else {
-                    pm.getPackageArchiveInfo(
-                        path,
-                        PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNATURES
-                    )
-                }
-                archive?.apply {
+                getPackageArchiveInfoCompat(pm, path)?.apply {
                     applicationInfo?.sourceDir = path
                     applicationInfo?.publicSourceDir = path
                 }
@@ -224,7 +242,6 @@ class AppAnalyzerRepository(
         }
     }
 
-    @Suppress("DEPRECATION")
     suspend fun inspectExternalApkUri(uri: Uri): Result<AppDetailedInspection> =
         withContext(ioDispatcher) {
             val tempFile = File(context.cacheDir, "inspect_external_${System.currentTimeMillis()}.apk")
@@ -240,25 +257,7 @@ class AppAnalyzerRepository(
                 }
 
                 val pm = context.packageManager
-                val flagsLong = (PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNING_CERTIFICATES).toLong()
-                val parsedInfo: PackageInfo? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    pm.getPackageArchiveInfo(tempFile.absolutePath, PackageManager.PackageInfoFlags.of(flagsLong))
-                        ?: pm.getPackageArchiveInfo(
-                            tempFile.absolutePath,
-                            PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNING_CERTIFICATES
-                        )
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    pm.getPackageArchiveInfo(
-                        tempFile.absolutePath,
-                        PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNING_CERTIFICATES
-                    )
-                } else {
-                    pm.getPackageArchiveInfo(
-                        tempFile.absolutePath,
-                        PackageManager.GET_PERMISSIONS or PackageManager.GET_SIGNATURES
-                    )
-                }
-                val archiveInfo = parsedInfo
+                val archiveInfo = getPackageArchiveInfoCompat(pm, tempFile.absolutePath)
                     ?: return@withContext Result.failure(IllegalArgumentException("The selected file is not a valid Android APK."))
 
                 archiveInfo.applicationInfo?.apply {
@@ -288,7 +287,7 @@ class AppAnalyzerRepository(
         isExternalApk: Boolean
     ): AppDetailedInspection {
         val appInfo = pkgInfo.applicationInfo
-        val pkgName = pkgInfo.packageName ?: "unknown.package"
+        val pkgName = pkgInfo.packageName
         val appName = runCatching {
             appInfo?.loadLabel(pm)?.toString()?.takeIf { it.isNotBlank() }
         }.getOrNull() ?: pkgName

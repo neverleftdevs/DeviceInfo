@@ -1,5 +1,6 @@
 package com.example.data.connectivity
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -103,13 +104,11 @@ class ConnectivityInfoCollector(private val context: Context) {
 
         val mobileType = try {
             // dataNetworkType requires READ_PHONE_STATE on API 30+; gracefully report restricted if SecurityException
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                mapNetworkType(tm?.dataNetworkType ?: TelephonyManager.NETWORK_TYPE_UNKNOWN)
-            } else {
-                null
-            }
+            @SuppressLint("MissingPermission")
+            val rawType = tm?.dataNetworkType ?: TelephonyManager.NETWORK_TYPE_UNKNOWN
+            mapNetworkType(rawType)
         } catch (_: SecurityException) {
-            privacyNotes.add("Detailed cellular radio generation requires READ_PHONE_STATE permission, which DeviceInfo does not request by default.")
+            privacyNotes.add("Detailed cellular radio generation requires READ_PHONE_STATE permission, which Bonnet does not request by default.")
             "Restricted (Permission not requested)"
         } catch (_: Throwable) {
             null

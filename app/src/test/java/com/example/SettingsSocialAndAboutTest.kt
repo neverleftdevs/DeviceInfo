@@ -289,7 +289,7 @@ class SettingsSocialAndAboutTest {
         composeTestRule.waitForIdle()
 
         // Hero identity checks
-        composeTestRule.onAllNodesWithText("DeviceInfo").onFirst().assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Bonnet").onFirst().assertIsDisplayed()
         composeTestRule.onNodeWithText("by Never Left").assertIsDisplayed()
         composeTestRule.onNodeWithText("v9.8.7-test (Code 987)", substring = true).assertIsDisplayed()
 
@@ -301,8 +301,8 @@ class SettingsSocialAndAboutTest {
         composeTestRule.onNodeWithText("987").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("about_screen_list")
-            .performScrollToNode(hasText("DeviceInfo is a native", substring = true))
-        composeTestRule.onNodeWithText("DeviceInfo is a native", substring = true).assertIsDisplayed()
+            .performScrollToNode(hasText("Bonnet is a native", substring = true))
+        composeTestRule.onNodeWithText("Bonnet is a native", substring = true).assertIsDisplayed()
 
         // Project & Social Links card checks
         composeTestRule.onNodeWithTag("about_screen_list")

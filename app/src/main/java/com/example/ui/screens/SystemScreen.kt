@@ -88,8 +88,7 @@ fun SystemScreen(
                     isEditMode = isEditMode,
                     onEnterEditMode = onEnterEditMode,
                     onMove = onReorderSystemCategory,
-                    spacingDp = 14.dp,
-                    modifier = if (isEditMode) Modifier.animateItem() else Modifier
+                    spacingDp = 14.dp
                 ) {
                     Card(
                         modifier = Modifier
@@ -153,8 +152,7 @@ fun SystemScreen(
                     isEditMode = isEditMode,
                     onEnterEditMode = onEnterEditMode,
                     onMove = onReorderSystemCategory,
-                    spacingDp = 14.dp,
-                    modifier = if (isEditMode) Modifier.animateItem() else Modifier
+                    spacingDp = 14.dp
                 ) {
                     ExpandableDiagnosticCard(
                         title = category.title,

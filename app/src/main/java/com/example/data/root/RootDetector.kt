@@ -198,7 +198,7 @@ class RootDetector(private val context: Context) {
                 verifiedRootAccess == true -> Triple(
                     RootDetectionState.ROOT_ACCESS_AVAILABLE,
                     "Root Access Available",
-                    "Superuser (uid=0) access was explicitly verified and granted to DeviceInfo."
+                    "Superuser (uid=0) access was explicitly verified and granted to Bonnet."
                 )
                 suFound -> Triple(
                     RootDetectionState.ROOT_DETECTED_NO_ACCESS,

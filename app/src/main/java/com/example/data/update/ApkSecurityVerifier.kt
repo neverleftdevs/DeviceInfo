@@ -3,10 +3,10 @@ package com.example.data.update
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import com.example.BuildConfig
 import java.io.File
 import java.security.MessageDigest
@@ -48,7 +48,7 @@ object ApkSecurityVerifier {
     )
 
     fun isOfficialDownloadUrl(url: String): Boolean {
-        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return false
+        val uri = runCatching { url.toUri() }.getOrNull() ?: return false
         if (!uri.scheme.equals("https", ignoreCase = true)) return false
         val host = uri.host?.lowercase() ?: return false
         if (host == "github.com") {
@@ -195,7 +195,7 @@ object ApkInstaller {
     fun buildInstallPermissionIntent(context: Context): Intent {
         return Intent(
             Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-            Uri.parse("package:${context.packageName}")
+            "package:${context.packageName}".toUri()
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 

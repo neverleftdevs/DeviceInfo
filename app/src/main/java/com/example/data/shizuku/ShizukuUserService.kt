@@ -4,10 +4,10 @@ import android.os.Binder
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import androidx.annotation.Keep
-import java.io.BufferedReader
 import java.io.IOException
-import java.io.InputStreamReader
+import java.io.InputStream
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
 
 /**
@@ -71,21 +71,48 @@ class ShizukuUserService : Binder() {
         val stderr: String
     )
 
+    private fun drainStreamAsync(stream: InputStream, target: AtomicReference<String>, name: String): Thread {
+        return Thread {
+            val text = runCatching {
+                stream.bufferedReader().use { it.readText() }
+            }.getOrDefault("")
+            target.set(text)
+        }.apply {
+            isDaemon = true
+            this.name = name
+            start()
+        }
+    }
+
+    private fun awaitProcessOutput(
+        process: Process,
+        timeoutSeconds: Long,
+        timeoutMessage: String
+    ): ExecOutput {
+        val stdoutRef = AtomicReference("")
+        val stderrRef = AtomicReference("")
+        val stdoutThread = drainStreamAsync(process.inputStream, stdoutRef, "bonnet-shizuku-stdout")
+        val stderrThread = drainStreamAsync(process.errorStream, stderrRef, "bonnet-shizuku-stderr")
+
+        val finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
+        if (!finished) {
+            process.destroyForcibly()
+            stdoutThread.join(1_000)
+            stderrThread.join(1_000)
+            return ExecOutput(-1, stdoutRef.get().trim(), timeoutMessage)
+        }
+        stdoutThread.join(2_000)
+        stderrThread.join(2_000)
+        return ExecOutput(process.exitValue(), stdoutRef.get().trim(), stderrRef.get().trim())
+    }
+
     private fun runProcess(argv: Array<String>): ExecOutput {
         if (argv.isEmpty()) {
             return ExecOutput(-1, "", "Empty command")
         }
         return try {
             val process = ProcessBuilder(*argv).start()
-            val stdout = process.inputStream.bufferedReader().use(BufferedReader::readText)
-            val stderr = process.errorStream.bufferedReader().use(BufferedReader::readText)
-            val finished = process.waitFor(45, TimeUnit.SECONDS)
-            if (!finished) {
-                process.destroyForcibly()
-                ExecOutput(-1, stdout, "Command timed out")
-            } else {
-                ExecOutput(process.exitValue(), stdout.trim(), stderr.trim())
-            }
+            awaitProcessOutput(process, timeoutSeconds = 45, timeoutMessage = "Command timed out")
         } catch (t: Throwable) {
             ExecOutput(-1, "", t.message ?: "Command failed")
         }
@@ -112,28 +139,41 @@ class ShizukuUserService : Binder() {
                 add(totalBytes.toString())
             }
             val process = ProcessBuilder(cmd).start()
-            ParcelFileDescriptor.AutoCloseInputStream(pfd).use { input ->
-                process.outputStream.use { out ->
-                    val buffer = ByteArray(16 * 1024)
-                    var read = input.read(buffer)
-                    while (read != -1) {
-                        out.write(buffer, 0, read)
-                        read = input.read(buffer)
+            val stdoutRef = AtomicReference("")
+            val stderrRef = AtomicReference("")
+            val stdoutThread = drainStreamAsync(process.inputStream, stdoutRef, "bonnet-pm-stdout")
+            val stderrThread = drainStreamAsync(process.errorStream, stderrRef, "bonnet-pm-stderr")
+
+            try {
+                ParcelFileDescriptor.AutoCloseInputStream(pfd).use { input ->
+                    process.outputStream.use { out ->
+                        val buffer = ByteArray(16 * 1024)
+                        var read = input.read(buffer)
+                        while (read != -1) {
+                            out.write(buffer, 0, read)
+                            read = input.read(buffer)
+                        }
+                        out.flush()
                     }
-                    out.flush()
                 }
+            } catch (e: IOException) {
+                process.destroyForcibly()
+                stdoutThread.join(1_000)
+                stderrThread.join(1_000)
+                return ExecOutput(-1, stdoutRef.get().trim(), e.message ?: "Failed to stream APK into package installer")
             }
-            val stdout = InputStreamReader(process.inputStream).use { it.readText().trim() }
-            val stderr = InputStreamReader(process.errorStream).use { it.readText().trim() }
+
             val finished = process.waitFor(120, TimeUnit.SECONDS)
             if (!finished) {
                 process.destroyForcibly()
-                ExecOutput(-1, stdout, "Package installation timed out")
+                stdoutThread.join(1_000)
+                stderrThread.join(1_000)
+                ExecOutput(-1, stdoutRef.get().trim(), "Package installation timed out")
             } else {
-                ExecOutput(process.exitValue(), stdout, stderr)
+                stdoutThread.join(2_000)
+                stderrThread.join(2_000)
+                ExecOutput(process.exitValue(), stdoutRef.get().trim(), stderrRef.get().trim())
             }
-        } catch (e: IOException) {
-            ExecOutput(-1, "", e.message ?: "Failed to stream APK into package installer")
         } catch (t: Throwable) {
             ExecOutput(-1, "", t.message ?: "Shizuku installation failed")
         }
