@@ -1,6 +1,7 @@
 <div align="center">
 
-# DeviceInfo
+# Bonnet
+  Formerly DeviceInfo
 
 ### KNOW YOUR DEVICE. BEYOND THE SPECIFICATIONS.
 
