@@ -10,8 +10,12 @@ import com.example.model.StorageInfo
 import com.example.model.SystemInfo
 import com.example.util.AccessStatusToneMapper
 import com.example.util.FormatUtils
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.time.ZoneId
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.truncate
 
 /**
  * Pure mapper that transforms one consistent [DeviceDiagnosticsSnapshot] into a structured
@@ -24,7 +28,8 @@ object DeviceReportBuilder {
         snapshot: DeviceDiagnosticsSnapshot,
         appVersion: String,
         generatedAtMillis: Long = System.currentTimeMillis(),
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        maskIpAddresses: Boolean = true
     ): DeviceReportDocument {
         val overview = snapshot.overview
         val deviceSummary = "${overview.manufacturer} ${overview.model}".trim().ifBlank {
@@ -48,8 +53,14 @@ object DeviceReportBuilder {
             buildAccessAndDebuggingSection(snapshot.access),
             buildBatterySection(snapshot.battery, snapshot.system.apiLevel),
             buildStorageSection(snapshot.storage),
-            buildConnectivitySection(snapshot.connectivity)
+            buildConnectivitySection(snapshot.connectivity, maskIpAddresses)
         )
+
+        val privacyStatement = if (maskIpAddresses) {
+            "Generated strictly on-device. No analytics, cloud uploads, Wi-Fi SSID/BSSID/MAC addresses, credentials, or personal files are included; IP addresses are masked."
+        } else {
+            "Generated strictly on-device. No analytics, cloud uploads, Wi-Fi SSID/BSSID/MAC addresses, credentials, or personal files are included (full IP addresses included by user choice)."
+        }
 
         return DeviceReportDocument(
             reportTitle = "DeviceInfo — Device Report",
@@ -59,7 +70,7 @@ object DeviceReportBuilder {
             generatedAtFormatted = DeviceReportNaming.formatGeneratedTimestamp(generatedAtMillis, zoneId),
             deviceSummary = deviceSummary,
             deviceSubtitle = deviceSubtitle,
-            privacyStatement = "Generated strictly on-device. No analytics, cloud uploads, Wi-Fi SSID/BSSID/MAC addresses, credentials, or personal files are included.",
+            privacyStatement = privacyStatement,
             sections = sections
         )
     }
@@ -95,7 +106,7 @@ object DeviceReportBuilder {
                 isMonospace = true
             ),
             ReportKeyValueRow(
-                "Supported ABIs",
+                "Supported CPU ABIs",
                 system.supportedAbis.joinToString(", ").ifBlank { "Unavailable" },
                 isMonospace = true
             )
@@ -259,61 +270,87 @@ object DeviceReportBuilder {
     private fun buildDisplaySection(hardware: HardwareInfo): ReportSection {
         val display = hardware.display
         val hasPhysicalDensity = display.xdpi > 0f && display.ydpi > 0f
-        val rows = listOf(
-            ReportKeyValueRow(
-                "Screen Resolution",
-                if (display.widthPx > 0 && display.heightPx > 0) "${display.resolutionPx} px" else "Unavailable",
-                isMonospace = true
-            ),
-            ReportKeyValueRow(
-                "Pixel Density",
-                if (display.densityDpi > 0) "${display.densityDpi} dpi (${display.densityBucket})" else "Unavailable",
-                isMonospace = display.densityDpi > 0
-            ),
-            ReportKeyValueRow(
-                "Physical Density (X × Y)",
-                if (hasPhysicalDensity) String.format(Locale.US, "%.1f × %.1f dpi", display.xdpi, display.ydpi)
-                else "Unavailable",
-                isMonospace = hasPhysicalDensity
-            ),
-            ReportKeyValueRow(
-                "Active Refresh Rate",
-                if (display.refreshRateHz > 0f) FormatUtils.formatRefreshRate(display.refreshRateHz)
-                else "Unavailable",
-                isMonospace = display.refreshRateHz > 0f
-            ),
-            ReportKeyValueRow(
-                "Supported Refresh Rates",
-                if (display.supportedRefreshRates.isNotEmpty()) {
-                    display.supportedRefreshRates.joinToString(", ") { FormatUtils.formatRefreshRate(it) }
-                } else {
-                    "Unavailable"
-                },
-                isMonospace = display.supportedRefreshRates.isNotEmpty()
-            ),
-            ReportKeyValueRow(
-                "Estimated Diagonal Size",
-                display.diagonalInches?.let { String.format(Locale.US, "%.2f inches", it) } ?: "Unavailable",
-                isMonospace = display.diagonalInches != null
-            ),
-            ReportKeyValueRow(
-                "HDR Capabilities",
-                when {
-                    display.hdrCapabilities.isNotEmpty() -> display.hdrCapabilities.joinToString(", ")
-                    display.hdrSupported -> "Supported"
-                    else -> "Not supported"
-                },
-                tone = if (display.hdrSupported) StatusTone.POSITIVE else StatusTone.NEUTRAL
-            ),
-            ReportKeyValueRow(
-                "Wide Color Gamut",
-                if (display.wideColorGamut) "Supported" else "Not supported (Standard sRGB)"
-            ),
-            ReportKeyValueRow(
-                "Display Cutout",
-                if (display.cutoutPresent) "Detected" else "Not detected"
+        val rows = buildList {
+            add(
+                ReportKeyValueRow(
+                    "Screen Resolution",
+                    if (display.widthPx > 0 && display.heightPx > 0) "${display.resolutionPx} px" else "Unavailable",
+                    isMonospace = true
+                )
             )
-        )
+            add(
+                ReportKeyValueRow(
+                    "Pixel Density",
+                    if (display.densityDpi > 0) "${display.densityDpi} dpi (${display.densityBucket})" else "Unavailable",
+                    isMonospace = display.densityDpi > 0
+                )
+            )
+            add(
+                ReportKeyValueRow(
+                    "Physical Density (X × Y)",
+                    if (hasPhysicalDensity) String.format(Locale.US, "%.1f × %.1f dpi", display.xdpi, display.ydpi)
+                    else "Unavailable",
+                    isMonospace = hasPhysicalDensity
+                )
+            )
+            add(
+                ReportKeyValueRow(
+                    "Active Refresh Rate",
+                    if (display.refreshRateHz > 0f) FormatUtils.formatRefreshRate(display.refreshRateHz)
+                    else "Unavailable",
+                    isMonospace = display.refreshRateHz > 0f
+                )
+            )
+            add(
+                ReportKeyValueRow(
+                    "Supported Refresh Rates",
+                    if (display.supportedRefreshRates.isNotEmpty()) {
+                        display.supportedRefreshRates.joinToString(", ") { FormatUtils.formatRefreshRate(it) }
+                    } else {
+                        "Unavailable"
+                    },
+                    isMonospace = display.supportedRefreshRates.isNotEmpty()
+                )
+            )
+            display.arrSupported?.let { arrSupported ->
+                add(
+                    ReportKeyValueRow(
+                        "Adaptive Refresh Rate (ARR)",
+                        if (arrSupported) "Supported" else "Not supported"
+                    )
+                )
+            }
+            add(
+                ReportKeyValueRow(
+                    "Estimated Diagonal Size",
+                    display.diagonalInches?.let { String.format(Locale.US, "%.2f inches", it) } ?: "Unavailable",
+                    isMonospace = display.diagonalInches != null
+                )
+            )
+            add(
+                ReportKeyValueRow(
+                    "HDR Capabilities",
+                    when {
+                        display.hdrCapabilities.isNotEmpty() -> display.hdrCapabilities.joinToString(", ")
+                        display.hdrSupported -> "Supported"
+                        else -> "Not supported"
+                    },
+                    tone = if (display.hdrSupported) StatusTone.POSITIVE else StatusTone.NEUTRAL
+                )
+            )
+            add(
+                ReportKeyValueRow(
+                    "Wide Color Gamut",
+                    if (display.wideColorGamut) "Supported" else "Not supported (Standard sRGB)"
+                )
+            )
+            add(
+                ReportKeyValueRow(
+                    "Display Cutout",
+                    if (display.cutoutPresent) "Detected" else "Not detected"
+                )
+            )
+        }
 
         return ReportSection(
             code = "D",
@@ -334,22 +371,16 @@ object DeviceReportBuilder {
                 sensor.displayName
             }
 
-            val typeSummary = buildString {
-                append(sensor.typeName.ifBlank { "Custom Sensor" })
-                val st = sensor.stringType?.takeIf { it.isNotBlank() }
-                if (st != null) {
-                    append("\n").append(st)
-                } else {
-                    append("\nType ID ${sensor.rawType}")
-                }
-            }
+            val st = sensor.stringType?.takeIf { it.isNotBlank() }
+            val typeSummary = st ?: "${sensor.typeName.ifBlank { "Custom Sensor" }} (Type ${sensor.rawType})"
 
             val vendorVersion = "${sensor.vendor.ifBlank { "Unknown" }} · v${sensor.version}"
-            val resRange = "Res: ${formatSensorMetric(sensor.resolution)} | Max: ${formatSensorMetric(sensor.maxRange)}"
-            val power = if (sensor.powerMa >= 0f) {
-                String.format(Locale.US, "%.2f mA", sensor.powerMa)
-            } else {
-                "Unavailable"
+            val unitSuffix = sensorUnit(sensor.rawType, st)?.let { " $it" }.orEmpty()
+            val resRange = "Res: ${formatSensorMetric(sensor.resolution)}$unitSuffix | Max: ${formatSensorMetric(sensor.maxRange)}$unitSuffix"
+            val power = when {
+                sensor.powerMa > 0f -> String.format(Locale.US, "%.2f mA", sensor.powerMa)
+                sensor.powerMa == 0f -> "N/A"
+                else -> "Unavailable"
             }
 
             ReportSensorRow(
@@ -513,8 +544,8 @@ object DeviceReportBuilder {
                 ReportKeyValueRow(
                     "Root Verification Check",
                     when (root.rootAccessVerified) {
-                        true -> "Available (Explicit `su -c id` succeeded)"
-                        false -> "Unavailable (Explicit `su -c id` denied)"
+                        true -> "Available (Explicit 'su -c id' succeeded)"
+                        false -> "Unavailable (Explicit 'su -c id' denied)"
                         null -> "Not checked (Passive binary/manager detection only)"
                     },
                     tone = AccessStatusToneMapper.mapRootVerificationTone(root.rootAccessVerified)
@@ -623,10 +654,18 @@ object DeviceReportBuilder {
                     tone = AccessStatusToneMapper.mapDeveloperOptionsTone(adb.developerOptionsEnabled)
                 )
             )
+            val adbStatusDisplay = if (
+                adb.usbConnectionSummary.isNotBlank() &&
+                !adb.usbConnectionSummary.equals(adb.statusHeadline, ignoreCase = true)
+            ) {
+                "${adb.statusHeadline} — ${adb.usbConnectionSummary}"
+            } else {
+                adb.statusHeadline
+            }
             add(
                 ReportKeyValueRow(
                     "ADB Authorization Status",
-                    "${adb.statusHeadline} (${adb.usbConnectionSummary})",
+                    adbStatusDisplay,
                     tone = adb.statusTone
                 )
             )
@@ -679,7 +718,7 @@ object DeviceReportBuilder {
                 ReportKeyValueRow(
                     "Voltage",
                     FormatUtils.formatVoltage(battery.voltageMv),
-                    isMonospace = battery.voltageMv != null && battery.voltageMv > 0
+                    isMonospace = battery.voltageMv?.let { FormatUtils.normalizeBatteryVoltageMv(it) } != null
                 )
             )
             add(ReportKeyValueRow("Health Status", battery.health.ifBlank { "Unavailable" }))
@@ -696,13 +735,16 @@ object DeviceReportBuilder {
             battery.capacityNote?.takeIf { it.isNotBlank() }?.let { note ->
                 add(ReportKeyValueRow("Capacity Source Note", note))
             }
+            val currentDisplay = FormatUtils.formatBatteryCurrent(
+                rawLong = battery.currentNowMicroAmps,
+                isCharging = battery.isCharging,
+                chargingStatus = battery.chargingStatus
+            )
             add(
                 ReportKeyValueRow(
                     "Instantaneous Current",
-                    battery.currentNowMicroAmps?.let {
-                        String.format(Locale.US, "%.1f mA", it / 1000.0)
-                    } ?: "Unavailable",
-                    isMonospace = battery.currentNowMicroAmps != null
+                    currentDisplay,
+                    isMonospace = currentDisplay != "Unavailable"
                 )
             )
             add(
@@ -714,12 +756,13 @@ object DeviceReportBuilder {
                     isMonospace = battery.chargeCounterMicroAh != null
                 )
             )
+            val validCycleCount = battery.cycleCount?.takeIf { it > 0 }
             add(
                 ReportKeyValueRow(
                     "Charge Cycle Count",
-                    battery.cycleCount?.toString()
+                    validCycleCount?.toString()
                         ?: if (apiLevel >= 34) "Unavailable" else "Not supported (Requires Android 14+)",
-                    isMonospace = battery.cycleCount != null
+                    isMonospace = validCycleCount != null
                 )
             )
         }
@@ -738,7 +781,7 @@ object DeviceReportBuilder {
                 ReportKeyValueRow(
                     "Total Internal Storage",
                     if (storage.internalTotalBytes >= 0L) {
-                        "${FormatUtils.formatStorageDecimal(storage.internalTotalBytes)} (${FormatUtils.formatBytesBinary(storage.internalTotalBytes)})"
+                        "${FormatUtils.formatStorageDecimal(storage.internalTotalBytes)} (${FormatUtils.formatBytesIec(storage.internalTotalBytes)})"
                     } else {
                         "Unavailable"
                     },
@@ -808,8 +851,21 @@ object DeviceReportBuilder {
         )
     }
 
-    private fun buildConnectivitySection(connectivity: ConnectivityInfo): ReportSection {
+    private fun buildConnectivitySection(
+        connectivity: ConnectivityInfo,
+        maskIpAddresses: Boolean = true
+    ): ReportSection {
         val tone = if (connectivity.isConnected) StatusTone.POSITIVE else StatusTone.NEUTRAL
+        val ipv4Display = if (maskIpAddresses) {
+            FormatUtils.maskIpAddress(connectivity.ipv4Address)
+        } else {
+            connectivity.ipv4Address ?: "Unavailable"
+        }
+        val ipv6Display = if (maskIpAddresses) {
+            FormatUtils.maskIpAddress(connectivity.ipv6Address)
+        } else {
+            connectivity.ipv6Address ?: "Unavailable"
+        }
         val rows = buildList {
             add(ReportKeyValueRow("Connection Status", connectivity.connectionStatus, tone = tone))
             add(ReportKeyValueRow("Active Transport", connectivity.activeTransport.ifBlank { "Unavailable" }))
@@ -862,15 +918,15 @@ object DeviceReportBuilder {
             add(
                 ReportKeyValueRow(
                     "IPv4 Address",
-                    connectivity.ipv4Address ?: "Unavailable",
-                    isMonospace = connectivity.ipv4Address != null
+                    ipv4Display,
+                    isMonospace = ipv4Display != "Unavailable"
                 )
             )
             add(
                 ReportKeyValueRow(
                     "IPv6 Address",
-                    connectivity.ipv6Address ?: "Unavailable",
-                    isMonospace = connectivity.ipv6Address != null
+                    ipv6Display,
+                    isMonospace = ipv6Display != "Unavailable"
                 )
             )
             add(
@@ -898,14 +954,18 @@ object DeviceReportBuilder {
             add(ReportKeyValueRow("Mobile Network Type", connectivity.mobileNetworkType ?: "Unavailable"))
         }
 
-        val privacyNote = connectivity.privacyNotes
+        val baseNotes = connectivity.privacyNotes
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-            .distinct()
-            .joinToString("\n")
-            .ifBlank {
-                "Privacy safeguard: Wi-Fi SSID, BSSID, MAC addresses, and credentials are intentionally excluded."
+            .ifEmpty {
+                listOf("Privacy safeguard: Wi-Fi SSID, BSSID, MAC addresses, and credentials are intentionally excluded.")
             }
+        val privacyNote = buildList {
+            addAll(baseNotes)
+            if (maskIpAddresses) {
+                add("IPv4 and IPv6 addresses are masked in this report.")
+            }
+        }.distinct().joinToString("\n")
 
         return ReportSection(
             code = "J",
@@ -924,13 +984,51 @@ object DeviceReportBuilder {
             ?.associate { it.label to it.value }
             .orEmpty()
 
+    private val integerMetricFormat = ThreadLocal.withInitial {
+        DecimalFormat("#,##0", DecimalFormatSymbols(Locale.US))
+    }
+
     private fun formatSensorMetric(value: Float): String {
-        return if (value.isNaN() || value.isInfinite()) {
-            "Unavailable"
-        } else if (value == value.toLong().toFloat()) {
-            value.toLong().toString()
-        } else {
-            String.format(Locale.US, "%.4g", value)
+        if (value.isNaN() || value.isInfinite()) return "Unavailable"
+        val isWhole = abs(value) <= 1e15f && value == truncate(value)
+        return when {
+            isWhole && abs(value) >= 1000f -> integerMetricFormat.get()!!.format(value.toDouble())
+            isWhole -> String.format(Locale.US, "%.0f", value.toDouble())
+            else -> String.format(Locale.US, "%.4g", value)
+        }
+    }
+
+    private fun sensorUnit(rawType: Int, stringType: String?): String? {
+        return when (rawType) {
+            1, 9, 10, 35 -> "m/s²"
+            4, 16 -> "rad/s"
+            2, 14 -> "µT"
+            5 -> "lux"
+            6 -> "hPa"
+            8 -> "cm"
+            7, 13 -> "°C"
+            12 -> "%"
+            19 -> "steps"
+            21 -> "bpm"
+            else -> when (stringType) {
+                "android.sensor.accelerometer",
+                "android.sensor.gravity",
+                "android.sensor.linear_acceleration",
+                "android.sensor.accelerometer_uncalibrated" -> "m/s²"
+                "android.sensor.gyroscope",
+                "android.sensor.gyroscope_uncalibrated" -> "rad/s"
+                "android.sensor.magnetic_field",
+                "android.sensor.magnetic_field_uncalibrated" -> "µT"
+                "android.sensor.light" -> "lux"
+                "android.sensor.pressure" -> "hPa"
+                "android.sensor.proximity" -> "cm"
+                "android.sensor.temperature",
+                "android.sensor.ambient_temperature" -> "°C"
+                "android.sensor.relative_humidity" -> "%"
+                "android.sensor.step_counter" -> "steps"
+                "android.sensor.heart_rate" -> "bpm"
+                else -> null
+            }
         }
     }
 }

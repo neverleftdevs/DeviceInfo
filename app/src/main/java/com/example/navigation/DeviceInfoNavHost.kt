@@ -40,9 +40,11 @@ import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -203,7 +205,7 @@ val mainDestinations = listOf(
     MainNavDestination(
         route = DeviceInfoRoutes.BATTERY_STORAGE,
         title = "Battery & Storage",
-        navLabel = "Battery &\nStorage",
+        navLabel = "Power & Net",
         selectedIcon = Icons.Filled.BatteryChargingFull,
         unselectedIcon = Icons.Outlined.BatteryChargingFull
     )
@@ -274,6 +276,8 @@ fun DeviceInfoApp(
     var hasEvaluatedReleasePopup by rememberSaveable { mutableStateOf(false) }
     var showManualChangelogDialog by rememberSaveable { mutableStateOf(false) }
     var showManualSupportDialog by rememberSaveable { mutableStateOf(false) }
+    var showPdfExportOptionsDialog by rememberSaveable { mutableStateOf(false) }
+    var includeFullIpAddressInPdf by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(enableAutoReleasePopup, hasLoadedSettings, currentVersionCode, currentVersionName) {
         if (enableAutoReleasePopup && hasLoadedSettings && !hasEvaluatedReleasePopup) {
@@ -322,16 +326,18 @@ fun DeviceInfoApp(
         }
     }
 
-    val onExportReportPdf: () -> Unit = remember(
+    val launchPdfExport: (Boolean) -> Unit = remember(
         deviceInfoViewModel,
         createPdfLauncher,
         snackbarHostState,
         context
     ) {
-        {
+        { includeFullIp ->
             if (deviceInfoViewModel.pdfExportState.value == PdfExportUiState.Idle) {
                 scope.launch {
-                    val prepResult = deviceInfoViewModel.preparePdfExport()
+                    val prepResult = deviceInfoViewModel.preparePdfExport(
+                        includeFullIpAddress = includeFullIp
+                    )
                     prepResult
                         .onSuccess { defaultFileName ->
                             try {
@@ -357,6 +363,15 @@ fun DeviceInfoApp(
                             )
                         }
                 }
+            }
+        }
+    }
+
+    val onExportReportPdf: () -> Unit = remember(deviceInfoViewModel) {
+        {
+            if (deviceInfoViewModel.pdfExportState.value == PdfExportUiState.Idle) {
+                includeFullIpAddressInPdf = false
+                showPdfExportOptionsDialog = true
             }
         }
     }
@@ -590,7 +605,8 @@ fun DeviceInfoApp(
                                                     lineHeight = 11.5.sp
                                                 ),
                                                 textAlign = TextAlign.Center,
-                                                maxLines = 2,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         },
@@ -1106,6 +1122,57 @@ fun DeviceInfoApp(
                 }
             },
             onFeedback = onLinkOpenFailed
+        )
+    }
+
+    if (showPdfExportOptionsDialog) {
+        AlertDialog(
+            onDismissRequest = { showPdfExportOptionsDialog = false },
+            title = { Text(stringResource(R.string.export_report_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "IP addresses are masked by default (e.g., 192.168.*.*) so you can share your report safely.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("pdf_include_full_ip_row"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = includeFullIpAddressInPdf,
+                            onCheckedChange = { includeFullIpAddressInPdf = it },
+                            modifier = Modifier.testTag("pdf_include_full_ip_checkbox")
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Include full IP address",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val includeFullIp = includeFullIpAddressInPdf
+                        showPdfExportOptionsDialog = false
+                        launchPdfExport(includeFullIp)
+                    },
+                    modifier = Modifier.testTag("pdf_export_confirm_button")
+                ) {
+                    Text("Export PDF")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPdfExportOptionsDialog = false }) {
+                    Text("Cancel")
+                }
+            }
         )
     }
 }

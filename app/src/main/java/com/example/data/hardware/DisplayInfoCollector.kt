@@ -97,6 +97,14 @@ class DisplayInfoCollector(private val context: Context) {
         val cutoutPresent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             display?.cutout != null
         } else false
+        val arrSupported = if (Build.VERSION.SDK_INT >= 36 && display != null) {
+            try {
+                val method = Display::class.java.getMethod("hasArrSupport")
+                method.invoke(display) as? Boolean
+            } catch (_: Throwable) {
+                null
+            }
+        } else null
 
         return DisplayInfo(
             resolutionPx = "$widthPx × $heightPx",
@@ -112,7 +120,8 @@ class DisplayInfoCollector(private val context: Context) {
             hdrCapabilities = hdrTypes.distinct(),
             hdrSupported = hdrSupported || hdrTypes.isNotEmpty(),
             wideColorGamut = wideColorGamut,
-            cutoutPresent = cutoutPresent
+            cutoutPresent = cutoutPresent,
+            arrSupported = arrSupported
         ).also { cachedStaticInfo = it }
     }
 }

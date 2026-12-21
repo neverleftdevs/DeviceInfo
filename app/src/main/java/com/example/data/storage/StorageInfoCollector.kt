@@ -7,6 +7,7 @@ import android.os.StatFs
 import android.os.storage.StorageManager
 import com.example.model.StorageInfo
 import com.example.model.StorageVolumeDetail
+import com.example.util.FormatUtils
 import java.io.File
 
 class StorageInfoCollector(private val context: Context) {
@@ -15,9 +16,7 @@ class StorageInfoCollector(private val context: Context) {
         val dataDir = Environment.getDataDirectory()
         val (totalInternal, availInternal) = statPath(dataDir)
         val usedInternal = (totalInternal - availInternal).coerceAtLeast(0L)
-        val percentInternal = if (totalInternal > 0L) {
-            ((usedInternal.toDouble() / totalInternal.toDouble()) * 100.0).toInt().coerceIn(0, 100)
-        } else 0
+        val percentInternal = FormatUtils.calculatePercentage(usedInternal, totalInternal)
 
         val externalVolumes = mutableListOf<StorageVolumeDetail>()
         var restrictionNote: String? = null
@@ -42,9 +41,7 @@ class StorageInfoCollector(private val context: Context) {
                 if (dir != null && dir.exists()) {
                     val (volTotal, volAvail) = statPath(dir)
                     val volUsed = (volTotal - volAvail).coerceAtLeast(0L)
-                    val volPct = if (volTotal > 0L) {
-                        ((volUsed.toDouble() / volTotal.toDouble()) * 100.0).toInt().coerceIn(0, 100)
-                    } else 0
+                    val volPct = FormatUtils.calculatePercentage(volUsed, volTotal)
                     externalVolumes.add(
                         StorageVolumeDetail(
                             name = description,

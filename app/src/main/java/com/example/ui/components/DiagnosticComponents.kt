@@ -85,12 +85,13 @@ fun amoledCardBorder(alpha: Float = 0.7f): BorderStroke? =
 @Composable
 fun StatusColorsFor(tone: StatusTone): Triple<Color, Color, Color> {
     val colors = LocalStatusColors.current
+    val scheme = MaterialTheme.colorScheme
     return when (tone) {
         StatusTone.POSITIVE -> Triple(colors.positive, colors.positiveContainer, colors.onPositiveContainer)
-        StatusTone.INFO -> Triple(colors.info, colors.infoContainer, colors.onInfoContainer)
+        StatusTone.INFO -> Triple(scheme.secondary, scheme.secondaryContainer, scheme.onSecondaryContainer)
         StatusTone.WARNING -> Triple(colors.warning, colors.warningContainer, colors.onWarningContainer)
         StatusTone.CRITICAL -> Triple(colors.critical, colors.criticalContainer, colors.onCriticalContainer)
-        StatusTone.NEUTRAL -> Triple(colors.neutral, colors.neutralContainer, colors.onNeutralContainer)
+        StatusTone.NEUTRAL -> Triple(scheme.onSurfaceVariant, scheme.surfaceContainerHigh, scheme.onSurfaceVariant)
     }
 }
 
@@ -99,10 +100,10 @@ private fun statusAccentColor(tone: StatusTone): Color {
     val colors = LocalStatusColors.current
     return when (tone) {
         StatusTone.POSITIVE -> colors.positive
-        StatusTone.INFO -> colors.info
+        StatusTone.INFO -> MaterialTheme.colorScheme.secondary
         StatusTone.WARNING -> colors.warning
         StatusTone.CRITICAL -> colors.critical
-        StatusTone.NEUTRAL -> colors.neutral
+        StatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 }
 

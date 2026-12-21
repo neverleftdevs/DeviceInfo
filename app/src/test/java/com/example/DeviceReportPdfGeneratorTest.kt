@@ -319,6 +319,30 @@ class DeviceReportPdfGeneratorTest {
             if (firstTableElement is DeviceReportPdfGenerator.PageElement.SensorTableRow) {
                 throw AssertionError("Page ${page.pageNumber} rendered a SensorTableRow before repeating SensorTableHeader")
             }
+
+            // Never start a multi-row KeyValueTable section at page bottom with only 1 orphaned row
+            val pageElements = page.elements
+            pageElements.forEachIndexed { elemIdx, elem ->
+                if (elem is DeviceReportPdfGenerator.PageElement.SectionHeaderBanner) {
+                    val sectionCode = elem.code
+                    val totalSectionRows = report.sections.first { it.code == sectionCode }.let { sec ->
+                        when (val c = sec.content) {
+                            is com.example.report.ReportSectionContent.KeyValueTable -> c.rows.size
+                            is com.example.report.ReportSectionContent.SensorTable -> c.rows.size
+                        }
+                    }
+                    if (totalSectionRows >= 2) {
+                        val rowsOnThisPage = pageElements.drop(elemIdx + 1).count {
+                            (it is DeviceReportPdfGenerator.PageElement.KeyValueTableRow && it.sectionCode == sectionCode) ||
+                                (it is DeviceReportPdfGenerator.PageElement.SensorTableRow && it.sectionCode == sectionCode)
+                        }
+                        assertTrue(
+                            "Section $sectionCode on page ${page.pageNumber} started with only $rowsOnThisPage row(s)",
+                            rowsOnThisPage >= 2
+                        )
+                    }
+                }
+            }
         }
 
         assertTrue("Expected repeated SensorTableHeader across continuation pages", continuationSensorHeaders >= 1)

@@ -64,20 +64,33 @@ class SystemInfoCollector(private val context: Context) {
         val architecture = System.getProperty("os.arch")
             ?: Build.SUPPORTED_ABIS.firstOrNull()
             ?: "Unavailable"
-        val manufacturer = Build.MANUFACTURER.replaceFirstChar { it.uppercase() }
-        val brand = Build.BRAND.replaceFirstChar { it.uppercase() }
+        val manufacturer = normalizeVendorCasing(Build.MANUFACTURER.replaceFirstChar { it.uppercase() })
+        val brand = normalizeVendorCasing(Build.BRAND.replaceFirstChar { it.uppercase() })
         val model = Build.MODEL
         val device = Build.DEVICE
         val product = Build.PRODUCT
-        val hardware = Build.HARDWARE
+        val hardware = normalizeVendorCasing(Build.HARDWARE)
         val board = Build.BOARD
         val abis = Build.SUPPORTED_ABIS?.toList().orEmpty()
         val playServicesVersion = getPackageVersion("com.google.android.gms")
         val playStoreVersion = getPackageVersion("com.android.vending")
-        val baseband = Build.getRadioVersion()?.takeIf { it.isNotBlank() } ?: "Unavailable"
+        val baseband = Build.getRadioVersion()
+            ?.takeIf { it.isNotBlank() }
+            ?.split(',')
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.distinct()
+            ?.joinToString(", ")
+            ?.takeIf { it.isNotBlank() }
+            ?: "Unavailable"
+        val vmName = System.getProperty("java.vm.name") ?: "ART"
+        val vmVersion = System.getProperty("java.vm.version")
         val javaVm = buildString {
-            append(System.getProperty("java.vm.name") ?: "ART")
-            System.getProperty("java.vm.version")?.let { append(" $it") }
+            append(vmName)
+            if (vmVersion != null) append(" $vmVersion")
+            if (vmName.equals("Dalvik", ignoreCase = true)) {
+                append(" (ART)")
+            }
         }
         val trebleEnabled = SystemPropertyReader.get("ro.treble.enabled")
         val seamlessAb = SystemPropertyReader.get("ro.build.ab_update")
@@ -116,7 +129,7 @@ class SystemInfoCollector(private val context: Context) {
                     SpecRow("Board", board, isMonospace = true),
                     SpecRow("System Architecture", architecture, isMonospace = true),
                     SpecRow(
-                        "Supported ABIs",
+                        "Supported CPU ABIs",
                         abis.joinToString(", ").ifBlank { "Unavailable" },
                         isMonospace = true
                     )
@@ -125,7 +138,17 @@ class SystemInfoCollector(private val context: Context) {
             SystemCategory(
                 id = "kernel_boot",
                 title = "Kernel, Bootloader & Platform",
-                subtitle = "Bootloader $bootloader",
+                subtitle = if (bootloader == "Unavailable") {
+                    val lockLabel = when (flashLocked) {
+                        "1" -> "Locked"
+                        "0" -> "Unlocked"
+                        else -> "Bootloader"
+                    }
+                    val vbLabel = verifiedBootState?.uppercase(Locale.US) ?: "Restricted"
+                    "$lockLabel · Verified Boot: $vbLabel"
+                } else {
+                    "Bootloader $bootloader"
+                },
                 items = listOf(
                     SpecRow("Kernel Version", kernelVersion, isMonospace = true),
                     SpecRow("Bootloader", bootloader, isMonospace = true),
@@ -167,7 +190,8 @@ class SystemInfoCollector(private val context: Context) {
             SystemCategory(
                 id = "google_services",
                 title = "Google Services & Environment",
-                subtitle = playServicesVersion?.let { "Play Services $it" } ?: "Play Services not detected",
+                subtitle = playServicesVersion?.substringBefore(" (")?.let { "Play Services $it" }
+                    ?: "Play Services not detected",
                 items = listOf(
                     SpecRow(
                         "Google Play Services",
@@ -272,5 +296,11 @@ class SystemInfoCollector(private val context: Context) {
         35 -> "Vanilla Ice Cream"
         36 -> "Baklava"
         else -> "API $api"
+    }
+
+    private fun normalizeVendorCasing(raw: String): String {
+        return raw
+            .replace(Regex("(?i)\\bmediatek\\b"), "MediaTek")
+            .replace(Regex("(?i)\\boplus\\b"), "OPLUS")
     }
 }

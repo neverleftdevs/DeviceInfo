@@ -15,6 +15,13 @@ object FormatUtils {
     private val twoDecimals = ThreadLocal.withInitial { DecimalFormat("#,##0.##") }
     private val timeFormat = ThreadLocal.withInitial { DateFormat.getTimeInstance(DateFormat.MEDIUM) }
 
+    fun calculatePercentage(part: Long, total: Long): Int {
+        if (total <= 0L || part <= 0L) return 0
+        return kotlin.math.round((part.toDouble() / total.toDouble()) * 100.0)
+            .toInt()
+            .coerceIn(0, 100)
+    }
+
     fun formatBytesBinary(bytes: Long): String {
         if (bytes < 0) return "Unavailable"
         val kb = 1024.0
@@ -26,6 +33,21 @@ object FormatUtils {
             bytes >= gb -> "${twoDecimals.get()!!.format(bytes / gb)} GB"
             bytes >= mb -> "${oneDecimal.get()!!.format(bytes / mb)} MB"
             bytes >= kb -> "${oneDecimal.get()!!.format(bytes / kb)} KB"
+            else -> "$bytes B"
+        }
+    }
+
+    fun formatBytesIec(bytes: Long): String {
+        if (bytes < 0) return "Unavailable"
+        val kib = 1024.0
+        val mib = kib * 1024.0
+        val gib = mib * 1024.0
+        val tib = gib * 1024.0
+        return when {
+            bytes >= tib -> "${twoDecimals.get()!!.format(bytes / tib)} TiB"
+            bytes >= gib -> "${twoDecimals.get()!!.format(bytes / gib)} GiB"
+            bytes >= mib -> "${oneDecimal.get()!!.format(bytes / mib)} MiB"
+            bytes >= kib -> "${oneDecimal.get()!!.format(bytes / kib)} KiB"
             else -> "$bytes B"
         }
     }
@@ -60,9 +82,78 @@ object FormatUtils {
         return String.format(Locale.US, "%.1f °C (%.1f °F)", celsius, fahrenheit)
     }
 
-    fun formatVoltage(millivolts: Int?): String {
-        if (millivolts == null || millivolts <= 0) return "Unavailable"
-        return String.format(Locale.US, "%.3f V (%d mV)", millivolts / 1000f, millivolts)
+    fun formatTemperatureCelsiusShort(celsius: Float?): String {
+        if (celsius == null) return "Unavailable"
+        return String.format(Locale.US, "%.1f °C", celsius)
+    }
+
+    fun normalizeBatteryVoltageMv(raw: Int): Int? {
+        if (raw <= 0) return null
+        return when {
+            raw in 1..20 -> raw * 1000
+            raw in 1000..15000 -> raw
+            raw >= 1_000_000 -> raw / 1000
+            else -> null
+        }
+    }
+
+    fun formatVoltage(rawOrMillivolts: Int?): String {
+        val mv = rawOrMillivolts?.let { normalizeBatteryVoltageMv(it) } ?: return "Unavailable"
+        return String.format(Locale.US, "%.2f V (%d mV)", mv / 1000.0, mv)
+    }
+
+    fun normalizeCurrentMa(rawLong: Long, isCharging: Boolean): Double? {
+        if (rawLong == Long.MIN_VALUE || rawLong == Int.MIN_VALUE.toLong() || rawLong == 0L) {
+            return null
+        }
+        val magnitudeMa = if (abs(rawLong) >= 10_000L) {
+            abs(rawLong) / 1000.0
+        } else {
+            abs(rawLong).toDouble()
+        }
+        if (magnitudeMa <= 0.0 || magnitudeMa.isNaN() || magnitudeMa.isInfinite()) return null
+        return if (isCharging) magnitudeMa else -magnitudeMa
+    }
+
+    fun formatBatteryCurrent(
+        rawLong: Long?,
+        isCharging: Boolean,
+        chargingStatus: String? = null
+    ): String {
+        val normalizedMa = rawLong?.let { normalizeCurrentMa(it, isCharging) } ?: return "Unavailable"
+        val absMa = abs(normalizedMa)
+        val formattedNumber = if (absMa >= 10.0 || abs(absMa - absMa.toLong()) < 0.05) {
+            String.format(Locale.US, "%.0f", absMa)
+        } else {
+            String.format(Locale.US, "%.1f", absMa)
+        }
+        val signedValue = if (normalizedMa >= 0) "+$formattedNumber mA" else "-$formattedNumber mA"
+        val directionLabel = when {
+            chargingStatus == "Charging" || (chargingStatus == null && isCharging) -> "Charging"
+            chargingStatus == "Discharging" || (chargingStatus == null && !isCharging) -> "Discharging"
+            !chargingStatus.isNullOrBlank() -> chargingStatus
+            else -> null
+        }
+        return if (directionLabel != null) "$signedValue ($directionLabel)" else signedValue
+    }
+
+    fun maskIpAddress(ip: String?): String {
+        val trimmed = ip?.trim()?.takeIf { it.isNotEmpty() } ?: return "Unavailable"
+        if (trimmed.equals("Unavailable", ignoreCase = true)) return "Unavailable"
+        val ipv4Parts = trimmed.split('.')
+        if (ipv4Parts.size == 4 && ipv4Parts.all { part -> part.toIntOrNull() in 0..255 }) {
+            return "${ipv4Parts[0]}.${ipv4Parts[1]}.*.*"
+        }
+        if (trimmed.contains(':')) {
+            val rawZoneStripped = trimmed.substringBefore('%')
+            val hextets = rawZoneStripped.split(':').filter { it.isNotEmpty() }
+            return when {
+                hextets.size >= 2 -> "${hextets[0]}:${hextets[1]}:****"
+                hextets.size == 1 -> "${hextets[0]}:****"
+                else -> "****"
+            }
+        }
+        return "***"
     }
 
     fun formatRefreshRate(hz: Float): String {

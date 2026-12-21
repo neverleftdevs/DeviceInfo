@@ -17,13 +17,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import android.os.Build
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BatteryStd
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.SdStorage
+import androidx.compose.material.icons.outlined.SettingsEthernet
+import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.VpnLock
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -33,6 +38,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -235,7 +241,7 @@ private fun BatterySectionCard(
     DiagnosticCard(modifier = Modifier.testTag("battery_card")) {
         SectionHeader(
             title = "Battery Diagnostics",
-            subtitle = "${battery.chargingStatus} · ${battery.chargingSource}",
+            subtitle = battery.chargingSource,
             icon = if (battery.isCharging) Icons.Outlined.BatteryChargingFull else Icons.Outlined.BatteryStd,
             trailing = { StatusPill(text = battery.chargingStatus, tone = tone) }
         )
@@ -255,7 +261,7 @@ private fun BatterySectionCard(
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = battery.chargingSource,
+                    text = "Power & Thermal",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -294,15 +300,17 @@ private fun BatterySectionCard(
                         isMonospace = battery.capacityMah != null
                     )
                 )
-                battery.currentNowMicroAmps?.let { ua ->
-                    add(
-                        SpecRow(
-                            label = "Instantaneous Current",
-                            value = String.format(Locale.US, "%.1f mA", ua / 1000.0),
-                            isMonospace = true
-                        )
+                add(
+                    SpecRow(
+                        label = "Instantaneous Current",
+                        value = FormatUtils.formatBatteryCurrent(
+                            rawLong = battery.currentNowMicroAmps,
+                            isCharging = battery.isCharging,
+                            chargingStatus = battery.chargingStatus
+                        ),
+                        isMonospace = battery.currentNowMicroAmps != null
                     )
-                }
+                )
                 battery.chargeCounterMicroAh?.let { uah ->
                     add(
                         SpecRow(
@@ -312,9 +320,19 @@ private fun BatterySectionCard(
                         )
                     )
                 }
-                battery.cycleCount?.let { cycles ->
-                    add(SpecRow("Charge Cycle Count", cycles.toString(), isMonospace = true))
-                }
+                val validCycleCount = battery.cycleCount?.takeIf { it > 0 }
+                add(
+                    SpecRow(
+                        label = "Charge Cycle Count",
+                        value = validCycleCount?.toString()
+                            ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                                "Unavailable"
+                            } else {
+                                "Not supported (Requires Android 14+)"
+                            },
+                        isMonospace = validCycleCount != null
+                    )
+                )
             }
         }
 
@@ -333,7 +351,7 @@ private fun StorageSectionCard(
         DiagnosticCard(modifier = Modifier.testTag("storage_internal_card")) {
             SectionHeader(
                 title = "Internal Storage",
-                subtitle = "${storage.internalUsagePercent}% used",
+                subtitle = "${FormatUtils.formatStorageDecimal(storage.internalUsedBytes)} / ${FormatUtils.formatStorageDecimal(storage.internalTotalBytes)}",
                 icon = Icons.Outlined.Storage,
                 trailing = {
                     StatusPill(
@@ -355,7 +373,7 @@ private fun StorageSectionCard(
                     SpecRow(
                         "Total Internal Storage",
                         FormatUtils.formatStorageDecimal(storage.internalTotalBytes),
-                        note = "${FormatUtils.formatBytesBinary(storage.internalTotalBytes)} (GiB)",
+                        note = FormatUtils.formatBytesIec(storage.internalTotalBytes),
                         isMonospace = true
                     ),
                     SpecRow(
@@ -443,12 +461,29 @@ private fun ConnectivitySectionCard(
     onOpenSpeedTest: () -> Unit
 ) {
     val tone = if (connectivity.isConnected) StatusTone.POSITIVE else StatusTone.NEUTRAL
+    var maskIpEnabled by rememberSaveable { mutableStateOf(false) }
+
+    val transportIcon = remember(connectivity.activeTransport, connectivity.isConnected) {
+        when {
+            !connectivity.isConnected || connectivity.activeTransport.equals("Offline", ignoreCase = true) ->
+                Icons.Outlined.CloudOff
+            connectivity.activeTransport.equals("Wi-Fi", ignoreCase = true) ->
+                Icons.Outlined.Wifi
+            connectivity.activeTransport.equals("Mobile Data", ignoreCase = true) ->
+                Icons.Outlined.SignalCellularAlt
+            connectivity.activeTransport.equals("Ethernet", ignoreCase = true) ->
+                Icons.Outlined.SettingsEthernet
+            connectivity.activeTransport.equals("VPN", ignoreCase = true) ->
+                Icons.Outlined.VpnLock
+            else -> Icons.Outlined.Wifi
+        }
+    }
 
     DiagnosticCard(modifier = Modifier.testTag("connectivity_card")) {
         SectionHeader(
             title = "Connectivity",
-            subtitle = "${connectivity.activeTransport} · ${connectivity.connectionStatus}",
-            icon = Icons.Outlined.Wifi,
+            subtitle = connectivity.connectionStatus,
+            icon = transportIcon,
             trailing = { StatusPill(text = connectivity.activeTransport, tone = tone) }
         )
         Spacer(modifier = Modifier.height(12.dp))
@@ -464,7 +499,44 @@ private fun ConnectivitySectionCard(
         }
         Spacer(modifier = Modifier.height(10.dp))
 
-        val rows = remember(connectivity, tone) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp)
+            ) {
+                Text(
+                    text = "Mask IP Addresses",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Redact host octets/hextets on screen before sharing screenshots",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = maskIpEnabled,
+                onCheckedChange = { maskIpEnabled = it },
+                modifier = Modifier.testTag("network_mask_ip_switch")
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+
+        val rows = remember(connectivity, tone, maskIpEnabled) {
+            val ipv4Display = connectivity.ipv4Address?.let {
+                if (maskIpEnabled) FormatUtils.maskIpAddress(it) else it
+            } ?: "Unavailable"
+            val ipv6Display = connectivity.ipv6Address?.let {
+                if (maskIpEnabled) FormatUtils.maskIpAddress(it) else it
+            } ?: "Unavailable"
             buildList {
                 add(SpecRow("Connection Status", connectivity.connectionStatus, tone = tone))
                 add(SpecRow("Active Network Type", connectivity.activeTransport))
@@ -489,8 +561,8 @@ private fun ConnectivitySectionCard(
                     add(SpecRow("Wi-Fi Frequency", "$freq MHz ($band)", isMonospace = true))
                 }
                 connectivity.wifiRssiDbm?.let { add(SpecRow("Wi-Fi Signal Strength", "$it dBm", isMonospace = true)) }
-                add(SpecRow("IPv4 Address", connectivity.ipv4Address ?: "Unavailable", isMonospace = true))
-                add(SpecRow("IPv6 Address", connectivity.ipv6Address ?: "Unavailable", isMonospace = true))
+                add(SpecRow("IPv4 Address", ipv4Display, isMonospace = true))
+                add(SpecRow("IPv6 Address", ipv6Display, isMonospace = true))
                 connectivity.isMetered?.let {
                     add(SpecRow("Metered Connection", if (it) "Yes" else "No (Unmetered)"))
                 }
@@ -510,10 +582,17 @@ private fun ConnectivitySectionCard(
             SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-        connectivity.privacyNotes.forEach { note ->
-            NoticeBanner(text = note, tone = StatusTone.NEUTRAL, icon = Icons.Outlined.Info)
-            Spacer(modifier = Modifier.height(8.dp))
+        val combinedPrivacyNote = remember(connectivity.privacyNotes) {
+            val cleaned = connectivity.privacyNotes.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            when {
+                cleaned.isEmpty() -> null
+                cleaned.size == 1 -> cleaned.first()
+                else -> cleaned.joinToString("\n") { "• $it" }
+            }
+        }
+        if (combinedPrivacyNote != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            NoticeBanner(text = combinedPrivacyNote, tone = StatusTone.NEUTRAL, icon = Icons.Outlined.Info)
         }
     }
 }

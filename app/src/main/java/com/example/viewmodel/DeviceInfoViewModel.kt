@@ -269,7 +269,7 @@ class DeviceInfoViewModel(
      * Collects the latest device snapshot, builds the structured diagnostic report, and
      * renders the PDF bytes before opening Android's Storage Access Framework picker.
      */
-    suspend fun preparePdfExport(): Result<String> {
+    suspend fun preparePdfExport(includeFullIpAddress: Boolean = false): Result<String> {
         if (_pdfExportState.value != PdfExportUiState.Idle) {
             return Result.failure(IllegalStateException("A PDF export is already in progress."))
         }
@@ -286,7 +286,8 @@ class DeviceInfoViewModel(
                 val document = DeviceReportBuilder.build(
                     snapshot = freshSnapshot,
                     appVersion = BuildConfig.VERSION_NAME,
-                    generatedAtMillis = generatedAtMillis
+                    generatedAtMillis = generatedAtMillis,
+                    maskIpAddresses = !includeFullIpAddress
                 )
                 DeviceReportPdfGenerator.generateBytes(document)
             }

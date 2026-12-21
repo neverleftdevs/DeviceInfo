@@ -127,6 +127,7 @@ fun SensorsHeaderCard(
 internal fun SensorEntryCard(
     sensor: SensorDetail,
     onCopy: (String, String) -> Unit,
+    showPowerChip: Boolean = true,
     itemKey: String = "${sensor.rawType}_${sensor.rawName}_${sensor.isWakeUp}"
 ) {
     var detailsExpanded by rememberSaveable(itemKey) { mutableStateOf(false) }
@@ -163,14 +164,20 @@ internal fun SensorEntryCard(
             Spacer(modifier = Modifier.height(10.dp))
 
             val powerLabel = remember(sensor.powerMa) {
-                String.format(Locale.US, "%.2f mA", sensor.powerMa)
+                when {
+                    sensor.powerMa > 0f -> String.format(Locale.US, "%.2f mA", sensor.powerMa)
+                    sensor.powerMa == 0f -> "N/A"
+                    else -> "Unavailable"
+                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 SensorMetaChip(text = "v${sensor.version}")
-                SensorMetaChip(text = powerLabel)
+                if (showPowerChip) {
+                    SensorMetaChip(text = powerLabel)
+                }
                 if (sensor.isWakeUp) {
                     SensorMetaChip(
                         text = "Wake-up",

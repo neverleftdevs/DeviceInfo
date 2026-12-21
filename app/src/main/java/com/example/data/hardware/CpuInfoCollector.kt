@@ -85,6 +85,7 @@ class CpuInfoCollector {
         val cpuInfoMap = parseProcCpuInfo()
         val socManufacturer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             Build.SOC_MANUFACTURER.takeIf { it.isNotBlank() && it != Build.UNKNOWN }
+                ?.let(::normalizeVendorCasing)
         } else null
         val socModel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             Build.SOC_MODEL.takeIf { it.isNotBlank() && it != Build.UNKNOWN }
@@ -94,18 +95,20 @@ class CpuInfoCollector {
         val propChipname = SystemPropertyReader.get("ro.hardware.chipname")
             ?: SystemPropertyReader.get("ro.soc.model")
 
-        val hardware = cpuInfoMap["Hardware"]
-            ?: Build.HARDWARE.takeIf { it.isNotBlank() && it != Build.UNKNOWN }
-            ?: propPlatform
-            ?: "Unavailable"
+        val hardware = normalizeVendorCasing(
+            cpuInfoMap["Hardware"]
+                ?: Build.HARDWARE.takeIf { it.isNotBlank() && it != Build.UNKNOWN }
+                ?: propPlatform
+                ?: "Unavailable"
+        )
 
         val processorModel = listOfNotNull(
             listOfNotNull(socManufacturer, socModel).joinToString(" ").takeIf { it.isNotBlank() },
-            propChipname,
-            cpuInfoMap["model name"],
-            cpuInfoMap["Processor"],
-            cpuInfoMap["Hardware"],
-            propPlatform
+            propChipname?.let(::normalizeVendorCasing),
+            cpuInfoMap["model name"]?.let(::normalizeVendorCasing),
+            cpuInfoMap["Processor"]?.let(::normalizeVendorCasing),
+            cpuInfoMap["Hardware"]?.let(::normalizeVendorCasing),
+            propPlatform?.let(::normalizeVendorCasing)
         ).firstOrNull { it.isNotBlank() } ?: "Unavailable"
 
         val coreCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
@@ -174,5 +177,11 @@ class CpuInfoCollector {
         } catch (_: Throwable) {
             null
         }
+    }
+
+    private fun normalizeVendorCasing(raw: String): String {
+        return raw
+            .replace(Regex("(?i)\\bmediatek\\b"), "MediaTek")
+            .replace(Regex("(?i)\\boplus\\b"), "OPLUS")
     }
 }

@@ -117,6 +117,9 @@ fun HardwareScreen(
     val deduplicatedSensors = remember(hardware.sensors) {
         SensorNameFormatter.deduplicate(hardware.sensors)
     }
+    val showSensorPowerChip = remember(deduplicatedSensors) {
+        deduplicatedSensors.any { it.powerMa > 0f }
+    }
 
     val filteredSensors = remember(deduplicatedSensors, sensorQuery) {
         if (sensorQuery.isBlank()) deduplicatedSensors
@@ -316,6 +319,7 @@ fun HardwareScreen(
                             SensorEntryCard(
                                 sensor = sensor,
                                 onCopy = onCopy,
+                                showPowerChip = showSensorPowerChip,
                                 itemKey = stableKey
                             )
                         }
@@ -356,7 +360,7 @@ private fun CpuSectionCard(
                 add(SpecRow("Architecture", cpu.architecture, isMonospace = true))
                 add(
                     SpecRow(
-                        "Supported ABIs",
+                        "Supported CPU ABIs",
                         cpu.supportedAbis.joinToString(", ").ifBlank { "Unavailable" },
                         isMonospace = true
                     )
@@ -499,9 +503,14 @@ private fun RamSectionCard(
     modifier: Modifier = Modifier
 ) {
     DiagnosticCard(modifier = modifier.testTag("hardware_ram_card")) {
+        val ramSubtitle = remember(ram.usedBytes, ram.totalBytes) {
+            val used = FormatUtils.formatBytesBinary(ram.usedBytes).replace(" ", "\u00A0")
+            val total = FormatUtils.formatBytesBinary(ram.totalBytes).replace(" ", "\u00A0")
+            "$used / $total used"
+        }
         SectionHeader(
             title = "Memory (RAM)",
-            subtitle = "${FormatUtils.formatBytesBinary(ram.usedBytes)} used of ${FormatUtils.formatBytesBinary(ram.totalBytes)}",
+            subtitle = ramSubtitle,
             icon = Icons.Outlined.Memory,
             trailing = {
                 StatusPill(
@@ -529,7 +538,7 @@ private fun RamSectionCard(
                         SpecRow("Total RAM", FormatUtils.formatBytesBinary(ram.totalBytes), isMonospace = true),
                         SpecRow("Used RAM", FormatUtils.formatBytesBinary(ram.usedBytes), isMonospace = true),
                         SpecRow("Available RAM", FormatUtils.formatBytesBinary(ram.availableBytes), isMonospace = true),
-                        SpecRow("Low-Mem Threshold", FormatUtils.formatBytesBinary(ram.thresholdBytes), isMonospace = true)
+                        SpecRow("Low-Memory Threshold", FormatUtils.formatBytesBinary(ram.thresholdBytes), isMonospace = true)
                     )
                 }
                 rows.forEachIndexed { idx, row ->
@@ -602,6 +611,14 @@ private fun DisplaySectionCard(
                         if (display.wideColorGamut) "Supported" else "Standard sRGB"
                     )
                 )
+                if (display.arrSupported != null) {
+                    add(
+                        SpecRow(
+                            "Adaptive Refresh Rate (ARR)",
+                            if (display.arrSupported) "Supported" else "Not Supported"
+                        )
+                    )
+                }
                 add(
                     SpecRow(
                         "HDR Capabilities",

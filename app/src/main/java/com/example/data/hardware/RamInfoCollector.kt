@@ -3,6 +3,7 @@ package com.example.data.hardware
 import android.app.ActivityManager
 import android.content.Context
 import com.example.model.RamInfo
+import com.example.util.FormatUtils
 
 class RamInfoCollector(private val context: Context) {
 
@@ -14,9 +15,7 @@ class RamInfoCollector(private val context: Context) {
         val total = memoryInfo.totalMem.coerceAtLeast(0L)
         val avail = memoryInfo.availMem.coerceAtLeast(0L)
         val used = (total - avail).coerceAtLeast(0L)
-        val percent = if (total > 0L) {
-            ((used.toDouble() / total.toDouble()) * 100.0).toInt().coerceIn(0, 100)
-        } else 0
+        val percent = FormatUtils.calculatePercentage(used, total)
 
         return RamInfo(
             totalBytes = total,

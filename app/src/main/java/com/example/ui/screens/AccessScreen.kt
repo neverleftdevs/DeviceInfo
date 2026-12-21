@@ -85,7 +85,7 @@ fun AccessScreen(
             title = { Text("Verify Root Access?") },
             text = {
                 Text(
-                    "DeviceInfo will run a single read-only command (`su -c id`) to confirm whether superuser (uid=0) access is actively granted. Your root manager may display an authorization prompt. No system files are modified."
+                    "DeviceInfo will run a single read-only command ('su -c id') to confirm whether superuser (uid=0) access is actively granted. Your root manager may display an authorization prompt. No system files are modified."
                 )
             },
             confirmButton = {
@@ -240,17 +240,25 @@ private fun RootStatusCard(
             SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-        root.checkNotes.forEach { note ->
+        val combinedCheckNote = remember(root.checkNotes) {
+            val cleaned = root.checkNotes.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            when {
+                cleaned.isEmpty() -> null
+                cleaned.size == 1 -> cleaned.first()
+                else -> cleaned.joinToString("\n") { "• $it" }
+            }
+        }
+        if (combinedCheckNote != null) {
+            Spacer(modifier = Modifier.height(12.dp))
             NoticeBanner(
-                text = note,
+                text = combinedCheckNote,
                 tone = StatusTone.NEUTRAL,
                 icon = Icons.Outlined.Info
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+        } else {
+            Spacer(modifier = Modifier.height(12.dp))
         }
-
-        Spacer(modifier = Modifier.height(4.dp))
         FilledTonalButton(
             onClick = onRequestVerify,
             enabled = !isVerifying,

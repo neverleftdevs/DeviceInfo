@@ -141,61 +141,73 @@ object DeviceReportPdfGenerator {
             color = COLOR_INK
             textSize = 16f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            fontFeatureSettings = "liga 0"
         }
         val reportDevice = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_PRIMARY
             textSize = 12.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            fontFeatureSettings = "liga 0"
         }
         val body = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_INK
             textSize = 8.8f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            fontFeatureSettings = "liga 0"
         }
         val bodyMuted = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_INK_MUTED
             textSize = 8.4f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            fontFeatureSettings = "liga 0"
         }
         val bodyBold = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_INK
             textSize = 8.8f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            fontFeatureSettings = "liga 0"
         }
         val mono = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_INK
             textSize = 8.2f
             typeface = Typeface.MONOSPACE
+            fontFeatureSettings = "liga 0"
         }
         val sectionBadge = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             textSize = 9.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            fontFeatureSettings = "liga 0"
         }
         val sectionTitle = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_INK
             textSize = 11.5f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            fontFeatureSettings = "liga 0"
         }
         val tableHeader = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_INK_MUTED
             textSize = 8.0f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            fontFeatureSettings = "liga 0"
         }
         val sensorCell = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_INK
             textSize = 7.8f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            fontFeatureSettings = "liga 0"
         }
         val sensorCellBold = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_INK
             textSize = 7.9f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            fontFeatureSettings = "liga 0"
         }
         val footer = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = COLOR_INK_MUTED
             textSize = 7.8f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            fontFeatureSettings = "liga 0"
         }
 
         fun valuePaint(isMonospace: Boolean, tone: StatusTone?): TextPaint {
@@ -203,6 +215,7 @@ object DeviceReportPdfGenerator {
             if (tone == null && isMonospace) return mono
             return TextPaint(if (isMonospace) mono else bodyBold).apply {
                 color = toneColor(tone!!)
+                fontFeatureSettings = "liga 0"
             }
         }
 
@@ -391,9 +404,9 @@ object DeviceReportPdfGenerator {
                         Triple(idx, row to (labelLayout to valueLayout), rowHeight)
                     }
 
-                    val firstRowHeight = preparedRows.firstOrNull()?.third ?: 0f
-                    val minInitialBlock = sectionHeaderHeight + 4f + tableHeaderHeight + firstRowHeight
-                    if (cursorY + minInitialBlock > CONTENT_BOTTOM) {
+                    val minRowsHeight = preparedRows.take(2).sumOf { it.third.toDouble() }.toFloat()
+                    val minInitialBlock = sectionHeaderHeight + 4f + tableHeaderHeight + minRowsHeight
+                    if (currentElements.isNotEmpty() && cursorY + minInitialBlock > CONTENT_BOTTOM) {
                         startNewPage()
                     }
 
@@ -535,8 +548,10 @@ object DeviceReportPdfGenerator {
                             )
                         }
 
-                        val firstRowH = preparedSensors.first().second.second
-                        if (cursorY + sectionHeaderHeight + 4f + tableHeaderHeight + firstRowH > CONTENT_BOTTOM) {
+                        val minRowsH = preparedSensors.take(2).sumOf { it.second.second.toDouble() }.toFloat()
+                        if (currentElements.isNotEmpty() &&
+                            cursorY + sectionHeaderHeight + 4f + tableHeaderHeight + minRowsH > CONTENT_BOTTOM
+                        ) {
                             startNewPage()
                         }
 
@@ -630,14 +645,53 @@ object DeviceReportPdfGenerator {
         paint: TextPaint,
         maxWidthPx: Int
     ): StaticLayout {
-        val safeText = text.ifEmpty { " " }
+        val safeText = insertSoftBreaksForLongTokens(text.ifEmpty { " " })
         val safeWidth = maxWidthPx.coerceAtLeast(16)
         return StaticLayout.Builder
             .obtain(safeText, 0, safeText.length, paint, safeWidth)
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
             .setLineSpacing(1.5f, 1.0f)
             .setIncludePad(false)
             .build()
+    }
+
+    private fun insertSoftBreaksForLongTokens(text: String, maxUnbrokenLength: Int = 24): String {
+        if (text.length <= maxUnbrokenLength) return text
+        val result = StringBuilder(text.length + 16)
+        var i = 0
+        while (i < text.length) {
+            val ch = text[i]
+            if (ch.isWhitespace()) {
+                result.append(ch)
+                i++
+                continue
+            }
+            val start = i
+            while (i < text.length && !text[i].isWhitespace()) {
+                i++
+            }
+            val tokenLen = i - start
+            if (tokenLen <= maxUnbrokenLength) {
+                result.append(text, start, i)
+            } else {
+                var runWithoutBreak = 0
+                for (j in start until i) {
+                    val tc = text[j]
+                    result.append(tc)
+                    runWithoutBreak++
+                    val isLastInToken = j == i - 1
+                    if (!isLastInToken) {
+                        val isDelimiter = tc == '/' || tc == ':' || tc == '_' || tc == '.' || tc == '-' || tc == ','
+                        if ((isDelimiter && runWithoutBreak >= 6) || runWithoutBreak >= maxUnbrokenLength) {
+                            result.append('\u200B')
+                            runWithoutBreak = 0
+                        }
+                    }
+                }
+            }
+        }
+        return result.toString()
     }
 
     private fun renderPage(

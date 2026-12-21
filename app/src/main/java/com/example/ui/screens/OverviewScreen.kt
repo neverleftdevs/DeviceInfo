@@ -38,7 +38,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -334,15 +336,25 @@ private fun OverviewTelemetryCard(
                                 onClick = onGaugeClick,
                                 testTag = "overview_storage_gauge"
                             )
-                            OverviewGaugeId.BATTERY -> GaugeTile(
-                                title = "Battery",
-                                progress = (overview.batteryPercent ?: 0) / 100f,
-                                centerLabel = overview.batteryPercent?.let { "$it%" } ?: "N/A",
-                                centerSubLabel = if (overview.isCharging) "Charging" else "Battery",
-                                accentColor = MaterialTheme.colorScheme.tertiary,
-                                onClick = onGaugeClick,
-                                testTag = "overview_battery_gauge"
-                            )
+                            OverviewGaugeId.BATTERY -> {
+                                val batterySubLabel = when {
+                                    overview.batteryTempCelsius != null ->
+                                        FormatUtils.formatTemperatureCelsiusShort(overview.batteryTempCelsius)
+                                    overview.batteryCapacityMah != null ->
+                                        String.format(Locale.US, "%.0f mAh", overview.batteryCapacityMah)
+                                    overview.isCharging -> "Charging"
+                                    else -> "Health"
+                                }
+                                GaugeTile(
+                                    title = "Battery",
+                                    progress = (overview.batteryPercent ?: 0) / 100f,
+                                    centerLabel = overview.batteryPercent?.let { "$it%" } ?: "N/A",
+                                    centerSubLabel = batterySubLabel,
+                                    accentColor = MaterialTheme.colorScheme.tertiary,
+                                    onClick = onGaugeClick,
+                                    testTag = "overview_battery_gauge"
+                                )
+                            }
                             OverviewGaugeId.CPU -> {
                                 val peakCurrent = cpu.coreFrequencies.mapNotNull { it.currentKHz }.maxOrNull()
                                 val peakMax = cpu.coreFrequencies.mapNotNull { it.maxKHz }.maxOrNull()
@@ -405,7 +417,7 @@ private fun OverviewAccessAndExportSection(
         ) {
             QuickStatusCard(
                 title = "Root Status",
-                statusText = rootSummary,
+                statusText = if (rootSummary == "Root Not Detected") "Not Detected" else rootSummary,
                 tone = rootTone,
                 icon = Icons.Outlined.AdminPanelSettings,
                 onClick = onNavigateToAccess,
@@ -604,6 +616,13 @@ private fun OverviewSummaryCard(
     onCopy: (String, String) -> Unit
 ) {
     val rows = remember(overview, chargingStatus) {
+        val activeHz = FormatUtils.formatRefreshRate(overview.refreshRateHz)
+        val maxHz = overview.maxRefreshRateHz
+        val displaySummary = if (maxHz != null && maxHz > overview.refreshRateHz + 0.5f) {
+            "${overview.screenResolution} @ $activeHz (${FormatUtils.formatRefreshRate(maxHz)} max)"
+        } else {
+            "${overview.screenResolution} @ $activeHz"
+        }
         listOf(
             SpecRow("Manufacturer", overview.manufacturer),
             SpecRow("Model", overview.model),
@@ -630,12 +649,12 @@ private fun OverviewSummaryCard(
             ),
             SpecRow(
                 "Screen Resolution",
-                "${overview.screenResolution} @ ${FormatUtils.formatRefreshRate(overview.refreshRateHz)}",
+                displaySummary,
                 isMonospace = true
             ),
             SpecRow("Root Status", overview.rootSummary, tone = overview.rootTone),
             SpecRow("Shizuku Status", overview.shizukuSummary, tone = overview.shizukuTone)
-        )
+        ).distinctBy { it.label }
     }
     val copyMode = LocalCopyMode.current
     DiagnosticCard(modifier = Modifier.testTag("overview_summary_card")) {
@@ -650,11 +669,13 @@ private fun OverviewSummaryCard(
         )
         Spacer(modifier = Modifier.height(8.dp))
         rows.forEachIndexed { index, row ->
-            SpecRowItem(
-                row = row,
-                onCopy = onCopy,
-                showDivider = index < rows.lastIndex
-            )
+            key(row.label) {
+                SpecRowItem(
+                    row = row,
+                    onCopy = onCopy,
+                    showDivider = index < rows.lastIndex
+                )
+            }
         }
     }
 }

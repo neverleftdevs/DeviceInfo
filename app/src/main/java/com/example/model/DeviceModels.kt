@@ -245,6 +245,9 @@ data class OverviewInfo(
     val isCharging: Boolean,
     val screenResolution: String,
     val refreshRateHz: Float,
+    val maxRefreshRateHz: Float? = null,
+    val batteryTempCelsius: Float? = null,
+    val batteryCapacityMah: Double? = null,
     val rootSummary: String,
     val rootTone: StatusTone,
     val shizukuSummary: String,
@@ -311,7 +314,8 @@ data class DisplayInfo(
     val hdrCapabilities: List<String>,
     val hdrSupported: Boolean,
     val wideColorGamut: Boolean,
-    val cutoutPresent: Boolean
+    val cutoutPresent: Boolean,
+    val arrSupported: Boolean? = null
 )
 
 @Immutable

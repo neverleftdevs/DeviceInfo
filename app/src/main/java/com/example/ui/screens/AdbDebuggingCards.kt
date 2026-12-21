@@ -130,18 +130,21 @@ fun AdbStatusCard(
             SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < baseRows.lastIndex)
         }
 
-        if (adb.restrictionNotes.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(12.dp))
-            adb.restrictionNotes.forEachIndexed { index, note ->
-                NoticeBanner(
-                    text = note,
-                    tone = StatusTone.NEUTRAL,
-                    icon = Icons.Outlined.Info
-                )
-                if (index < adb.restrictionNotes.lastIndex) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
+        val combinedRestrictionNote = remember(adb.restrictionNotes) {
+            val cleaned = adb.restrictionNotes.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            when {
+                cleaned.isEmpty() -> null
+                cleaned.size == 1 -> cleaned.first()
+                else -> cleaned.joinToString("\n") { "• $it" }
             }
+        }
+        if (combinedRestrictionNote != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            NoticeBanner(
+                text = combinedRestrictionNote,
+                tone = StatusTone.NEUTRAL,
+                icon = Icons.Outlined.Info
+            )
         }
     }
 }
@@ -244,17 +247,17 @@ private val UsbGuideSteps = listOf(
     GuideStep(
         number = 1,
         title = "Enable Developer Options",
-        detail = "Open Settings -> About phone and tap Build number 7 times until \"You are now a developer!\" appears (confirm your lock screen PIN if prompted)."
+        detail = "Open Settings → About phone and tap Build number 7 times until \"You are now a developer!\" appears (confirm your lock screen PIN if prompted)."
     ),
     GuideStep(
         number = 2,
         title = "Enable USB Debugging",
-        detail = "Open Settings -> System -> Developer options, locate USB debugging, and turn it on."
+        detail = "Open Settings → System → Developer options, locate USB debugging, and turn it on."
     ),
     GuideStep(
         number = 3,
         title = "Connect to Your Computer",
-        detail = "Use a data-capable USB cable (not a charge-only cable), choose File Transfer (MTP) if needed, and run `adb devices` on your computer."
+        detail = "Use a data-capable USB cable (not a charge-only cable), choose File Transfer (MTP) if needed, and run \"adb devices\" on your computer."
     ),
     GuideStep(
         number = 4,
@@ -264,7 +267,7 @@ private val UsbGuideSteps = listOf(
     GuideStep(
         number = 5,
         title = "Revoke Authorized Computers",
-        detail = "To remove trust from previously authorized computers at any time, open Developer options -> Revoke USB debugging authorizations."
+        detail = "To remove trust from previously authorized computers at any time, open Developer options → Revoke USB debugging authorizations."
     )
 )
 

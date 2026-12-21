@@ -7,6 +7,8 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
 import com.example.model.BatteryInfo
+import com.example.util.FormatUtils
+import java.io.File
 
 class BatteryInfoCollector(private val context: Context) {
 
@@ -20,7 +22,7 @@ class BatteryInfoCollector(private val context: Context) {
         val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
         val percentage = if (level >= 0 && scale > 0) {
-            ((level * 100f) / scale).toInt().coerceIn(0, 100)
+            FormatUtils.calculatePercentage(level.toLong(), scale.toLong())
         } else {
             val propCap = batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
             propCap?.takeIf { it in 0..100 }
@@ -54,7 +56,7 @@ class BatteryInfoCollector(private val context: Context) {
             ?.let { it / 10f }
 
         val voltageRaw = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
-        val voltageMv = voltageRaw.takeIf { it > 0 }
+        val voltageMv = FormatUtils.normalizeBatteryVoltageMv(voltageRaw)
 
         val technology = intent?.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY)
             ?.takeIf { it.isNotBlank() }
@@ -75,14 +77,13 @@ class BatteryInfoCollector(private val context: Context) {
             cachedDesignCapacity = it
         }
 
-        val currentNow = batteryManager?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
-            ?.takeIf { it != Long.MIN_VALUE && it != 0L }
+        val currentNow = readCurrentProperty(batteryManager)
 
         val chargeCounter = batteryManager?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
-            ?.takeIf { it != Long.MIN_VALUE && it > 0L }
+            ?.takeIf { it != Long.MIN_VALUE && it != Int.MIN_VALUE.toLong() && it > 0L }
 
         val cycleCount = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            intent?.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1)?.takeIf { it >= 0 }
+            intent?.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1)?.takeIf { it > 0 }
         } else null
 
         return BatteryInfo(
@@ -100,6 +101,27 @@ class BatteryInfoCollector(private val context: Context) {
             chargeCounterMicroAh = chargeCounter,
             cycleCount = cycleCount
         )
+    }
+
+    private fun readCurrentProperty(batteryManager: BatteryManager?): Long? {
+        val now = batteryManager?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+            ?.takeIf { it != Long.MIN_VALUE && it != Int.MIN_VALUE.toLong() && it != 0L }
+        if (now != null) return now
+
+        val avg = batteryManager?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)
+            ?.takeIf { it != Long.MIN_VALUE && it != Int.MIN_VALUE.toLong() && it != 0L }
+        if (avg != null) return avg
+
+        return try {
+            File("/sys/class/power_supply/battery/current_now")
+                .takeIf { it.canRead() }
+                ?.readText()
+                ?.trim()
+                ?.toLongOrNull()
+                ?.takeIf { it != 0L }
+        } catch (_: Throwable) {
+            null
+        }
     }
 
     /**
