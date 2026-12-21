@@ -12,6 +12,7 @@ import com.example.data.adb.AdbInfoCollector
 import com.example.data.battery.BatteryInfoCollector
 import com.example.data.connectivity.ConnectivityInfoCollector
 import com.example.data.connectivity.InternetSpeedTester
+import com.example.data.connectivity.SpeedTestDownloadEndpoint
 import com.example.data.connectivity.SpeedTestEndpoints
 import com.example.data.hardware.CpuInfoCollector
 import com.example.data.hardware.DisplayInfoCollector
@@ -188,6 +189,150 @@ class InternetSpeedTestFeatureTest {
         val finalState = states.last()
         assertEquals(SpeedTestPhase.ERROR, finalState.phase)
         assertTrue(finalState.errorMessage?.isNotBlank() == true)
+    }
+
+    @Test
+    fun speedTesterFallsBackWhenPrimaryDownloadAndUploadReturn404() = runBlocking {
+        val downloadChunk = ByteArray(128 * 1024) { 0x42 }
+        val interceptor = Interceptor { chain ->
+            val request = chain.request()
+            val url = request.url.toString()
+            when {
+                url == "https://primary.test/ping" -> {
+                    Response.Builder()
+                        .request(request)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(404)
+                        .message("Not Found")
+                        .body(ByteArray(0).toResponseBody("text/plain".toMediaType()))
+                        .build()
+                }
+                url == "https://fallback.test/ping" -> {
+                    Thread.sleep(4)
+                    Response.Builder()
+                        .request(request)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(204)
+                        .message("No Content")
+                        .body(ByteArray(0).toResponseBody("text/plain".toMediaType()))
+                        .build()
+                }
+                url == "https://primary.test/download" -> {
+                    Response.Builder()
+                        .request(request)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(404)
+                        .message("Not Found")
+                        .body(ByteArray(0).toResponseBody("text/plain".toMediaType()))
+                        .build()
+                }
+                url == "https://fallback.test/download" -> {
+                    Thread.sleep(6)
+                    Response.Builder()
+                        .request(request)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(downloadChunk.toResponseBody("application/octet-stream".toMediaType()))
+                        .build()
+                }
+                url == "https://primary.test/upload" -> {
+                    val sink = Buffer()
+                    request.body?.writeTo(sink)
+                    sink.clear()
+                    Response.Builder()
+                        .request(request)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(404)
+                        .message("Not Found")
+                        .body(ByteArray(0).toResponseBody("text/plain".toMediaType()))
+                        .build()
+                }
+                url == "https://fallback.test/upload" -> {
+                    val sink = Buffer()
+                    request.body?.writeTo(sink)
+                    sink.clear()
+                    Thread.sleep(6)
+                    Response.Builder()
+                        .request(request)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body("ok".toResponseBody("text/plain".toMediaType()))
+                        .build()
+                }
+                else -> throw IOException("Unexpected URL: $url")
+            }
+        }
+        val tester = InternetSpeedTester(
+            okHttpClient = OkHttpClient.Builder().addInterceptor(interceptor).build(),
+            endpoints = SpeedTestEndpoints(
+                serverLabel = "Primary Edge",
+                pingUrl = "https://primary.test/ping",
+                fallbackPingUrl = "https://fallback.test/ping",
+                downloadUrl = "https://primary.test/download",
+                uploadUrl = "https://primary.test/upload",
+                fallbackDownloadEndpoints = listOf(
+                    SpeedTestDownloadEndpoint("Fallback Edge (HTTPS)", "https://fallback.test/download")
+                ),
+                fallbackUploadUrls = listOf("https://fallback.test/upload")
+            ),
+            pingCount = 3,
+            downloadDurationMs = 260L,
+            uploadDurationMs = 260L,
+            parallelDownloadStreams = 2,
+            parallelUploadStreams = 1
+        )
+
+        val finalState = tester.runSpeedTest("Wi-Fi").toList().last()
+        assertEquals(SpeedTestPhase.COMPLETED, finalState.phase)
+        assertEquals("Fallback Edge (HTTPS)", finalState.serverLabel)
+        assertTrue((finalState.downloadMbps ?: 0.0) > 0.0)
+        assertTrue((finalState.uploadMbps ?: 0.0) > 0.0)
+    }
+
+    @Test
+    fun speedTesterReportsFriendlyMessageWhenAllDownloadServersReturn404() = runBlocking {
+        val interceptor = Interceptor { chain ->
+            val request = chain.request()
+            val url = request.url.toString()
+            if (url.contains("ping")) {
+                Response.Builder()
+                    .request(request)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(204)
+                    .message("No Content")
+                    .body(ByteArray(0).toResponseBody("text/plain".toMediaType()))
+                    .build()
+            } else {
+                Response.Builder()
+                    .request(request)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(404)
+                    .message("Not Found")
+                    .body(ByteArray(0).toResponseBody("text/plain".toMediaType()))
+                    .build()
+            }
+        }
+        val tester = InternetSpeedTester(
+            okHttpClient = OkHttpClient.Builder().addInterceptor(interceptor).build(),
+            endpoints = SpeedTestEndpoints(
+                serverLabel = "Primary Edge",
+                pingUrl = "https://primary.test/ping",
+                fallbackPingUrl = "",
+                downloadUrl = "https://primary.test/download",
+                uploadUrl = "https://primary.test/upload",
+                fallbackDownloadEndpoints = listOf(
+                    SpeedTestDownloadEndpoint("Fallback Edge", "https://fallback.test/download")
+                )
+            ),
+            pingCount = 2
+        )
+
+        val finalState = tester.runSpeedTest("Wi-Fi").toList().last()
+        assertEquals(SpeedTestPhase.ERROR, finalState.phase)
+        assertTrue(finalState.errorMessage?.contains("404") == true)
+        assertTrue(finalState.errorMessage?.contains("fallback", ignoreCase = true) == true)
     }
 
     @Test

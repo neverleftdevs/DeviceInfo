@@ -25,17 +25,52 @@ import okio.BufferedSink
 import java.io.IOException
 import java.util.Collections
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 import kotlin.math.max
 
-data class SpeedTestEndpoints(
-    val serverLabel: String = "Cloudflare Edge (HTTPS)",
-    val pingUrl: String = "https://speed.cloudflare.com/__down?bytes=0",
-    val fallbackPingUrl: String = "https://www.google.com/generate_204",
-    val downloadUrl: String = "https://speed.cloudflare.com/__down?bytes=15000000",
-    val uploadUrl: String = "https://speed.cloudflare.com/__up"
+data class SpeedTestDownloadEndpoint(
+    val serverLabel: String,
+    val url: String
 )
+
+data class SpeedTestEndpoints(
+    val serverLabel: String = DEFAULT_SERVER_LABEL,
+    val pingUrl: String = DEFAULT_PING_URL,
+    val fallbackPingUrl: String = DEFAULT_FALLBACK_PING_URL,
+    val downloadUrl: String = DEFAULT_DOWNLOAD_URL,
+    val uploadUrl: String = DEFAULT_UPLOAD_URL,
+    val fallbackDownloadEndpoints: List<SpeedTestDownloadEndpoint> = if (downloadUrl == DEFAULT_DOWNLOAD_URL) {
+        DEFAULT_FALLBACK_DOWNLOAD_ENDPOINTS
+    } else {
+        emptyList()
+    },
+    val fallbackUploadUrls: List<String> = if (uploadUrl == DEFAULT_UPLOAD_URL) {
+        DEFAULT_FALLBACK_UPLOAD_URLS
+    } else {
+        emptyList()
+    }
+) {
+    companion object {
+        const val DEFAULT_SERVER_LABEL = "Cloudflare Edge (HTTPS)"
+        const val DEFAULT_PING_URL = "https://speed.cloudflare.com/__down?bytes=0"
+        const val DEFAULT_FALLBACK_PING_URL = "https://www.google.com/generate_204"
+        const val DEFAULT_DOWNLOAD_URL = "https://speed.cloudflare.com/__down?bytes=15000000"
+        const val DEFAULT_UPLOAD_URL = "https://speed.cloudflare.com/__up"
+
+        val DEFAULT_FALLBACK_DOWNLOAD_ENDPOINTS: List<SpeedTestDownloadEndpoint> = listOf(
+            SpeedTestDownloadEndpoint("OVHcloud Edge (HTTPS)", "https://proof.ovh.net/files/10Mb.dat"),
+            SpeedTestDownloadEndpoint("CacheFly CDN (HTTPS)", "https://cachefly.cachefly.net/100mb.test"),
+            SpeedTestDownloadEndpoint("Hetzner Edge (HTTPS)", "https://nbg1-speed.hetzner.com/100MB.bin")
+        )
+
+        val DEFAULT_FALLBACK_UPLOAD_URLS: List<String> = listOf(
+            "https://h3.speed.cloudflare.com/__up"
+        )
+    }
+}
 
 class InternetSpeedTester(
     private val okHttpClient: OkHttpClient = defaultOkHttpClient(),
@@ -88,9 +123,10 @@ class InternetSpeedTester(
             val downloadResult = measureDownload(
                 activeCalls = activeCalls,
                 totalTransferred = totalTransferred
-            ) { liveMbps, phaseProgress, peakMbps, samples, bytesTotal ->
+            ) { liveMbps, phaseProgress, peakMbps, samples, bytesTotal, activeServer ->
                 state = state.copy(
                     phase = SpeedTestPhase.DOWNLOAD,
+                    serverLabel = activeServer,
                     liveMbps = liveMbps,
                     downloadMbps = liveMbps,
                     peakDownloadMbps = peakMbps,
@@ -103,6 +139,7 @@ class InternetSpeedTester(
 
             state = state.copy(
                 phase = SpeedTestPhase.UPLOAD,
+                serverLabel = downloadResult.activeServerLabel ?: state.serverLabel,
                 downloadMbps = downloadResult.sustainedMbps,
                 peakDownloadMbps = downloadResult.peakMbps,
                 downloadSamples = downloadResult.samples,
@@ -132,6 +169,7 @@ class InternetSpeedTester(
             emit(
                 state.copy(
                     phase = SpeedTestPhase.COMPLETED,
+                    serverLabel = downloadResult.activeServerLabel ?: state.serverLabel,
                     liveMbps = 0.0,
                     progress = 1f,
                     pingMs = pingMs,
@@ -186,10 +224,21 @@ class InternetSpeedTester(
         return rtts
     }
 
+    private fun Request.Builder.applySpeedTestHeaders(url: String): Request.Builder {
+        header("Cache-Control", "no-store, no-cache")
+        header("Accept", "*/*")
+        header("Accept-Encoding", "identity")
+        if (url.contains("speed.cloudflare.com", ignoreCase = true)) {
+            header("Origin", "https://speed.cloudflare.com")
+            header("Referer", "https://speed.cloudflare.com/")
+        }
+        return this
+    }
+
     private fun executeSinglePing(url: String, activeCalls: MutableSet<Call>): Double? {
         val request = Request.Builder()
             .url(url)
-            .header("Cache-Control", "no-store, no-cache")
+            .applySpeedTestHeaders(url)
             .get()
             .build()
         val call = okHttpClient.newCall(request)
@@ -216,7 +265,8 @@ class InternetSpeedTester(
     private data class TransferResult(
         val sustainedMbps: Double,
         val peakMbps: Double,
-        val samples: List<Float>
+        val samples: List<Float>,
+        val activeServerLabel: String? = null
     )
 
     private suspend fun measureDownload(
@@ -227,10 +277,18 @@ class InternetSpeedTester(
             phaseProgress: Float,
             peakMbps: Double,
             samples: List<Float>,
-            bytesTotal: Long
+            bytesTotal: Long,
+            activeServerLabel: String
         ) -> Unit
     ): TransferResult = coroutineScope {
+        val candidates = buildList {
+            add(SpeedTestDownloadEndpoint(endpoints.serverLabel, endpoints.downloadUrl))
+            addAll(endpoints.fallbackDownloadEndpoints)
+        }
+        val activeCandidateIndex = AtomicInteger(0)
+        val activeServerLabel = AtomicReference(candidates.first().serverLabel)
         val phaseBytes = AtomicLong(0L)
+        val firstDataNs = AtomicLong(0L)
         val firstError = Collections.synchronizedList(mutableListOf<Throwable>())
         val startNs = System.nanoTime()
         val durationNs = downloadDurationMs * 1_000_000L
@@ -242,9 +300,12 @@ class InternetSpeedTester(
             async(ioDispatcher) {
                 val buffer = ByteArray(32 * 1024)
                 while (isActive && (System.nanoTime() - startNs) < durationNs) {
+                    val idx = activeCandidateIndex.get()
+                    if (idx >= candidates.size) break
+                    val candidate = candidates[idx]
                     val req = Request.Builder()
-                        .url(endpoints.downloadUrl)
-                        .header("Cache-Control", "no-store")
+                        .url(candidate.url)
+                        .applySpeedTestHeaders(candidate.url)
                         .get()
                         .build()
                     val call = okHttpClient.newCall(req)
@@ -252,16 +313,26 @@ class InternetSpeedTester(
                     try {
                         call.execute().use { resp ->
                             if (!resp.isSuccessful) {
-                                throw IOException("Download server returned HTTP ${resp.code}")
+                                val error = IOException("Download server returned HTTP ${resp.code}")
+                                if (phaseBytes.get() == 0L && idx + 1 < candidates.size) {
+                                    firstError.add(error)
+                                    activeCandidateIndex.compareAndSet(idx, idx + 1)
+                                    return@use
+                                }
+                                throw error
                             }
+                            activeServerLabel.set(candidate.serverLabel)
                             val stream = resp.body?.byteStream()
                                 ?: throw IOException("Empty download stream")
                             stream.use { input ->
                                 while (isActive && (System.nanoTime() - startNs) < durationNs) {
                                     val read = input.read(buffer)
                                     if (read == -1) break
-                                    phaseBytes.addAndGet(read.toLong())
-                                    totalTransferred.addAndGet(read.toLong())
+                                    if (read > 0) {
+                                        firstDataNs.compareAndSet(0L, System.nanoTime())
+                                        phaseBytes.addAndGet(read.toLong())
+                                        totalTransferred.addAndGet(read.toLong())
+                                    }
                                 }
                             }
                         }
@@ -269,13 +340,14 @@ class InternetSpeedTester(
                         if (t is CancellationException) throw t
                         if (phaseBytes.get() == 0L) {
                             firstError.add(t)
+                            if (idx + 1 < candidates.size) {
+                                activeCandidateIndex.compareAndSet(idx, idx + 1)
+                                continue
+                            }
                         }
                         break
                     } finally {
                         activeCalls.remove(call)
-                        if (call.isCanceled()) {
-                            // Ensure stream aborts cleanly at duration cutoff
-                        }
                     }
                 }
             }
@@ -320,7 +392,14 @@ class InternetSpeedTester(
             samples.add(liveMbps.toFloat())
 
             val phaseProgress = (elapsedNs.toFloat() / durationNs.toFloat()).coerceIn(0f, 1f)
-            onTick(liveMbps, phaseProgress, peakMbps, samples.toList(), totalTransferred.get())
+            onTick(
+                liveMbps,
+                phaseProgress,
+                peakMbps,
+                samples.toList(),
+                totalTransferred.get(),
+                activeServerLabel.get()
+            )
 
             if (elapsedNs >= durationNs || workers.all { it.isCompleted }) break
             lastTickTimeNs = nowNs
@@ -331,26 +410,30 @@ class InternetSpeedTester(
         cancelAllCalls(activeCalls)
         workers.awaitAll()
 
-        val finalElapsedNs = (System.nanoTime() - startNs).coerceAtLeast(1_000_000L)
+        val endNs = System.nanoTime()
+        val dataStartNs = firstDataNs.get().takeIf { it > 0L } ?: startNs
+        val effectiveElapsedNs = (endNs - dataStartNs).coerceAtLeast(1_000_000L)
+        val finalElapsedNs = (endNs - startNs).coerceAtLeast(1_000_000L)
         val totalPhaseBytes = phaseBytes.get()
         if (totalPhaseBytes <= 0L && firstError.isNotEmpty()) {
-            throw firstError.first()
+            throw firstError.last()
         }
-        val measuredBytes = if (warmupCaptured && finalElapsedNs > warmupNs + 400_000_000L) {
+        val measuredBytes = if (dataStartNs == startNs && warmupCaptured && finalElapsedNs > warmupNs + 400_000_000L) {
             (totalPhaseBytes - warmupBytes).coerceAtLeast(totalPhaseBytes / 2)
         } else {
             totalPhaseBytes
         }
-        val measuredDurationNs = if (warmupCaptured && finalElapsedNs > warmupNs + 400_000_000L) {
+        val measuredDurationNs = if (dataStartNs == startNs && warmupCaptured && finalElapsedNs > warmupNs + 400_000_000L) {
             finalElapsedNs - warmupNs
         } else {
-            finalElapsedNs
+            effectiveElapsedNs
         }
         val sustainedMbps = max(bytesToMbps(measuredBytes, measuredDurationNs), 0.0)
         TransferResult(
             sustainedMbps = sustainedMbps,
             peakMbps = max(peakMbps, sustainedMbps),
-            samples = samples.toList()
+            samples = samples.toList(),
+            activeServerLabel = activeServerLabel.get()
         )
     }
 
@@ -365,7 +448,13 @@ class InternetSpeedTester(
             bytesTotal: Long
         ) -> Unit
     ): TransferResult = coroutineScope {
+        val uploadCandidates = buildList {
+            add(endpoints.uploadUrl)
+            addAll(endpoints.fallbackUploadUrls)
+        }
+        val activeUploadIndex = AtomicInteger(0)
         val phaseBytes = AtomicLong(0L)
+        val succeededUploads = AtomicInteger(0)
         val firstError = Collections.synchronizedList(mutableListOf<Throwable>())
         val startNs = System.nanoTime()
         val durationNs = uploadDurationMs * 1_000_000L
@@ -377,17 +466,22 @@ class InternetSpeedTester(
             async(ioDispatcher) {
                 var chunkBytes = 256L * 1024L
                 while (isActive && (System.nanoTime() - startNs) < durationNs) {
+                    val idx = activeUploadIndex.get()
+                    if (idx >= uploadCandidates.size) break
+                    val uploadUrl = uploadCandidates[idx]
                     val chunkStartNs = System.nanoTime()
+                    val attemptBytes = AtomicLong(0L)
                     val body = CountingZeroRequestBody(
                         totalBytes = chunkBytes,
                         onBytesWritten = { delta ->
+                            attemptBytes.addAndGet(delta)
                             phaseBytes.addAndGet(delta)
                             totalTransferred.addAndGet(delta)
                         }
                     )
                     val req = Request.Builder()
-                        .url(endpoints.uploadUrl)
-                        .header("Cache-Control", "no-store")
+                        .url(uploadUrl)
+                        .applySpeedTestHeaders(uploadUrl)
                         .post(body)
                         .build()
                     val call = okHttpClient.newCall(req)
@@ -396,13 +490,34 @@ class InternetSpeedTester(
                         call.execute().use { resp ->
                             resp.body?.close()
                             if (!resp.isSuccessful) {
-                                throw IOException("Upload server returned HTTP ${resp.code}")
+                                val written = attemptBytes.getAndSet(0L)
+                                if (written > 0L) {
+                                    phaseBytes.addAndGet(-written)
+                                    totalTransferred.addAndGet(-written)
+                                }
+                                val error = IOException("Upload server returned HTTP ${resp.code}")
+                                if (succeededUploads.get() == 0 && idx + 1 < uploadCandidates.size) {
+                                    firstError.add(error)
+                                    activeUploadIndex.compareAndSet(idx, idx + 1)
+                                    return@use
+                                }
+                                throw error
                             }
+                            succeededUploads.incrementAndGet()
                         }
                     } catch (t: Throwable) {
+                        val written = attemptBytes.getAndSet(0L)
+                        if (written > 0L) {
+                            phaseBytes.addAndGet(-written)
+                            totalTransferred.addAndGet(-written)
+                        }
                         if (t is CancellationException) throw t
-                        if (phaseBytes.get() == 0L) {
+                        if (succeededUploads.get() == 0) {
                             firstError.add(t)
+                            if (idx + 1 < uploadCandidates.size) {
+                                activeUploadIndex.compareAndSet(idx, idx + 1)
+                                continue
+                            }
                         }
                         break
                     } finally {
@@ -519,6 +634,8 @@ class InternetSpeedTester(
                 "DNS lookup failed. Check your internet connection and try again."
             msg.contains("timeout", ignoreCase = true) ->
                 "Connection timed out while measuring network speed."
+            msg.contains("HTTP 404", ignoreCase = true) ->
+                "Speed test server returned HTTP 404 and fallback servers were unavailable. Please try again later."
             msg.isNotBlank() -> msg
             else -> "Network speed test could not be completed."
         }
