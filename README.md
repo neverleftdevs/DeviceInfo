@@ -92,10 +92,6 @@ DeviceInfo is currently distributed as an early development build.
 3. Install it on your Android device.
 4. Open DeviceInfo.
 
-> **Early access notice**
->
-> This is a pre-release build. Some features may be incomplete, and bugs or unexpected behaviour may occur. It is not a final stable release.
-
 ---
 
 ## 05. PROJECT INFORMATION
@@ -106,7 +102,7 @@ DeviceInfo is currently distributed as an early development build.
 | Developer | neverleftdevs |
 | Package | `dev.neverleft.deviceinfo` |
 | Platform | Android |
-| Release Stage | Pre-release |
+| Release Stage | 1.2.2 |
 | License | Apache License 2.0 |
 
 ---
