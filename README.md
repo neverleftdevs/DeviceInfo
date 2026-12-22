@@ -1,132 +1,185 @@
 <div align="center">
 
-# Bonnet
-  Formerly DeviceInfo
+<img src="https://raw.githubusercontent.com/neverleftdevs/DeviceInfo/main/screenshots/file_00000000b6788208b85deb1c0e8975f4.png" width="115" alt="Bonnet App Icon" />
 
-### KNOW YOUR DEVICE. BEYOND THE SPECIFICATIONS.
+<h1>BONNET</h1>
 
-A native Android application bringing hardware, system, battery, storage and device information together in one thoughtfully designed experience.
+<p>
+  <b>Fast, bloat-free Android hardware & system diagnostics.</b><br />
+  <sub>Formerly DeviceInfo · Package ID: <code>dev.neverleft.deviceinfo</code></sub>
+</p>
 
-<br>
+<p>
+  <a href="https://github.com/neverleftdevs/DeviceInfo/releases/latest">
+    <img src="https://img.shields.io/github/v/release/neverleftdevs/DeviceInfo?style=for-the-badge&label=Release&labelColor=0d1117&color=238636" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/neverleftdevs/DeviceInfo/releases">
+    <img src="https://img.shields.io/github/downloads/neverleftdevs/DeviceInfo/total?style=for-the-badge&label=Downloads&labelColor=0d1117&color=1f6feb" alt="Total Downloads" />
+  </a>
+  <a href="https://github.com/neverleftdevs/DeviceInfo/stargazers">
+    <img src="https://img.shields.io/github/stars/neverleftdevs/DeviceInfo?style=for-the-badge&label=Stars&labelColor=0d1117&color=d29922" alt="GitHub Stars" />
+  </a>
+</a>
+</p>
 
-![Platform](https://img.shields.io/badge/PLATFORM-ANDROID-3DDC84?style=flat-square&labelColor=10131a)
-![Language](https://img.shields.io/badge/LANGUAGE-KOTLIN-9B72F5?style=flat-square&labelColor=10131a)
-![Status](https://img.shields.io/badge/STATUS-PRE--RELEASE-A6B2FF?style=flat-square&labelColor=10131a)
-![License](https://img.shields.io/badge/LICENSE-APACHE_2.0-blue?style=flat-square&labelColor=10131a)
+<p>
+  <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp;
+  <a href="#features">Features</a> &nbsp;·&nbsp;
+  <a href="#download">Download</a> &nbsp;·&nbsp;
+  <a href="#privacy--permissions">Privacy</a> &nbsp;·&nbsp;
+  <a href="#build-from-source">Build</a> &nbsp;·&nbsp;
+  <a href="#support">Support</a>
+</p>
+
+<br />
+
+<a href="https://rookieenough.github.io/Orion-Data/app/?id=deviceinfo">
+  <img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png" alt="Get it on Orion Store" height="60" />
+</a>
+<br />
+<a href="https://github.com/neverleftdevs/DeviceInfo/releases/latest">
+  <img src="https://img.shields.io/badge/Download_APK-GitHub_Releases-0d1117?style=for-the-badge&logo=github&logoColor=white" alt="Download from GitHub Releases" />
+</a>
+
+</div>
+
+<br />
+
+> [!TIP]
+> **Upgrading from DeviceInfo?** Bonnet keeps the exact same package ID (`dev.neverleft.deviceinfo`), so you can install the latest update directly over DeviceInfo without reinstalling or losing your settings.
+
+---
+
+## Screenshots
+
+<div align="center">
+  <img src="https://github.com/user-attachments/assets/cd90f053-878d-4e6e-b978-ad78d2ce8834" width="28%" alt="Bonnet Preview 1" />&nbsp;&nbsp;
+  <img src="https://github.com/user-attachments/assets/39773ada-703b-4e55-8a63-a41386a52c13" width="28%" alt="Bonnet Preview 2" />&nbsp;&nbsp;
+  <img src="https://github.com/user-attachments/assets/fd05d12b-466d-4949-9d28-5f29a58ca5c7" width="28%" alt="Bonnet Preview 3" />
+  <br /><br />
+  <img src="https://github.com/user-attachments/assets/af2eb789-303e-4e36-b373-11be40a923b1" width="28%" alt="Bonnet Preview 4" />&nbsp;&nbsp;
+  <img src="https://github.com/user-attachments/assets/e2e88112-b396-47f9-b636-00a5d2d0ae00" width="28%" alt="Bonnet Preview 5" />&nbsp;&nbsp;
+  <img src="https://github.com/user-attachments/assets/3a75c56f-f88c-48c4-9ab5-83efe4a5f8c0" width="28%" alt="Bonnet Preview 6" />
+</div>
+
+---
+
+## Features
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>⚡ Zero-Lag Performance</h3>
+      Engineered with Kotlin & Jetpack Compose for instant responsiveness, smooth scrolling, Material You support, and pure AMOLED Black theming.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🧩 Customizable Workspace</h3>
+      Reorder and organize all navigation menus and dashboard tiles so the metrics you care about stay front and center.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>📊 Live Hardware & Telemetry</h3>
+      Inspect CPU, RAM, storage, battery health & voltage, display specs, thermals, and network interfaces in real time.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🧭 Reworked Sensor Engine</h3>
+      Clean, real-time sensor diagnostics grouped accurately by function with duplicate sensor names eliminated.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🌐 Built-in Speed Test</h3>
+      Run quick HTTPS download and upload checks directly inside the app with IP masking built in.
+    </td>
+    <td width="50%" valign="top">
+      <h3>📦 APK & Permissions Inspector</h3>
+      Analyze installed apps, inspect package metadata, and review granted permissions without switching tools.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>📄 PDF Reports & Smart Copy</h3>
+      Export local PDF diagnostic reports (IP-masked by default) and choose to copy <b>Important</b>, <b>All</b>, or <b>None</b> values in Settings.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🔄 Shizuku & Auto-Updates</h3>
+      Passive root detection, Shizuku integration for deeper system telemetry, in-app update popups, and automatic update installs via Shizuku.
+    </td>
+  </tr>
+</table>
+
+---
+
+## Download
+
+<div align="center">
 
 [![Get it on Orion Store](https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png)](https://rookieenough.github.io/Orion-Data/app/?id=deviceinfo)
 
 </div>
 
----
-
-## 01. THE PROJECT
-
-Your Android device has more to tell.
-
-DeviceInfo is designed to make exploring device specifications and system information straightforward. It brings different aspects of your device into a unified interface, making technical details easier to access and understand.
-
-Built natively for Android using Kotlin and Jetpack Compose.
-
-
-## 02. CAPABILITIES
-
-| SECTION | DESCRIPTION |
-|:--|:--|
-| Overview | Device information dashboard |
-| Hardware | Hardware specifications |
-| System | Android and system information |
-| Access | Access-related information |
-| Battery & Storage | Battery diagnostics, storage and network information |
-| Settings | Appearance, diagnostics, updates and application information |
-
-### Appearance
-
-Configure the application's visual experience.
-
-- Material You design
-- System, Light and Dark themes
-- Dynamic Colour support
-
-### Diagnostics & Updates
-
-Manage device data and application updates.
-
-- Refresh all device data
-- Check official GitHub releases
-- Automatic update checks on startup
-- Non-intrusive background update checking
-
-### Information & Privacy
-
-Access application information and licensing details.
-
-- Developer information
-- Apache License 2.0
+1. Install directly through [**Orion Store**](https://rookieenough.github.io/Orion-Data/app/?id=deviceinfo) or grab the latest APK from [**GitHub Releases**](https://github.com/neverleftdevs/DeviceInfo/releases/latest).
+2. *(Optional)* Grant **Shizuku** permission inside Bonnet to unlock extended hardware access and automatic in-app update installation.
 
 ---
 
-## 03. TECHNOLOGY
+## Privacy & Permissions
 
-Built using the modern Android development ecosystem.
-
-| COMPONENT | TECHNOLOGY |
-|:--|:--|
-| Programming Language | Kotlin |
-| UI Framework | Jetpack Compose |
-| Design System | Material 3 |
-| Platform | Android |
-| Build System | Gradle Kotlin DSL |
-| Application ID | `dev.neverleft.deviceinfo` |
+- **No Ads. No Trackers.** Zero telemetry, analytics SDKs, or background network calls.
+- **Local-First Exports:** PDF diagnostic reports are generated entirely on-device with IP masking enabled by default.
+- **Non-Intrusive Diagnostics:** Passive root detection and optional Shizuku access without modifying system partitions.
 
 ---
 
-## 04. INSTALLATION
+## Tech Stack
 
-**Current channel: Public Pre-release**
-
-DeviceInfo is currently distributed as an early development build.
-
-1. Visit the [GitHub Releases](https://github.com/neverleftdevs/DeviceInfo/releases) page.
-2. Download the available APK.
-3. Install it on your Android device.
-4. Open DeviceInfo.
-
----
-
-## 05. PROJECT INFORMATION
-
-| PROPERTY | DETAILS |
-|:--|:--|
-| Project | DeviceInfo |
-| Developer | neverleftdevs |
-| Package | `dev.neverleft.deviceinfo` |
-| Platform | Android |
-| Release Stage | 1.2.2 |
-| License | Apache License 2.0 |
+<p>
+  <img src="https://img.shields.io/badge/Kotlin-0d1117?style=for-the-badge&logo=kotlin&logoColor=7F52FF" alt="Kotlin" />
+  <img src="https://img.shields.io/badge/Jetpack_Compose-0d1117?style=for-the-badge&logo=jetpackcompose&logoColor=4285F4" alt="Jetpack Compose" />
+  <img src="https://img.shields.io/badge/Material_3-0d1117?style=for-the-badge&logo=materialdesign&logoColor=757575" alt="Material 3" />
+  <img src="https://img.shields.io/badge/Android-0d1117?style=for-the-badge&logo=android&logoColor=3DDC84" alt="Android" />
+  <img src="https://img.shields.io/badge/Shizuku-0d1117?style=for-the-badge&logo=android&logoColor=white" alt="Shizuku" />
+</p>
 
 ---
 
-# Screenshots
+## Build from Source
 
-<img width="1080" height="2400" alt="2065" src="https://github.com/user-attachments/assets/cd90f053-878d-4e6e-b978-ad78d2ce8834" />
-<img width="1080" height="2400" alt="2058" src="https://github.com/user-attachments/assets/39773ada-703b-4e55-8a63-a41386a52c13" />
-<img width="1080" height="2400" alt="2063" src="https://github.com/user-attachments/assets/fd05d12b-466d-4949-9d28-5f29a58ca5c7" />
-<img width="1080" height="2400" alt="2064" src="https://github.com/user-attachments/assets/af2eb789-303e-4e36-b373-11be40a923b1" />
-<img width="1080" height="2400" alt="2057" src="https://github.com/user-attachments/assets/e2e88112-b396-47f9-b636-00a5d2d0ae00" />
-<img width="1080" height="2400" alt="2056" src="https://github.com/user-attachments/assets/3a75c56f-f88c-48c4-9ab5-83efe4a5f8c0" />
+<details>
+<summary><b>Click to expand build instructions</b></summary>
 
+<br />
 
-## 06. LICENSE
+**Prerequisites:** Android Studio (latest stable), JDK 17+, and Android SDK.
 
-This project is distributed under the **Apache License 2.0**.
+```bash
+git clone [https://github.com/neverleftdevs/DeviceInfo.git](https://github.com/neverleftdevs/DeviceInfo.git)
+cd DeviceInfo
+./gradlew assembleRelease
+```
 
-See the [LICENSE](LICENSE) file for complete licensing information.
+The release APK will be generated at `app/build/outputs/apk/release/`.
+
+</details>
+
+---
+
+## Support
+
+Bonnet is 100% free and open source. If it helps you out:
+
+- ⭐ **Star the repo** so more Android enthusiasts can discover it.
+- 🐛 **Report bugs or suggest features** via [GitHub Issues](https://github.com/neverleftdevs/DeviceInfo/issues).
+- 💳 **Support development** using the optional **UPI** option inside the app.
 
 ---
 
 <div align="center">
-
-
-**neverleftdevs**
-
+  <sub>
+    Crafted by <a href="https://github.com/neverleftdevs"><b>neverleftdevs</b></a> &nbsp;·&nbsp;
+    <a href="https://https://neverleftdevs.github.io/DeviceInfo/">Website</a> &nbsp;·&nbsp;
+    <a href="https://instagram.com/rather_jahanzeb">Instagram</a><br />
+    Open-source software distributed under the <a href="LICENSE">LICENSE</a>.
+  </sub>
+</div>
