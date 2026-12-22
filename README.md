@@ -178,7 +178,7 @@ Bonnet is 100% free and open source. If it helps you out:
 <div align="center">
   <sub>
     Crafted by <a href="https://github.com/neverleftdevs"><b>neverleftdevs</b></a> &nbsp;·&nbsp;
-    <a href="https://https://neverleftdevs.github.io/DeviceInfo/">Website</a> &nbsp;·&nbsp;
+    <a href="https://neverleftdevs.github.io/DeviceInfo/">Website</a> &nbsp;·&nbsp;
     <a href="https://instagram.com/rather_jahanzeb">Instagram</a><br />
     Open-source software distributed under the <a href="LICENSE">LICENSE</a>.
   </sub>
