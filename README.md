@@ -164,6 +164,9 @@ The release APK will be generated at `app/build/outputs/apk/release/`.
 </details>
 
 ---
+<a href="https://github.com/irtizah07">
+  <img src="https://img.shields.io/badge/Collaborator%20%26%20Tester-@irtizah07-181717?style=for-the-badge&logo=github&logoColor=white" alt="Collaborator & Tester - irtizah07"/>
+</a>
 
 ## Support
 
