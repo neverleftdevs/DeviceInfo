@@ -13,8 +13,11 @@ import com.example.model.Sha256Source
 import com.example.model.UpdateChannel
 import com.example.util.VersionComparator
 import com.squareup.moshi.Moshi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -161,7 +164,10 @@ class UpdateRepository internal constructor(
             } ?: return@withContext Result.success(null)
 
             Result.success(mapRelease(latest))
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: HttpException) {
+            currentCoroutineContext().ensureActive()
             val msg = when (e.code()) {
                 404 -> "No published GitHub Releases were found for neverleftdevs/DeviceInfo yet."
                 403 -> "GitHub API rate limit reached. You can still check releases directly on GitHub."
@@ -169,8 +175,10 @@ class UpdateRepository internal constructor(
             }
             Result.failure(IOException(msg, e))
         } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
             Result.failure(IOException("Unable to reach GitHub. Check your internet connection and try again.", e))
         } catch (e: Throwable) {
+            currentCoroutineContext().ensureActive()
             Result.failure(IOException("Invalid release response received from GitHub.", e))
         }
     }
@@ -191,11 +199,16 @@ class UpdateRepository internal constructor(
                 channel = channel
             )
             Result.success(entries)
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: HttpException) {
+            currentCoroutineContext().ensureActive()
             Result.failure(IOException("GitHub API returned HTTP ${e.code()}.", e))
         } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
             Result.failure(IOException("Unable to reach GitHub releases.", e))
         } catch (e: Throwable) {
+            currentCoroutineContext().ensureActive()
             Result.failure(IOException("Invalid release notes received from GitHub.", e))
         }
     }
@@ -295,12 +308,16 @@ class UpdateRepository internal constructor(
 
         // 2. Fallback: Sidecar SHA-256 checksum asset from official GitHub host (legacy releases such as v1.1.0)
         if (checksumAssetUrl != null && ApkSecurityVerifier.isOfficialDownloadUrl(checksumAssetUrl)) {
-            val text = runCatching {
+            val text = try {
                 val request = Request.Builder().url(checksumAssetUrl).build()
                 okHttpClient.newCall(request).execute().use { resp ->
                     if (resp.isSuccessful) resp.body?.string() else null
                 }
-            }.getOrNull()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                null
+            }
             if (!text.isNullOrBlank()) {
                 val matchedLine = text.lineSequence().firstOrNull {
                     it.contains(apkAsset.name, ignoreCase = true)
@@ -380,6 +397,13 @@ class UpdateRepository internal constructor(
         try {
             val request = Request.Builder().url(url).build()
             okHttpClient.newCall(request).execute().use { response ->
+                if (response.priorResponse != null &&
+                    !ApkSecurityVerifier.isOfficialDownloadUrl(response.request.url.toString())
+                ) {
+                    return@withContext Result.failure(
+                        SecurityException("Blocked redirect to unofficial host. Only official GitHub release assets are permitted.")
+                    )
+                }
                 if (!response.isSuccessful) {
                     return@withContext Result.failure(
                         IOException("Download failed with HTTP ${response.code}.")
@@ -460,8 +484,12 @@ class UpdateRepository internal constructor(
                     canRequestInstall = installPermissionChecker(context)
                 )
             )
+        } catch (ce: CancellationException) {
+            targetFile.delete()
+            throw ce
         } catch (e: Throwable) {
             targetFile.delete()
+            currentCoroutineContext().ensureActive()
             Result.failure(e)
         }
     }

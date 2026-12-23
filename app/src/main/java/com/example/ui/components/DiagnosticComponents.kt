@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.model.SpecRow
 import com.example.model.StatusTone
 import com.example.ui.theme.AnimatedExpandChevron
@@ -147,13 +148,17 @@ fun SectionHeader(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -514,19 +519,37 @@ fun CircularMetricGauge(
                     }
                 }
         )
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        val compactGauge = size <= 84.dp
+        val centerValueStyle = (if (compactGauge) {
+            MaterialTheme.typography.titleSmall
+        } else {
+            MaterialTheme.typography.titleMedium
+        }).copy(
+            fontFeatureSettings = "tnum",
+            fontWeight = FontWeight.Bold
+        )
+        val centerSubStyle = if (compactGauge) {
+            MonoCaptionStyle.copy(fontSize = 11.sp, lineHeight = 14.sp)
+        } else {
+            MonoCaptionStyle
+        }
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Text(
                 text = centerLabel,
-                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                style = centerValueStyle,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = centerSubLabel,
-                style = MonoCaptionStyle,
+                style = centerSubStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

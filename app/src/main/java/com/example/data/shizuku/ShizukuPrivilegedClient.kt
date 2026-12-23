@@ -8,6 +8,7 @@ import android.os.IBinder
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import com.example.BuildConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -83,7 +84,10 @@ class LiveShizukuPrivilegeBridge(
                 val reason = listOf(stderr, stdout).firstOrNull { it.isNotBlank() } ?: "Exit code $exitCode"
                 Result.failure(IllegalStateException("Shizuku install failed: $reason"))
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (t: Throwable) {
+            workerBinder = null
             Result.failure(IllegalStateException(t.message ?: "Shizuku Binder transaction failed.", t))
         } finally {
             runCatching { pfd?.close() }
@@ -107,26 +111,36 @@ class LiveShizukuPrivilegeBridge(
     }
 
     override suspend fun listPackagesWithPaths(): Result<List<Pair<String, String>>> {
-        return execSimple(arrayOf("pm", "list", "packages", "-f")).map { output ->
-            output.lineSequence()
-                .map { it.trim() }
-                .filter { it.startsWith("package:") }
-                .mapNotNull { line ->
-                    val payload = line.removePrefix("package:")
-                    val eqIdx = payload.lastIndexOf('=')
-                    if (eqIdx > 0 && eqIdx < payload.lastIndex) {
-                        val path = payload.substring(0, eqIdx)
-                        val pkg = payload.substring(eqIdx + 1).trim()
-                        pkg to path
-                    } else {
-                        null
-                    }
-                }
-                .toList()
+        return execSimple(
+            argv = arrayOf("pm", "list", "packages", "-f"),
+            failOnStdoutFailure = false
+        ).map { output ->
+            parsePackagesWithPaths(output)
         }
     }
 
-    private suspend fun execSimple(argv: Array<String>): Result<String> = withContext(ioDispatcher) {
+    internal fun parsePackagesWithPaths(output: String): List<Pair<String, String>> {
+        return output.lineSequence()
+            .map { it.trim() }
+            .filter { it.startsWith("package:") }
+            .mapNotNull { line ->
+                val payload = line.removePrefix("package:")
+                val eqIdx = payload.lastIndexOf('=')
+                if (eqIdx > 0 && eqIdx < payload.lastIndex) {
+                    val path = payload.substring(0, eqIdx)
+                    val pkg = payload.substring(eqIdx + 1).trim()
+                    pkg to path
+                } else {
+                    null
+                }
+            }
+            .toList()
+    }
+
+    private suspend fun execSimple(
+        argv: Array<String>,
+        failOnStdoutFailure: Boolean = true
+    ): Result<String> = withContext(ioDispatcher) {
         val binder = acquireWorkerBinder()
             ?: return@withContext Result.failure(IllegalStateException("Shizuku privileged service is not connected."))
         val data = Parcel.obtain()
@@ -139,18 +153,35 @@ class LiveShizukuPrivilegeBridge(
             val exitCode = reply.readInt()
             val stdout = reply.readString().orEmpty()
             val stderr = reply.readString().orEmpty()
-            if (exitCode == 0 && !stdout.contains("Failure", ignoreCase = true)) {
-                Result.success(stdout)
-            } else {
-                val reason = listOf(stderr, stdout).firstOrNull { it.isNotBlank() } ?: "Exit code $exitCode"
-                Result.failure(IllegalStateException(reason))
-            }
+            evaluateCommandResult(
+                exitCode = exitCode,
+                stdout = stdout,
+                stderr = stderr,
+                failOnStdoutFailure = failOnStdoutFailure
+            )
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (t: Throwable) {
             workerBinder = null
             Result.failure(IllegalStateException(t.message ?: "Shizuku command failed.", t))
         } finally {
             data.recycle()
             reply.recycle()
+        }
+    }
+
+    internal fun evaluateCommandResult(
+        exitCode: Int,
+        stdout: String,
+        stderr: String,
+        failOnStdoutFailure: Boolean
+    ): Result<String> {
+        val stdoutFailed = failOnStdoutFailure && stdout.contains("Failure", ignoreCase = true)
+        return if (exitCode == 0 && !stdoutFailed) {
+            Result.success(stdout)
+        } else {
+            val reason = listOf(stderr, stdout).firstOrNull { it.isNotBlank() } ?: "Exit code $exitCode"
+            Result.failure(IllegalStateException(reason))
         }
     }
 

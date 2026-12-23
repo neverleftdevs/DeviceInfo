@@ -19,6 +19,7 @@ import com.example.model.StatusTone
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -324,7 +325,7 @@ object DeviceReportPdfGenerator {
         uri: Uri,
         pdfBytes: ByteArray
     ): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val stream = context.contentResolver.openOutputStream(uri, "wt")
                 ?: context.contentResolver.openOutputStream(uri)
                 ?: throw IOException("Unable to open destination file for writing.")
@@ -332,6 +333,11 @@ object DeviceReportPdfGenerator {
                 out.write(pdfBytes)
                 out.flush()
             }
+            Result.success(Unit)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
     }
 
@@ -340,13 +346,18 @@ object DeviceReportPdfGenerator {
         uri: Uri,
         report: DeviceReportDocument
     ): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val stream = context.contentResolver.openOutputStream(uri, "wt")
                 ?: context.contentResolver.openOutputStream(uri)
                 ?: throw IOException("Unable to open destination file for writing.")
             stream.use { out ->
                 generateToStream(report, out)
             }
+            Result.success(Unit)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
     }
 

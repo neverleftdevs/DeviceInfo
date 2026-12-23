@@ -131,7 +131,14 @@ fun UpdateScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.screen_updates)) },
+                title = {
+                    Text(
+                        text = stringResource(R.string.screen_updates),
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 navigationIcon = {
                     IconButton(
                         onClick = onBack,

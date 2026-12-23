@@ -66,10 +66,12 @@ import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.DraggableHorizontalItemBox
 import com.example.ui.components.DraggableVerticalCardSlot
 import com.example.ui.components.LocalCopyMode
+import com.example.ui.components.ProvideHorizontalReorderState
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
+import com.example.ui.components.horizontalReorderContainer
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.util.FormatUtils
 
@@ -288,10 +290,14 @@ private fun OverviewTelemetryCard(
             }
         )
         Spacer(modifier = Modifier.height(14.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
+        ProvideHorizontalReorderState { reorderState ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalReorderContainer(reorderState)
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
             displayedGauges.forEachIndexed { index, gauge ->
                 key(gauge.name) {
                     val isVisible = gauge in config.visibleGauges
@@ -404,12 +410,13 @@ private fun OverviewTelemetryCard(
                                     .testTag("customize_gauge_${gauge.name.lowercase()}")
                             )
                         }
+                        }
                     }
                 }
             }
         }
     }
-}
+    }
 }
 
 @Composable

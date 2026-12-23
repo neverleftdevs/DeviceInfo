@@ -364,29 +364,34 @@ class AppAnalyzerViewModel(
         }
         viewModelScope.launch {
             _busyPermissionName.value = permissionName
-            val opResult = repository.setPermissionGrantedViaShizuku(
-                packageName = packageName,
-                permission = permissionName,
-                grant = targetGranted
-            )
-            opResult.fold(
-                onSuccess = {
-                    val action = if (targetGranted) "Granted" else "Revoked"
-                    onResultMessage("$action ${permissionName.substringAfterLast('.')}")
-                    // Refresh live permission state
-                    val currentSource = _selectedInspection.value?.summary?.sourceApkPath
-                    repository.inspectInstalledApp(packageName, currentSource).onSuccess { refreshed ->
-                        _selectedInspection.value = refreshed
+            try {
+                val opResult = repository.setPermissionGrantedViaShizuku(
+                    packageName = packageName,
+                    permission = permissionName,
+                    grant = targetGranted
+                )
+                opResult.fold(
+                    onSuccess = {
+                        val action = if (targetGranted) "Granted" else "Revoked"
+                        onResultMessage("$action ${permissionName.substringAfterLast('.')}")
+                        // Refresh live permission state
+                        val currentSource = _selectedInspection.value?.summary?.sourceApkPath
+                        repository.inspectInstalledApp(packageName, currentSource).onSuccess { refreshed ->
+                            _selectedInspection.value = refreshed
+                        }
+                        refreshApps()
+                    },
+                    onFailure = { err ->
+                        onResultMessage(
+                            err.message ?: "System denied permission change; try toggling it inside App Info."
+                        )
                     }
-                    refreshApps()
-                },
-                onFailure = { err ->
-                    onResultMessage(
-                        err.message ?: "System denied permission change; try toggling it inside App Info."
-                    )
+                )
+            } finally {
+                if (_busyPermissionName.value == permissionName) {
+                    _busyPermissionName.value = null
                 }
-            )
-            _busyPermissionName.value = null
+            }
         }
     }
 
@@ -407,8 +412,11 @@ class AppAnalyzerViewModel(
         }
         viewModelScope.launch {
             _isExtractingApk.value = true
-            val result = repository.extractApkToUri(source, destUri)
-            _isExtractingApk.value = false
+            val result = try {
+                repository.extractApkToUri(source, destUri)
+            } finally {
+                _isExtractingApk.value = false
+            }
             onComplete(result)
         }
     }

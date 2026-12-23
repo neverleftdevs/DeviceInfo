@@ -81,7 +81,7 @@ object BinaryXmlDecoder {
 
         val rootType = buf.short.toInt() and 0xFFFF
         val rootHeaderSize = buf.short.toInt() and 0xFFFF
-        val rootTotalSize = buf.int.coerceAtMost(bytes.size)
+        val rootTotalSize = buf.int.coerceIn(0, bytes.size)
         if (rootType != CHUNK_XML) {
             return bytes.toString(StandardCharsets.UTF_8) to emptyHighlights()
         }
@@ -107,12 +107,13 @@ object BinaryXmlDecoder {
         var indent = 0
         var offset = rootHeaderSize
 
-        while (offset + 8 <= rootTotalSize) {
+        while (offset >= 0 && offset.toLong() + 8L <= rootTotalSize.toLong()) {
             buf.position(offset)
             val chunkType = buf.short.toInt() and 0xFFFF
             val headerSize = buf.short.toInt() and 0xFFFF
             val chunkSize = buf.int
-            if (chunkSize < 8 || offset + chunkSize > rootTotalSize) break
+            val chunkEndLong = offset.toLong() + chunkSize.toLong()
+            if (chunkSize < 8 || chunkEndLong > rootTotalSize.toLong()) break
 
             when (chunkType) {
                 CHUNK_STRING_POOL -> {
@@ -120,16 +121,16 @@ object BinaryXmlDecoder {
                 }
 
                 CHUNK_RESOURCE_MAP -> {
-                    val dataStart = offset + headerSize
+                    val dataStartLong = offset.toLong() + headerSize.toLong()
                     val resCount = ((chunkSize - headerSize) / 4).coerceAtLeast(0)
-                    if (dataStart + resCount * 4 <= rootTotalSize) {
-                        buf.position(dataStart)
+                    if (dataStartLong >= 0L && dataStartLong + resCount.toLong() * 4L <= rootTotalSize.toLong()) {
+                        buf.position(dataStartLong.toInt())
                         resourceIds = IntArray(resCount) { buf.int }
                     }
                 }
 
                 CHUNK_START_NAMESPACE -> {
-                    if (offset + headerSize + 8 <= rootTotalSize) {
+                    if (offset.toLong() + headerSize.toLong() + 8L <= rootTotalSize.toLong()) {
                         buf.position(offset + headerSize)
                         val prefixIdx = buf.int
                         val uriIdx = buf.int
@@ -147,7 +148,7 @@ object BinaryXmlDecoder {
                 }
 
                 CHUNK_START_ELEMENT -> {
-                    if (offset + headerSize + 20 <= rootTotalSize) {
+                    if (offset.toLong() + headerSize.toLong() + 20L <= rootTotalSize.toLong()) {
                         buf.position(offset + headerSize)
                         val nsIdx = buf.int
                         val nameIdx = buf.int
@@ -244,7 +245,7 @@ object BinaryXmlDecoder {
                 }
 
                 CHUNK_END_ELEMENT -> {
-                    if (offset + headerSize + 8 <= rootTotalSize) {
+                    if (offset.toLong() + headerSize.toLong() + 8L <= rootTotalSize.toLong()) {
                         buf.position(offset + headerSize)
                         val nsIdx = buf.int
                         val nameIdx = buf.int
@@ -258,7 +259,7 @@ object BinaryXmlDecoder {
                 }
 
                 CHUNK_CDATA -> {
-                    if (offset + headerSize + 4 <= rootTotalSize) {
+                    if (offset.toLong() + headerSize.toLong() + 4L <= rootTotalSize.toLong()) {
                         buf.position(offset + headerSize)
                         val dataIdx = buf.int
                         val cdata = strings.getOrNull(dataIdx)
@@ -299,16 +300,18 @@ object BinaryXmlDecoder {
 
         if (stringCount == 0) return emptyArray()
         val isUtf8 = (flags and UTF8_FLAG) != 0
-        val offsetsBase = chunkOffset + headerSize
-        val dataBase = chunkOffset + stringsStart
+        val offsetsBase = chunkOffset.toLong() + headerSize.toLong()
+        val dataBase = chunkOffset.toLong() + stringsStart.toLong()
         val limit = buf.limit()
+        val safeCount = minOf(stringCount, ((limit - offsetsBase) / 4L).coerceAtLeast(0L).toInt())
 
-        return Array(stringCount) { idx ->
-            val offPos = offsetsBase + idx * 4
-            if (offPos + 4 > limit) return@Array ""
-            val strRelOffset = buf.getInt(offPos)
-            val strPos = dataBase + strRelOffset
-            if (strPos < 0 || strPos >= limit) return@Array ""
+        return Array(safeCount) { idx ->
+            val offPosLong = offsetsBase + idx.toLong() * 4L
+            if (offPosLong < 0L || offPosLong + 4L > limit.toLong()) return@Array ""
+            val strRelOffset = buf.getInt(offPosLong.toInt())
+            val strPosLong = dataBase + strRelOffset.toLong()
+            if (strPosLong < 0L || strPosLong >= limit.toLong()) return@Array ""
+            val strPos = strPosLong.toInt()
             if (isUtf8) readUtf8String(buf, strPos, limit) else readUtf16String(buf, strPos, limit)
         }
     }

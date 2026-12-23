@@ -128,7 +128,14 @@ fun SpeedTestScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.screen_speed_test)) },
+                title = {
+                    Text(
+                        text = stringResource(R.string.screen_speed_test),
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 navigationIcon = {
                     IconButton(
                         onClick = onBack,

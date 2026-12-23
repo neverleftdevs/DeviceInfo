@@ -664,11 +664,11 @@ private fun ClassesTabContent(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(
+            itemsIndexed(
                 items = classes.take(800),
-                key = { "${it.dexFileName}:${it.descriptor}" },
-                contentType = { "decompiled_class" }
-            ) { cls ->
+                key = { idx, it -> "${it.dexFileName}:${it.descriptor}_$idx" },
+                contentType = { _, _ -> "decompiled_class" }
+            ) { _, cls ->
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -788,11 +788,11 @@ private fun FilesTabContent(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(
+            itemsIndexed(
                 items = entries.take(800),
-                key = { it.path },
-                contentType = { "decompiled_entry" }
-            ) { entry ->
+                key = { idx, it -> "${it.path}_$idx" },
+                contentType = { _, _ -> "decompiled_entry" }
+            ) { _, entry ->
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -11,6 +11,7 @@ import com.example.model.DecompiledDexClassSummary
 import com.example.model.DecompiledEntryPreview
 import com.example.model.DecompiledManifestHighlights
 import com.example.model.DexSummaryInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -18,6 +19,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
 import java.util.zip.Deflater
@@ -60,18 +62,22 @@ class ApkDecompilerEngine(
         apkPath: String,
         appLabel: String? = null
     ): Result<DecompiledApkResult> = withContext(ioDispatcher) {
-        runCatching {
+        try {
             val file = File(apkPath)
             require(file.exists() && file.canRead()) {
                 "APK file is not readable at $apkPath."
             }
             val label = appLabel?.takeIf { it.isNotBlank() } ?: file.name
-            decompileFileInternal(file = file, sourceLabel = label, deleteOnClose = false)
+            Result.success(decompileFileInternal(file = file, sourceLabel = label, deleteOnClose = false))
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
     }
 
     suspend fun decompileUri(uri: Uri): Result<DecompiledApkResult> = withContext(ioDispatcher) {
-        runCatching {
+        try {
             val sessionsDir = File(context.cacheDir, "decompile_sessions").apply { mkdirs() }
             // Clean up any stale files from prior runs
             sessionsDir.listFiles()?.forEach { old ->
@@ -81,7 +87,7 @@ class ApkDecompilerEngine(
             }
 
             val displayName = resolveDisplayName(uri) ?: "selected.apk"
-            val workFile = File(sessionsDir, "apk_${System.currentTimeMillis()}.apk")
+            val workFile = File(sessionsDir, "apk_${UUID.randomUUID()}.apk")
             try {
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     BufferedOutputStream(workFile.outputStream(), COPY_BUFFER_BYTES).use { out ->
@@ -98,11 +104,15 @@ class ApkDecompilerEngine(
                 require(workFile.exists() && workFile.length() > 0L) {
                     "Selected APK file is empty."
                 }
-                decompileFileInternal(file = workFile, sourceLabel = displayName, deleteOnClose = true)
+                Result.success(decompileFileInternal(file = workFile, sourceLabel = displayName, deleteOnClose = true))
             } catch (t: Throwable) {
                 runCatching { workFile.delete() }
                 throw t
             }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
     }
 
@@ -249,11 +259,15 @@ class ApkDecompilerEngine(
 
     suspend fun decompileClass(classSummary: DecompiledDexClassSummary): Result<DecompiledClassSource> =
         withContext(computeDispatcher) {
-            runCatching {
+            try {
                 val session = currentSession ?: error("No active APK decompile session.")
                 val dex = session.dexArchives[classSummary.dexFileName]
                     ?: error("DEX archive ${classSummary.dexFileName} not loaded.")
-                dex.decompileClass(classSummary)
+                Result.success(dex.decompileClass(classSummary))
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Result.failure(t)
             }
         }
 
@@ -272,31 +286,24 @@ class ApkDecompilerEngine(
 
     suspend fun readEntryPreview(entryPath: String): Result<DecompiledEntryPreview> =
         withContext(ioDispatcher) {
-            runCatching {
+            try {
                 val session = currentSession ?: error("No active APK decompile session.")
                 if (entryPath == "AndroidManifest.xml") {
-                    return@runCatching DecompiledEntryPreview(
-                        path = entryPath,
-                        content = session.result.manifestXml,
-                        isDecodedXml = true,
-                        truncated = false
+                    return@withContext Result.success(
+                        DecompiledEntryPreview(
+                            path = entryPath,
+                            content = session.result.manifestXml,
+                            isDecodedXml = true,
+                            truncated = false
+                        )
                     )
                 }
 
                 ZipFile(session.apkFile).use { zip ->
                     val entry = zip.getEntry(entryPath) ?: error("Entry $entryPath not found in APK.")
-                    val raw = zip.getInputStream(entry).use { input ->
-                        val maxRead = MAX_PREVIEW_BYTES
-                        val buf = ByteArray(minOf(maxRead, entry.size.coerceAtLeast(1024L).toInt().coerceAtLeast(1024)))
-                        var total = 0
-                        while (total < buf.size) {
-                            val r = input.read(buf, total, buf.size - total)
-                            if (r <= 0) break
-                            total += r
-                        }
-                        if (total == buf.size) buf else buf.copyOf(total)
+                    val (raw, truncated) = zip.getInputStream(entry).use { input ->
+                        readBoundedPreviewBytes(input, MAX_PREVIEW_BYTES)
                     }
-                    val truncated = entry.size > MAX_PREVIEW_BYTES
 
                     if (entryPath.endsWith(".xml", ignoreCase = true) && BinaryXmlDecoder.isBinaryXml(raw)) {
                         val fullRaw = if (truncated) {
@@ -305,32 +312,58 @@ class ApkDecompilerEngine(
                             raw
                         }
                         val decoded = BinaryXmlDecoder.decodeXml(fullRaw)
-                        return@use DecompiledEntryPreview(
-                            path = entryPath,
-                            content = decoded.take(MAX_PREVIEW_CHARS),
-                            isDecodedXml = true,
-                            truncated = decoded.length > MAX_PREVIEW_CHARS
+                        return@withContext Result.success(
+                            DecompiledEntryPreview(
+                                path = entryPath,
+                                content = decoded.take(MAX_PREVIEW_CHARS),
+                                isDecodedXml = true,
+                                truncated = decoded.length > MAX_PREVIEW_CHARS
+                            )
                         )
                     }
 
                     val isTextLike = isReadableTextEntry(entryPath, raw)
+                    val displaySize = if (entry.size >= 0L) entry.size else raw.size.toLong()
                     val content = if (isTextLike) {
                         raw.toString(Charsets.UTF_8).take(MAX_PREVIEW_CHARS)
                     } else {
-                        buildHexPreview(entryPath, entry.size, raw)
+                        buildHexPreview(entryPath, displaySize, raw)
                     }
-                    DecompiledEntryPreview(
-                        path = entryPath,
-                        content = content,
-                        isDecodedXml = false,
-                        truncated = truncated
+                    Result.success(
+                        DecompiledEntryPreview(
+                            path = entryPath,
+                            content = content,
+                            isDecodedXml = false,
+                            truncated = truncated || content.length >= MAX_PREVIEW_CHARS
+                        )
                     )
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Result.failure(t)
             }
         }
 
+    internal fun readBoundedPreviewBytes(
+        input: java.io.InputStream,
+        maxBytes: Int = MAX_PREVIEW_BYTES
+    ): Pair<ByteArray, Boolean> {
+        val baos = ByteArrayOutputStream(minOf(maxBytes, 16 * 1024))
+        val chunk = ByteArray(8 * 1024)
+        var remaining = maxBytes
+        while (remaining > 0) {
+            val read = input.read(chunk, 0, minOf(chunk.size, remaining))
+            if (read <= 0) break
+            baos.write(chunk, 0, read)
+            remaining -= read
+        }
+        val truncated = if (remaining == 0) input.read() != -1 else false
+        return baos.toByteArray() to truncated
+    }
+
     suspend fun exportDecompiledZip(destUri: Uri): Result<Long> = withContext(ioDispatcher) {
-        runCatching {
+        try {
             val session = currentSession ?: error("No active APK decompile session.")
             val result = session.result
             var exportedEntries = 0L
@@ -338,36 +371,37 @@ class ApkDecompilerEngine(
             context.contentResolver.openOutputStream(destUri)?.let { rawOut ->
                 ZipOutputStream(BufferedOutputStream(rawOut, COPY_BUFFER_BYTES)).use { zos ->
                     zos.setLevel(Deflater.BEST_SPEED)
+                    val writtenEntries = HashSet<String>(512)
+
+                    fun writeUniqueEntry(name: String, bytes: ByteArray) {
+                        if (!writtenEntries.add(name)) return
+                        zos.putNextEntry(ZipEntry(name))
+                        zos.write(bytes)
+                        zos.closeEntry()
+                        exportedEntries++
+                    }
 
                     // 1. Write decoded AndroidManifest.xml
-                    zos.putNextEntry(ZipEntry("AndroidManifest.xml"))
-                    zos.write(result.manifestXml.toByteArray(Charsets.UTF_8))
-                    zos.closeEntry()
-                    exportedEntries++
+                    writeUniqueEntry("AndroidManifest.xml", result.manifestXml.toByteArray(Charsets.UTF_8))
 
                     // 2. Write decompile summary report
-                    zos.putNextEntry(ZipEntry("decompile-report.txt"))
-                    zos.write(buildExportSummary(result).toByteArray(Charsets.UTF_8))
-                    zos.closeEntry()
-                    exportedEntries++
+                    writeUniqueEntry("decompile-report.txt", buildExportSummary(result).toByteArray(Charsets.UTF_8))
 
-                    // 3. Copy & decode XML resources from APK
+                    // 3. Copy & decode XML resources from APK (skipping duplicates / reserved names)
                     ZipFile(session.apkFile).use { zip ->
                         val entries = zip.entries()
                         while (entries.hasMoreElements()) {
                             val e = entries.nextElement()
-                            if (e.isDirectory || e.name == "AndroidManifest.xml") continue
+                            if (e.isDirectory || e.name in writtenEntries) continue
                             val data = zip.getInputStream(e).use { it.readBytes() }
                             if (e.name.endsWith(".xml", ignoreCase = true) && BinaryXmlDecoder.isBinaryXml(data)) {
-                                zos.putNextEntry(ZipEntry(e.name))
-                                zos.write(BinaryXmlDecoder.decodeXml(data).toByteArray(Charsets.UTF_8))
-                                zos.closeEntry()
+                                writeUniqueEntry(
+                                    e.name,
+                                    BinaryXmlDecoder.decodeXml(data).toByteArray(Charsets.UTF_8)
+                                )
                             } else {
-                                zos.putNextEntry(ZipEntry(e.name))
-                                zos.write(data)
-                                zos.closeEntry()
+                                writeUniqueEntry(e.name, data)
                             }
-                            exportedEntries++
                         }
                     }
 
@@ -379,20 +413,22 @@ class ApkDecompilerEngine(
 
                     priorityClasses.forEach { cls ->
                         val dex = session.dexArchives[cls.dexFileName] ?: return@forEach
-                        val src = dex.decompileClass(cls)
                         val relPath = cls.className.replace('.', '/')
-                        zos.putNextEntry(ZipEntry("sources/java/$relPath.java"))
-                        zos.write(src.javaPseudocode.toByteArray(Charsets.UTF_8))
-                        zos.closeEntry()
-                        zos.putNextEntry(ZipEntry("sources/smali/$relPath.smali"))
-                        zos.write(src.smaliCode.toByteArray(Charsets.UTF_8))
-                        zos.closeEntry()
-                        exportedEntries += 2
+                        val javaPath = "sources/java/$relPath.java"
+                        val smaliPath = "sources/smali/$relPath.smali"
+                        if (javaPath in writtenEntries && smaliPath in writtenEntries) return@forEach
+                        val src = dex.decompileClass(cls)
+                        writeUniqueEntry(javaPath, src.javaPseudocode.toByteArray(Charsets.UTF_8))
+                        writeUniqueEntry(smaliPath, src.smaliCode.toByteArray(Charsets.UTF_8))
                     }
                 }
             } ?: error("Unable to open destination file for decompiled archive.")
 
-            exportedEntries
+            Result.success(exportedEntries)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
     }
 

@@ -139,8 +139,10 @@ import com.example.ui.components.DraggableHorizontalItemBox
 import com.example.ui.components.ExpressiveMorphRefreshButton
 import com.example.ui.components.LocalCopyMode
 import com.example.ui.components.ProvideEditModeWobble
+import com.example.ui.components.ProvideHorizontalReorderState
 import com.example.ui.components.UpiSupportDialog
 import com.example.ui.components.WhatsNewChangelogDialog
+import com.example.ui.components.horizontalReorderContainer
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AccessScreen
 import com.example.ui.screens.AppAnalyzerScreen
@@ -726,57 +728,61 @@ fun DeviceInfoApp(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
                         )
                     }
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.testTag("main_bottom_navigation_bar")
-                    ) {
-                        orderedDestinations.forEachIndexed { index, dest ->
-                            val selected = currentRoute == dest.route
-                            key(dest.route) {
-                                DraggableHorizontalItemBox(
-                                    itemKey = "nav_${dest.route}",
-                                    index = index,
-                                    itemCount = orderedDestinations.size,
-                                    isEditMode = isEditMode,
-                                    onEnterEditMode = onEnterEditMode,
-                                    onMove = { from, to ->
-                                        settingsViewModel.updateOverviewCustomization {
-                                            it.moveBottomNav(from, to)
+                    ProvideHorizontalReorderState { reorderState ->
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier
+                                .horizontalReorderContainer(reorderState)
+                                .testTag("main_bottom_navigation_bar")
+                        ) {
+                            orderedDestinations.forEachIndexed { index, dest ->
+                                val selected = currentRoute == dest.route
+                                key(dest.route) {
+                                    DraggableHorizontalItemBox(
+                                        itemKey = "nav_${dest.route}",
+                                        index = index,
+                                        itemCount = orderedDestinations.size,
+                                        isEditMode = isEditMode,
+                                        onEnterEditMode = onEnterEditMode,
+                                        onMove = { from, to ->
+                                            settingsViewModel.updateOverviewCustomization {
+                                                it.moveBottomNav(from, to)
+                                            }
+                                        },
+                                        spacingDp = 0.dp,
+                                        wobbleDegrees = 1.4f,
+                                        cornerRadius = 18.dp,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(horizontal = 2.dp, vertical = 2.dp)
+                                            .testTag("nav_drag_slot_${dest.route}")
+                                    ) {
+                                        Row(modifier = Modifier.fillMaxWidth()) {
+                                            NavigationBarItem(
+                                                selected = selected,
+                                                onClick = { navigateToMainTab(dest.route) },
+                                                icon = {
+                                                    Icon(
+                                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                                        contentDescription = dest.title
+                                                    )
+                                                },
+                                                label = {
+                                                    Text(
+                                                        text = dest.navLabel,
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            fontSize = 10.5.sp,
+                                                            lineHeight = 13.sp
+                                                        ),
+                                                        textAlign = TextAlign.Center,
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                },
+                                                modifier = Modifier.testTag("nav_tab_${dest.route}")
+                                            )
                                         }
-                                    },
-                                    spacingDp = 0.dp,
-                                    wobbleDegrees = 1.4f,
-                                    cornerRadius = 18.dp,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(horizontal = 2.dp, vertical = 2.dp)
-                                        .testTag("nav_drag_slot_${dest.route}")
-                                ) {
-                                    Row(modifier = Modifier.fillMaxWidth()) {
-                                        NavigationBarItem(
-                                            selected = selected,
-                                            onClick = { navigateToMainTab(dest.route) },
-                                            icon = {
-                                                Icon(
-                                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                                    contentDescription = dest.title
-                                                )
-                                            },
-                                            label = {
-                                                Text(
-                                                    text = dest.navLabel,
-                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontSize = 10.sp,
-                                                        lineHeight = 11.5.sp
-                                                    ),
-                                                    textAlign = TextAlign.Center,
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            },
-                                            modifier = Modifier.testTag("nav_tab_${dest.route}")
-                                        )
                                     }
                                 }
                             }

@@ -81,6 +81,7 @@ import com.example.model.ChangelogEntry
 import com.example.model.ChangelogUiState
 import com.example.model.StatusTone
 import com.example.ui.theme.MonoCaptionStyle
+import com.example.ui.theme.MonoValueStyle
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.ClipboardUtils
 import com.example.util.ExternalLinkOpener
@@ -560,7 +561,7 @@ fun UpiSupportDialog(
                                 )
                                 Text(
                                     text = UpiSupportHelper.UPI_ID,
-                                    style = MaterialTheme.typography.titleSmall.merge(MonoCaptionStyle),
+                                    style = MonoValueStyle,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis

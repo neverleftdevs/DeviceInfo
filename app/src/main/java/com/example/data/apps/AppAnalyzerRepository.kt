@@ -20,6 +20,7 @@ import com.example.model.DecompiledDexClassSummary
 import com.example.model.DecompiledEntryPreview
 import com.example.model.InstalledAppSummary
 import com.example.model.PermissionProtectionCategory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -34,6 +35,7 @@ import java.security.cert.X509Certificate
 import java.security.interfaces.DSAPublicKey
 import java.security.interfaces.ECPublicKey
 import java.security.interfaces.RSAPublicKey
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 class AppAnalyzerRepository(
@@ -51,7 +53,7 @@ class AppAnalyzerRepository(
     @Suppress("DEPRECATION")
     suspend fun loadInstalledApps(): Result<Pair<List<InstalledAppSummary>, Boolean>> =
         withContext(ioDispatcher) {
-            runCatching {
+            try {
                 val pm = context.packageManager
                 val shizukuReady = shizukuBridge.isReady()
                 val packagePathHints = linkedMapOf<String, String?>()
@@ -103,7 +105,11 @@ class AppAnalyzerRepository(
                     )
                 )
 
-                summaries to shizukuReady
+                Result.success(summaries to shizukuReady)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Result.failure(t)
             }
         }
 
@@ -152,14 +158,15 @@ class AppAnalyzerRepository(
         } ?: 0L
 
         val isSystem = appInfo != null && (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-        val requested = pkgInfo.requestedPermissions.orEmpty()
-        val flags = pkgInfo.requestedPermissionsFlags
+        val dedupedPerms = deduplicateRequestedPermissions(
+            requestedPermissions = pkgInfo.requestedPermissions,
+            requestedPermissionsFlags = pkgInfo.requestedPermissionsFlags,
+            isExternalApk = false
+        )
         var grantedCount = 0
         var runtimeCount = 0
 
-        requested.forEachIndexed { idx, perm ->
-            val granted = flags != null && idx < flags.size &&
-                (flags[idx] and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
+        dedupedPerms.forEach { (perm, granted) ->
             if (granted) grantedCount++
             if (resolveProtectionCategory(pm, perm) == PermissionProtectionCategory.RUNTIME) {
                 runtimeCount++
@@ -184,7 +191,7 @@ class AppAnalyzerRepository(
             targetSdk = appInfo?.targetSdkVersion ?: 0,
             minSdk = appInfo?.minSdkVersion ?: 0,
             grantedPermissionsCount = grantedCount,
-            totalPermissionsCount = requested.size,
+            totalPermissionsCount = dedupedPerms.size,
             runtimePermissionsCount = runtimeCount
         )
     }
@@ -238,7 +245,7 @@ class AppAnalyzerRepository(
         packageName: String,
         fallbackApkPath: String? = null
     ): Result<AppDetailedInspection> = withContext(ioDispatcher) {
-        runCatching {
+        try {
             val pm = context.packageManager
             val pkgInfo = runCatching {
                 getPackageInfoCompat(pm, packageName)
@@ -249,18 +256,24 @@ class AppAnalyzerRepository(
                 }
             } ?: error("Package $packageName is not accessible on this device.")
 
-            buildDetailedInspection(
-                pm = pm,
-                pkgInfo = pkgInfo,
-                fallbackApkPath = fallbackApkPath,
-                isExternalApk = false
+            Result.success(
+                buildDetailedInspection(
+                    pm = pm,
+                    pkgInfo = pkgInfo,
+                    fallbackApkPath = fallbackApkPath,
+                    isExternalApk = false
+                )
             )
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
     }
 
     suspend fun inspectExternalApkUri(uri: Uri): Result<AppDetailedInspection> =
         withContext(ioDispatcher) {
-            val tempFile = File(context.cacheDir, "inspect_external_${System.currentTimeMillis()}.apk")
+            val tempFile = File(context.cacheDir, "inspect_external_${UUID.randomUUID()}.apk")
             try {
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     tempFile.outputStream().buffered(128 * 1024).use { output ->
@@ -289,6 +302,8 @@ class AppAnalyzerRepository(
                         isExternalApk = true
                     )
                 )
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (t: Throwable) {
                 Result.failure(t)
             } finally {
@@ -327,16 +342,13 @@ class AppAnalyzerRepository(
         }
 
         val (hasMultipleSigners, hasHistory, certificates) = parseCertificates(pkgInfo)
-        val requested = pkgInfo.requestedPermissions.orEmpty()
-        val permFlags = pkgInfo.requestedPermissionsFlags
+        val dedupedPerms = deduplicateRequestedPermissions(
+            requestedPermissions = pkgInfo.requestedPermissions,
+            requestedPermissionsFlags = pkgInfo.requestedPermissionsFlags,
+            isExternalApk = isExternalApk
+        )
 
-        val permissions = requested.mapIndexed { idx, permName ->
-            val granted = if (isExternalApk) {
-                false
-            } else {
-                permFlags != null && idx < permFlags.size &&
-                    (permFlags[idx] and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
-            }
+        val permissions = dedupedPerms.entries.map { (permName, granted) ->
             val category = resolveProtectionCategory(pm, permName)
             val label = resolvePermissionLabel(pm, permName)
             val shortName = permName.substringAfterLast('.')
@@ -397,6 +409,27 @@ class AppAnalyzerRepository(
             certificates = certificates,
             permissions = permissions
         )
+    }
+
+    internal fun deduplicateRequestedPermissions(
+        requestedPermissions: Array<String>?,
+        requestedPermissionsFlags: IntArray?,
+        isExternalApk: Boolean
+    ): Map<String, Boolean> {
+        val requested = requestedPermissions ?: return emptyMap()
+        val flags = requestedPermissionsFlags
+        val merged = linkedMapOf<String, Boolean>()
+        requested.forEachIndexed { idx, permName ->
+            if (permName.isBlank()) return@forEachIndexed
+            val granted = if (isExternalApk) {
+                false
+            } else {
+                flags != null && idx < flags.size &&
+                    (flags[idx] and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
+            }
+            merged[permName] = (merged[permName] == true) || granted
+        }
+        return merged
     }
 
     @Suppress("DEPRECATION")
@@ -516,7 +549,7 @@ class AppAnalyzerRepository(
 
     suspend fun extractApkToUri(sourceApkPath: String, destUri: Uri): Result<Long> =
         withContext(ioDispatcher) {
-            runCatching {
+            try {
                 val source = File(sourceApkPath)
                 require(source.exists() && source.canRead()) {
                     "APK file is not directly readable from storage."
@@ -534,7 +567,11 @@ class AppAnalyzerRepository(
                     }
                     out.flush()
                 } ?: error("Unable to open destination file for APK export.")
-                totalCopied
+                Result.success(totalCopied)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Result.failure(t)
             }
         }
 

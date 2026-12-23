@@ -344,6 +344,7 @@ fun AppAnalyzerScreen(
                         text = decompiledApk?.let { "Decompiled: ${it.sourceLabel}" }
                             ?: selectedInspection?.summary?.appName
                             ?: stringResource(R.string.screen_apps_analyzer),
+                        style = MaterialTheme.typography.headlineSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -754,20 +755,23 @@ private fun InstalledAppRowCard(
                 ) {
                     Text(
                         text = "v${app.versionName}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "${app.grantedPermissionsCount}/${app.totalPermissionsCount} perms",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1
                     )
                     if (app.isSystemApp) {
                         Text(
                             text = "System",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.tertiary
+                            color = MaterialTheme.colorScheme.tertiary,
+                            maxLines = 1
                         )
                     }
                 }
@@ -1063,11 +1067,11 @@ private fun AppDetailInspectionView(
         }
 
         if (displayedPermissions.isNotEmpty()) {
-            items(
+            itemsIndexed(
                 items = displayedPermissions,
-                key = { it.name },
-                contentType = { "permission_row" }
-            ) { perm ->
+                key = { idx, perm -> "${perm.name}_$idx" },
+                contentType = { _, _ -> "permission_row" }
+            ) { _, perm ->
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,

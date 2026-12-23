@@ -56,6 +56,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.BatteryInfo
 import com.example.model.ConnectivityInfo
@@ -68,9 +69,11 @@ import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.DraggableHorizontalItemBox
 import com.example.ui.components.ExpressiveLinearMeter
 import com.example.ui.components.NoticeBanner
+import com.example.ui.components.ProvideHorizontalReorderState
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
+import com.example.ui.components.horizontalReorderContainer
 import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.FormatUtils
@@ -119,53 +122,61 @@ fun BatteryStorageScreen(
     ) {
         item(key = "segmented_switcher", contentType = "segmented_switcher") {
             if (isEditMode) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    orderedTabs.forEachIndexed { index, tab ->
-                        key(tab.name) {
-                            val isSelected = selectedTab == tab
-                            DraggableHorizontalItemBox(
-                                itemKey = "power_tab_${tab.name}",
-                                index = index,
-                                itemCount = orderedTabs.size,
-                                isEditMode = true,
-                                onEnterEditMode = onEnterEditMode,
-                                onMove = onReorderPowerTab,
-                                spacingDp = 8.dp,
-                                wobbleDegrees = 1.2f,
-                                cornerRadius = 18.dp,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.secondaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerLow
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .minimumInteractiveComponentSize()
-                                        .clickable { selectedTab = tab }
-                                        .testTag("power_tab_${tab.name.lowercase()}")
+                ProvideHorizontalReorderState { reorderState ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalReorderContainer(reorderState)
+                            .padding(horizontal = 2.dp, vertical = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        orderedTabs.forEachIndexed { index, tab ->
+                            key(tab.name) {
+                                val isSelected = selectedTab == tab
+                                DraggableHorizontalItemBox(
+                                    itemKey = "power_tab_${tab.name}",
+                                    index = index,
+                                    itemCount = orderedTabs.size,
+                                    isEditMode = true,
+                                    onEnterEditMode = onEnterEditMode,
+                                    onMove = onReorderPowerTab,
+                                    spacingDp = 8.dp,
+                                    wobbleDegrees = 1.2f,
+                                    cornerRadius = 18.dp,
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Box(
-                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
-                                        contentAlignment = Alignment.Center
+                                    Surface(
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.secondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerLow
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .minimumInteractiveComponentSize()
+                                            .clickable { selectedTab = tab }
+                                            .testTag("power_tab_${tab.name.lowercase()}")
                                     ) {
-                                        Text(
-                                            text = tab.label,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (isSelected) {
-                                                MaterialTheme.colorScheme.onSecondaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            }
-                                        )
+                                        Box(
+                                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = tab.label,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis,
+                                                color = if (isSelected) {
+                                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -198,7 +209,12 @@ fun BatteryStorageScreen(
                                 .minimumInteractiveComponentSize()
                                 .testTag("power_tab_${tab.name.lowercase()}")
                         ) {
-                            Text(tab.label)
+                            Text(
+                                text = tab.label,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }

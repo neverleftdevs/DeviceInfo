@@ -61,8 +61,8 @@ class ParsedDexArchive(
 
         stringCache = arrayOfNulls(stringCount)
         typeDescriptorIdx = IntArray(typeCount) { idx ->
-            val off = typeIdsOff + idx * 4
-            if (off + 4 <= bytes.size) buf.getInt(off) else -1
+            val offLong = typeIdsOff.toLong() + idx.toLong() * 4L
+            if (offLong >= 0L && offLong + 4L <= bytes.size.toLong()) buf.getInt(offLong.toInt()) else -1
         }
     }
 
@@ -82,8 +82,9 @@ class ParsedDexArchive(
         if (classDefCount == 0) return emptyList()
         val out = ArrayList<DecompiledDexClassSummary>(classDefCount)
         for (i in 0 until classDefCount) {
-            val off = classDefsOff + i * 32
-            if (off + 32 > bytes.size) break
+            val offLong = classDefsOff.toLong() + i.toLong() * 32L
+            if (offLong < 0L || offLong + 32L > bytes.size.toLong()) break
+            val off = offLong.toInt()
             val classIdx = buf.getInt(off)
             val accessFlags = buf.getInt(off + 4)
             val superclassIdx = buf.getInt(off + 8)
@@ -202,10 +203,11 @@ class ParsedDexArchive(
     }
 
     private fun resolveField(fieldIdx: Int, flags: Int, isStatic: Boolean): DecompiledDexField {
-        val off = fieldIdsOff + fieldIdx * 8
-        if (fieldIdx !in 0 until fieldCount || off + 8 > bytes.size) {
+        val offLong = fieldIdsOff.toLong() + fieldIdx.toLong() * 8L
+        if (fieldIdx !in 0 until fieldCount || offLong < 0L || offLong + 8L > bytes.size.toLong()) {
             return DecompiledDexField("field_$fieldIdx", "Object", formatAccessFlags(flags, isMethod = false), isStatic)
         }
+        val off = offLong.toInt()
         /* val classIdx = buf.getShort(off).toInt() and 0xFFFF */
         val typeIdx = buf.getShort(off + 2).toInt() and 0xFFFF
         val nameIdx = buf.getInt(off + 4)
@@ -218,10 +220,11 @@ class ParsedDexArchive(
     }
 
     private fun resolveMethod(methodIdx: Int, flags: Int, codeOff: Int): DecompiledDexMethod {
-        val off = methodIdsOff + methodIdx * 8
-        if (methodIdx !in 0 until methodCount || off + 8 > bytes.size) {
+        val offLong = methodIdsOff.toLong() + methodIdx.toLong() * 8L
+        if (methodIdx !in 0 until methodCount || offLong < 0L || offLong + 8L > bytes.size.toLong()) {
             return DecompiledDexMethod("method_$methodIdx", "void", emptyList(), formatAccessFlags(flags, isMethod = true), 0, 0, 0, emptyList(), emptyList())
         }
+        val off = offLong.toInt()
         val protoIdx = buf.getShort(off + 2).toInt() and 0xFFFF
         val nameIdx = buf.getInt(off + 4)
         val methodName = getString(nameIdx)
@@ -233,12 +236,12 @@ class ParsedDexArchive(
         val smaliLines = mutableListOf<String>()
         val pseudoLines = mutableListOf<String>()
 
-        if (codeOff > 0 && codeOff + 16 <= bytes.size) {
+        if (codeOff > 0 && codeOff.toLong() + 16L <= bytes.size.toLong()) {
             registersCount = buf.getShort(codeOff).toInt() and 0xFFFF
             insCount = buf.getShort(codeOff + 2).toInt() and 0xFFFF
             insnsCount = buf.getInt(codeOff + 12).coerceAtLeast(0)
             val insnsByteOff = codeOff + 16
-            if (insnsCount > 0 && insnsByteOff + insnsCount * 2 <= bytes.size) {
+            if (insnsCount > 0 && insnsByteOff.toLong() + insnsCount.toLong() * 2L <= bytes.size.toLong()) {
                 disassembleMethodBytecode(
                     insnsByteOff = insnsByteOff,
                     insnsSizeUnits = insnsCount,
@@ -563,8 +566,9 @@ class ParsedDexArchive(
     }
 
     private fun formatFieldRef(fieldIdx: Int): String {
-        val off = fieldIdsOff + fieldIdx * 8
-        if (fieldIdx !in 0 until fieldCount || off + 8 > bytes.size) return "field#$fieldIdx"
+        val offLong = fieldIdsOff.toLong() + fieldIdx.toLong() * 8L
+        if (fieldIdx !in 0 until fieldCount || offLong < 0L || offLong + 8L > bytes.size.toLong()) return "field#$fieldIdx"
+        val off = offLong.toInt()
         val classIdx = buf.getShort(off).toInt() and 0xFFFF
         val nameIdx = buf.getInt(off + 4)
         val cls = descriptorToJavaType(getTypeDescriptor(classIdx)).substringAfterLast('.')
@@ -572,8 +576,9 @@ class ParsedDexArchive(
     }
 
     private fun formatMethodRef(methodIdx: Int): String {
-        val off = methodIdsOff + methodIdx * 8
-        if (methodIdx !in 0 until methodCount || off + 8 > bytes.size) return "method#$methodIdx"
+        val offLong = methodIdsOff.toLong() + methodIdx.toLong() * 8L
+        if (methodIdx !in 0 until methodCount || offLong < 0L || offLong + 8L > bytes.size.toLong()) return "method#$methodIdx"
+        val off = offLong.toInt()
         val classIdx = buf.getShort(off).toInt() and 0xFFFF
         val nameIdx = buf.getInt(off + 4)
         val cls = descriptorToJavaType(getTypeDescriptor(classIdx)).substringAfterLast('.')
@@ -678,8 +683,9 @@ class ParsedDexArchive(
     }
 
     private fun readProto(protoIdx: Int): Pair<String, List<String>> {
-        val off = protoIdsOff + protoIdx * 12
-        if (protoIdx !in 0 until protoCount || off + 12 > bytes.size) return "void" to emptyList()
+        val offLong = protoIdsOff.toLong() + protoIdx.toLong() * 12L
+        if (protoIdx !in 0 until protoCount || offLong < 0L || offLong + 12L > bytes.size.toLong()) return "void" to emptyList()
+        val off = offLong.toInt()
         val returnTypeIdx = buf.getInt(off + 4)
         val paramsOff = buf.getInt(off + 8)
         val retType = descriptorToJavaType(getTypeDescriptor(returnTypeIdx))
@@ -688,13 +694,13 @@ class ParsedDexArchive(
     }
 
     private fun readTypeList(offset: Int): List<String> {
-        if (offset <= 0 || offset + 4 > bytes.size) return emptyList()
+        if (offset <= 0 || offset.toLong() + 4L > bytes.size.toLong()) return emptyList()
         val count = buf.getInt(offset).coerceIn(0, 256)
         val out = ArrayList<String>(count)
         for (i in 0 until count) {
-            val pos = offset + 4 + i * 2
-            if (pos + 2 > bytes.size) break
-            val typeIdx = buf.getShort(pos).toInt() and 0xFFFF
+            val posLong = offset.toLong() + 4L + i.toLong() * 2L
+            if (posLong + 2L > bytes.size.toLong()) break
+            val typeIdx = buf.getShort(posLong.toInt()).toInt() and 0xFFFF
             out.add(getTypeDescriptor(typeIdx))
         }
         return out
@@ -709,9 +715,9 @@ class ParsedDexArchive(
     private fun readStringUncached(strIdx: Int): String {
         if (strIdx !in 0 until stringCount) return ""
         stringCache[strIdx]?.let { return it }
-        val idOff = stringIdsOff + strIdx * 4
-        if (idOff < 0 || idOff + 4 > bytes.size) return ""
-        val dataOff = buf.getInt(idOff)
+        val idOffLong = stringIdsOff.toLong() + strIdx.toLong() * 4L
+        if (idOffLong < 0L || idOffLong + 4L > bytes.size.toLong()) return ""
+        val dataOff = buf.getInt(idOffLong.toInt())
         if (dataOff <= 0 || dataOff >= bytes.size) return ""
         return decodeMutf8At(dataOff)
     }
@@ -719,9 +725,9 @@ class ParsedDexArchive(
     fun getString(strIdx: Int): String {
         if (strIdx !in 0 until stringCount) return ""
         stringCache[strIdx]?.let { return it }
-        val idOff = stringIdsOff + strIdx * 4
-        if (idOff < 0 || idOff + 4 > bytes.size) return ""
-        val dataOff = buf.getInt(idOff)
+        val idOffLong = stringIdsOff.toLong() + strIdx.toLong() * 4L
+        if (idOffLong < 0L || idOffLong + 4L > bytes.size.toLong()) return ""
+        val dataOff = buf.getInt(idOffLong.toInt())
         if (dataOff <= 0 || dataOff >= bytes.size) return ""
         val decoded = decodeMutf8At(dataOff)
         stringCache[strIdx] = decoded

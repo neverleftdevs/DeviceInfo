@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -66,10 +67,12 @@ import com.example.ui.components.DraggableVerticalCardSlot
 import com.example.ui.components.ExpressiveLinearMeter
 import com.example.ui.components.LocalCopyMode
 import com.example.ui.components.NoticeBanner
+import com.example.ui.components.ProvideHorizontalReorderState
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
+import com.example.ui.components.horizontalReorderContainer
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.util.FormatUtils
 import com.example.util.SensorNameFormatter
@@ -155,68 +158,77 @@ fun HardwareScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item(key = "filter_bar", contentType = "filter_bar") {
+            val filterScrollState = rememberScrollState()
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val trackMaxWidth = maxWidth
-                Surface(
-                    shape = HardwareFilterBarShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = amoledCardBorder(0.6f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
+                ProvideHorizontalReorderState { reorderState ->
+                    Surface(
+                        shape = HardwareFilterBarShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = amoledCardBorder(0.6f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .widthIn(min = trackMaxWidth)
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .clipToBounds()
                     ) {
-                        val selectedBg = MaterialTheme.colorScheme.secondaryContainer
-                        val selectedFg = MaterialTheme.colorScheme.onSecondaryContainer
-                        val unselectedFg = MaterialTheme.colorScheme.onSurfaceVariant
-                        orderedFilters.forEachIndexed { index, filter ->
-                            key(filter.name) {
-                                val isSelected = selectedFilter == filter
-                                DraggableHorizontalItemBox(
-                                    itemKey = "hw_tab_${filter.name}",
-                                    index = index,
-                                    itemCount = orderedFilters.size,
-                                    isEditMode = isEditMode,
-                                    onEnterEditMode = onEnterEditMode,
-                                    onMove = onReorderHardwareTab,
-                                    spacingDp = 4.dp,
-                                    wobbleDegrees = 1.2f,
-                                    cornerRadius = 14.dp
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .height(48.dp)
-                                            .clip(HardwareFilterPillShape)
-                                            .clickable(role = Role.Tab) { selectedFilter = filter }
-                                            .semantics {
-                                                selected = isSelected
-                                                role = Role.Tab
-                                            }
-                                            .testTag("hardware_filter_${filter.name.lowercase()}"),
-                                        contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(
+                                    state = filterScrollState,
+                                    enabled = !isEditMode && !reorderState.isDragging
+                                )
+                                .widthIn(min = trackMaxWidth)
+                                .horizontalReorderContainer(reorderState)
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val selectedBg = MaterialTheme.colorScheme.secondaryContainer
+                            val selectedFg = MaterialTheme.colorScheme.onSecondaryContainer
+                            val unselectedFg = MaterialTheme.colorScheme.onSurfaceVariant
+                            orderedFilters.forEachIndexed { index, filter ->
+                                key(filter.name) {
+                                    val isSelected = selectedFilter == filter
+                                    DraggableHorizontalItemBox(
+                                        itemKey = "hw_tab_${filter.name}",
+                                        index = index,
+                                        itemCount = orderedFilters.size,
+                                        isEditMode = isEditMode,
+                                        onEnterEditMode = onEnterEditMode,
+                                        onMove = onReorderHardwareTab,
+                                        spacingDp = 4.dp,
+                                        wobbleDegrees = 1.2f,
+                                        cornerRadius = 14.dp
                                     ) {
-                                        Surface(
-                                            shape = HardwareFilterPillShape,
-                                            color = if (isSelected) selectedBg else Color.Transparent
+                                        Box(
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .height(48.dp)
+                                                .clip(HardwareFilterPillShape)
+                                                .clickable(role = Role.Tab) { selectedFilter = filter }
+                                                .semantics {
+                                                    selected = isSelected
+                                                    role = Role.Tab
+                                                }
+                                                .testTag("hardware_filter_${filter.name.lowercase()}"),
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            Text(
-                                                text = filter.label,
-                                                style = MaterialTheme.typography.labelMedium.copy(
-                                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                                                ),
-                                                color = if (isSelected) selectedFg else unselectedFg,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
-                                            )
+                                            Surface(
+                                                shape = HardwareFilterPillShape,
+                                                color = if (isSelected) selectedBg else Color.Transparent
+                                            ) {
+                                                Text(
+                                                    text = filter.label,
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                                    ),
+                                                    color = if (isSelected) selectedFg else unselectedFg,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -433,7 +445,10 @@ private fun CpuSectionCard(
                                 Text(
                                     text = freqSummary,
                                     style = MonoCaptionStyle,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(start = 8.dp)
                                 )
                             }
                             Spacer(modifier = Modifier.height(4.dp))
