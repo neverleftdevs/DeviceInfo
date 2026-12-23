@@ -157,34 +157,44 @@ class ParsedDexArchive(
             val virtualMethodsSize = readUleb128(pos).also { pos = it.second }.first
 
             var fieldIdxAcc = 0
-            repeat(staticFieldsSize) {
+            for (i in 0 until staticFieldsSize) {
+                if (pos >= bytes.size) break
                 val diff = readUleb128(pos).also { pos = it.second }.first
+                if (pos >= bytes.size) break
                 val flags = readUleb128(pos).also { pos = it.second }.first
                 fieldIdxAcc += diff
                 fields.add(resolveField(fieldIdxAcc, flags, isStatic = true))
             }
 
             fieldIdxAcc = 0
-            repeat(instanceFieldsSize) {
+            for (i in 0 until instanceFieldsSize) {
+                if (pos >= bytes.size) break
                 val diff = readUleb128(pos).also { pos = it.second }.first
+                if (pos >= bytes.size) break
                 val flags = readUleb128(pos).also { pos = it.second }.first
                 fieldIdxAcc += diff
                 fields.add(resolveField(fieldIdxAcc, flags, isStatic = false))
             }
 
             var methodIdxAcc = 0
-            repeat(directMethodsSize) {
+            for (i in 0 until directMethodsSize) {
+                if (pos >= bytes.size) break
                 val diff = readUleb128(pos).also { pos = it.second }.first
+                if (pos >= bytes.size) break
                 val flags = readUleb128(pos).also { pos = it.second }.first
+                if (pos >= bytes.size) break
                 val codeOff = readUleb128(pos).also { pos = it.second }.first
                 methodIdxAcc += diff
                 methods.add(resolveMethod(methodIdxAcc, flags, codeOff))
             }
 
             methodIdxAcc = 0
-            repeat(virtualMethodsSize) {
+            for (i in 0 until virtualMethodsSize) {
+                if (pos >= bytes.size) break
                 val diff = readUleb128(pos).also { pos = it.second }.first
+                if (pos >= bytes.size) break
                 val flags = readUleb128(pos).also { pos = it.second }.first
+                if (pos >= bytes.size) break
                 val codeOff = readUleb128(pos).also { pos = it.second }.first
                 methodIdxAcc += diff
                 methods.add(resolveMethod(methodIdxAcc, flags, codeOff))

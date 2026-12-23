@@ -124,6 +124,7 @@ class ShizukuUserService : Binder() {
         installerPackage: String?
     ): ExecOutput {
         if (pfd == null || totalBytes <= 0L) {
+            runCatching { pfd?.close() }
             return ExecOutput(-1, "", "Invalid APK descriptor or size")
         }
         return try {
@@ -176,6 +177,8 @@ class ShizukuUserService : Binder() {
             }
         } catch (t: Throwable) {
             ExecOutput(-1, "", t.message ?: "Shizuku installation failed")
+        } finally {
+            runCatching { pfd.close() }
         }
     }
 }

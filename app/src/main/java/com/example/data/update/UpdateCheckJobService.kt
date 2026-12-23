@@ -43,9 +43,15 @@ class UpdateCheckJobService : JobService() {
 
     private var jobScope: CoroutineScope? = null
     private var activeJob: Job? = null
+    @Volatile
+    private var stoppedBySystem = false
 
     override fun onStartJob(params: JobParameters?): Boolean {
         val app = application as? DeviceInfoApplication ?: return false
+        activeJob?.cancel()
+        jobScope?.cancel()
+        stoppedBySystem = false
+
         val container = app.container
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         jobScope = scope
@@ -77,13 +83,16 @@ class UpdateCheckJobService : JobService() {
                     }
                 }
             } finally {
-                jobFinished(params, false)
+                if (!stoppedBySystem) {
+                    jobFinished(params, false)
+                }
             }
         }
         return true
     }
 
     override fun onStopJob(params: JobParameters?): Boolean {
+        stoppedBySystem = true
         activeJob?.cancel()
         jobScope?.cancel()
         activeJob = null

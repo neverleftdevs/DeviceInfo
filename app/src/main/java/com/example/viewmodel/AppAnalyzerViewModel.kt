@@ -320,6 +320,7 @@ class AppAnalyzerViewModel(
     }
 
     fun exportDecompiledZip(destUri: Uri, onComplete: (Result<Long>) -> Unit) {
+        if (_isExportingDecompiledZip.value) return
         viewModelScope.launch {
             _isExportingDecompiledZip.value = true
             val res = try {
@@ -374,10 +375,14 @@ class AppAnalyzerViewModel(
                     onSuccess = {
                         val action = if (targetGranted) "Granted" else "Revoked"
                         onResultMessage("$action ${permissionName.substringAfterLast('.')}")
-                        // Refresh live permission state
-                        val currentSource = _selectedInspection.value?.summary?.sourceApkPath
-                        repository.inspectInstalledApp(packageName, currentSource).onSuccess { refreshed ->
-                            _selectedInspection.value = refreshed
+                        // Refresh live permission state only if this app's detail sheet is still open
+                        val currentDetail = _selectedInspection.value
+                        if (currentDetail != null && !currentDetail.isExternalApk && currentDetail.summary.packageName == packageName) {
+                            repository.inspectInstalledApp(packageName, currentDetail.summary.sourceApkPath).onSuccess { refreshed ->
+                                if (_selectedInspection.value?.summary?.packageName == packageName) {
+                                    _selectedInspection.value = refreshed
+                                }
+                            }
                         }
                         refreshApps()
                     },
@@ -429,7 +434,9 @@ class AppAnalyzerViewModel(
         viewModelScope.launch {
             val res = repository.uninstallViaShizuku(packageName)
             if (res.isSuccess) {
-                _selectedInspection.value = null
+                if (_selectedInspection.value?.summary?.packageName == packageName) {
+                    _selectedInspection.value = null
+                }
                 refreshApps()
             }
             onResult(res)

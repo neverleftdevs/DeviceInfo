@@ -309,7 +309,7 @@ private fun DraggableHorizontalItemBoxEditing(
     var pendingTargetIndex by remember(itemKey) { mutableIntStateOf(-1) }
 
     LaunchedEffect(index) {
-        if (pendingTargetIndex != -1 && (index == pendingTargetIndex || index != pendingTargetIndex)) {
+        if (pendingTargetIndex != -1) {
             pendingTargetIndex = -1
         }
         val coords = itemCoords

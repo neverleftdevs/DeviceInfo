@@ -13,6 +13,7 @@ import com.example.model.ReleaseInfo
 import com.example.model.UpdateChannel
 import com.example.model.UpdateUiState
 import com.example.util.VersionComparator
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +37,9 @@ class UpdateViewModel(
     private var hasCheckedOnStartup = false
     private var hasCheckedNotificationOnStartup = false
     private var hasAutoInstalledTag: String? = null
+    private var checkJob: Job? = null
+    private var downloadJob: Job? = null
+    private var changelogJob: Job? = null
 
     fun checkOnStartupIfEnabled(
         autoCheckEnabled: Boolean,
@@ -82,13 +86,24 @@ class UpdateViewModel(
         }
     }
 
+    private fun isBusyWithInstallFlow(state: UpdateUiState): Boolean = when (state) {
+        is UpdateUiState.Downloading,
+        is UpdateUiState.Verifying,
+        is UpdateUiState.ReadyToInstall,
+        is UpdateUiState.InstallingViaShizuku,
+        is UpdateUiState.InstalledViaShizuku -> true
+        else -> false
+    }
+
     fun checkForUpdates(
         silent: Boolean = false,
         autoInstallWithShizuku: Boolean = false,
         shizukuConnected: Boolean = false,
         channel: UpdateChannel = UpdateChannel.STABLE
     ) {
-        viewModelScope.launch {
+        if (silent && isBusyWithInstallFlow(_uiState.value)) return
+        checkJob?.cancel()
+        checkJob = viewModelScope.launch {
             if (!silent) {
                 _uiState.value = UpdateUiState.Checking
             }
@@ -96,9 +111,12 @@ class UpdateViewModel(
             val result = repository.fetchLatestRelease(channel)
             result.fold(
                 onSuccess = { release ->
+                    val currentUi = _uiState.value
+                    if (silent && isBusyWithInstallFlow(currentUi)) return@fold
+
                     if (release == null) {
                         _hasUpdateBadge.value = false
-                        if (!silent || _uiState.value is UpdateUiState.UpdateAvailable) {
+                        if (!silent || currentUi is UpdateUiState.UpdateAvailable) {
                             _uiState.value = UpdateUiState.UpToDate(
                                 currentVersion = currentVersion,
                                 latestRelease = null
@@ -122,7 +140,7 @@ class UpdateViewModel(
                         }
                     } else {
                         _hasUpdateBadge.value = false
-                        if (!silent || _uiState.value is UpdateUiState.UpdateAvailable) {
+                        if (!silent || currentUi is UpdateUiState.UpdateAvailable) {
                             _uiState.value = UpdateUiState.UpToDate(
                                 currentVersion = currentVersion,
                                 latestRelease = release
@@ -147,7 +165,9 @@ class UpdateViewModel(
         release: ReleaseInfo,
         installWithShizukuWhenVerified: Boolean = false
     ) {
-        viewModelScope.launch {
+        if (downloadJob?.isActive == true) return
+        checkJob?.cancel()
+        downloadJob = viewModelScope.launch {
             _uiState.value = UpdateUiState.Downloading(
                 release = release,
                 downloadedBytes = 0L,
@@ -250,7 +270,8 @@ class UpdateViewModel(
         showAllWhenEmptyPrevious: Boolean = false,
         channel: UpdateChannel = UpdateChannel.STABLE
     ) {
-        viewModelScope.launch {
+        changelogJob?.cancel()
+        changelogJob = viewModelScope.launch {
             _changelogState.value = ChangelogUiState.Loading
             val result = repository.fetchChangelogEntries(
                 previousVersionName = previousVersionName,

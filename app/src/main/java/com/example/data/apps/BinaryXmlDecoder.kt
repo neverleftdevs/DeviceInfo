@@ -152,7 +152,7 @@ object BinaryXmlDecoder {
                         buf.position(offset + headerSize)
                         val nsIdx = buf.int
                         val nameIdx = buf.int
-                        /* attrStart = */ buf.short
+                        val attrStart = (buf.short.toInt() and 0xFFFF).coerceAtLeast(20)
                         val attrSize = (buf.short.toInt() and 0xFFFF).coerceAtLeast(20)
                         val attrCount = buf.short.toInt() and 0xFFFF
                         /* idIndex = */ buf.short
@@ -179,7 +179,7 @@ object BinaryXmlDecoder {
                         }
 
                         var attrNameValue: String? = null
-                        val attrBase = offset + headerSize + 20
+                        val attrBase = offset + headerSize + attrStart
                         for (i in 0 until attrCount) {
                             val aOffLong = attrBase.toLong() + i.toLong() * attrSize.toLong()
                             if (aOffLong + 20L > (offset + chunkSize).toLong()) break

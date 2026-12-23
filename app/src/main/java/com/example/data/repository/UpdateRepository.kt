@@ -322,7 +322,12 @@ class UpdateRepository internal constructor(
                 val matchedLine = text.lineSequence().firstOrNull {
                     it.contains(apkAsset.name, ignoreCase = true)
                 }
-                val hash = SHA256_REGEX.find(matchedLine ?: text)?.groupValues?.get(1)
+                val hash = if (matchedLine != null) {
+                    SHA256_REGEX.find(matchedLine)?.groupValues?.get(1)
+                } else {
+                    val allHashes = SHA256_REGEX.findAll(text).map { it.groupValues[1].lowercase() }.distinct().toList()
+                    allHashes.singleOrNull()
+                }
                 if (ApkSecurityVerifier.isValidSha256Hex(hash)) {
                     return ChecksumResolution(
                         sha256 = hash!!.lowercase(),
@@ -421,6 +426,7 @@ class UpdateRepository internal constructor(
                         var lastReportedBytes = 0L
                         var read = input.read(buffer)
                         while (read != -1) {
+                            currentCoroutineContext().ensureActive()
                             output.write(buffer, 0, read)
                             downloaded += read
                             val fraction = if (totalBytes > 0L) {

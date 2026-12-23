@@ -17,6 +17,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
@@ -93,6 +95,7 @@ class ApkDecompilerEngine(
                     BufferedOutputStream(workFile.outputStream(), COPY_BUFFER_BYTES).use { out ->
                         val buffer = ByteArray(COPY_BUFFER_BYTES)
                         while (true) {
+                            currentCoroutineContext().ensureActive()
                             val read = input.read(buffer)
                             if (read <= 0) break
                             out.write(buffer, 0, read)
@@ -387,20 +390,36 @@ class ApkDecompilerEngine(
                     // 2. Write decompile summary report
                     writeUniqueEntry("decompile-report.txt", buildExportSummary(result).toByteArray(Charsets.UTF_8))
 
-                    // 3. Copy & decode XML resources from APK (skipping duplicates / reserved names)
+                    // 3. Copy & decode XML resources from APK (stream binary entries to avoid OOM on large APKs)
+                    val copyBuffer = ByteArray(COPY_BUFFER_BYTES)
                     ZipFile(session.apkFile).use { zip ->
                         val entries = zip.entries()
                         while (entries.hasMoreElements()) {
+                            currentCoroutineContext().ensureActive()
                             val e = entries.nextElement()
                             if (e.isDirectory || e.name in writtenEntries) continue
-                            val data = zip.getInputStream(e).use { it.readBytes() }
-                            if (e.name.endsWith(".xml", ignoreCase = true) && BinaryXmlDecoder.isBinaryXml(data)) {
-                                writeUniqueEntry(
-                                    e.name,
-                                    BinaryXmlDecoder.decodeXml(data).toByteArray(Charsets.UTF_8)
-                                )
-                            } else {
-                                writeUniqueEntry(e.name, data)
+                            if (e.name.endsWith(".xml", ignoreCase = true)) {
+                                val data = zip.getInputStream(e).use { it.readBytes() }
+                                if (BinaryXmlDecoder.isBinaryXml(data)) {
+                                    writeUniqueEntry(
+                                        e.name,
+                                        BinaryXmlDecoder.decodeXml(data).toByteArray(Charsets.UTF_8)
+                                    )
+                                } else {
+                                    writeUniqueEntry(e.name, data)
+                                }
+                            } else if (writtenEntries.add(e.name)) {
+                                zos.putNextEntry(ZipEntry(e.name))
+                                zip.getInputStream(e).use { input ->
+                                    var read = input.read(copyBuffer)
+                                    while (read != -1) {
+                                        currentCoroutineContext().ensureActive()
+                                        zos.write(copyBuffer, 0, read)
+                                        read = input.read(copyBuffer)
+                                    }
+                                }
+                                zos.closeEntry()
+                                exportedEntries++
                             }
                         }
                     }
@@ -412,6 +431,7 @@ class ApkDecompilerEngine(
                         .take(MAX_EXPORT_CLASSES)
 
                     priorityClasses.forEach { cls ->
+                        currentCoroutineContext().ensureActive()
                         val dex = session.dexArchives[cls.dexFileName] ?: return@forEach
                         val relPath = cls.className.replace('.', '/')
                         val javaPath = "sources/java/$relPath.java"

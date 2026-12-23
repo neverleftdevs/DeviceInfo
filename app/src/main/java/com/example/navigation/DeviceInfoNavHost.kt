@@ -547,6 +547,9 @@ fun DeviceInfoApp(
 
     var handledOpenUpdatesCount by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(openUpdatesRequestCount) {
+        if (openUpdatesRequestCount < handledOpenUpdatesCount) {
+            handledOpenUpdatesCount = openUpdatesRequestCount
+        }
         if (openUpdatesRequestCount > handledOpenUpdatesCount) {
             handledOpenUpdatesCount = openUpdatesRequestCount
             isEditMode = false
@@ -1170,7 +1173,10 @@ fun DeviceInfoApp(
                             onSelectCopyMode = { settingsViewModel.setCopyMode(it) },
                             onSelectUpdateChannel = { newChannel ->
                                 settingsViewModel.setUpdateChannel(newChannel)
-                                if (autoCheckUpdates || updateNotificationsEnabled) {
+                                if (autoCheckUpdates ||
+                                    updateNotificationsEnabled ||
+                                    updateUiState is UpdateUiState.UpdateAvailable
+                                ) {
                                     updateViewModel.checkForUpdates(
                                         silent = true,
                                         autoInstallWithShizuku = autoInstallWithShizuku,
@@ -1195,7 +1201,7 @@ fun DeviceInfoApp(
                                         shizukuConnected = shizukuConnected,
                                         channel = updateChannel
                                     )
-                                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                } else {
                                     pendingNotificationEnableFromSettings = true
                                     settingsViewModel.markNotificationPermissionRequested()
                                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
