@@ -1,5 +1,7 @@
 package com.example.navigation
 
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -119,6 +121,8 @@ import com.example.R
 import com.example.data.apps.AppAnalyzerRepository
 import com.example.data.shizuku.LiveShizukuPrivilegeBridge
 import com.example.data.shizuku.ShizukuMonitor
+import com.example.data.update.UpdateCheckScheduler
+import com.example.data.update.UpdateNotificationManager
 import com.example.model.BatteryInfo
 import com.example.model.ConnectivityInfo
 import com.example.model.CopyMode
@@ -127,6 +131,8 @@ import com.example.model.DiagnosticsUiState
 import com.example.model.OverviewCustomizationConfig
 import com.example.model.ShizukuConnectionState
 import com.example.model.StorageInfo
+import com.example.model.UpdateChannel
+import com.example.model.UpdateUiState
 import com.example.report.DeviceReportNaming
 import com.example.report.PdfExportUiState
 import com.example.ui.components.DraggableHorizontalItemBox
@@ -229,7 +235,8 @@ fun DeviceInfoApp(
     updateViewModel: UpdateViewModel,
     appAnalyzerViewModel: AppAnalyzerViewModel? = null,
     speedTestViewModel: SpeedTestViewModel? = null,
-    enableAutoReleasePopup: Boolean = false
+    enableAutoReleasePopup: Boolean = false,
+    openUpdatesRequestCount: Int = 0
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -248,6 +255,18 @@ fun DeviceInfoApp(
     val copyMode by remember(settingsViewModel) {
         settingsViewModel.settings.map { it.copyMode }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = CopyMode.ALL)
+    val updateChannel by remember(settingsViewModel) {
+        settingsViewModel.settings.map { it.updateChannel }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = UpdateChannel.STABLE)
+    val updateNotificationsEnabled by remember(settingsViewModel) {
+        settingsViewModel.settings.map { it.updateNotificationsEnabled }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = true)
+    val lastNotifiedUpdateTag by remember(settingsViewModel) {
+        settingsViewModel.settings.map { it.lastNotifiedUpdateTag }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val hasRequestedNotificationPermission by remember(settingsViewModel) {
+        settingsViewModel.settings.map { it.hasRequestedNotificationPermission }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false)
     val shizukuConnected by remember(deviceInfoViewModel) {
         deviceInfoViewModel.uiState
             .map { state ->
@@ -257,6 +276,7 @@ fun DeviceInfoApp(
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
     val hasUpdateBadge by updateViewModel.hasUpdateBadge.collectAsStateWithLifecycle()
+    val updateUiState by updateViewModel.uiState.collectAsStateWithLifecycle()
     val hasLoadedSettings by settingsViewModel.hasLoadedSettings.collectAsStateWithLifecycle()
     val lastSeenVersion by remember(settingsViewModel) {
         settingsViewModel.settings
@@ -298,7 +318,8 @@ fun DeviceInfoApp(
                 updateViewModel.loadChangelog(
                     previousVersionName = prevName,
                     currentVersionName = currentVersionName,
-                    showAllWhenEmptyPrevious = false
+                    showAllWhenEmptyPrevious = false,
+                    channel = updateChannel
                 )
             }
         }
@@ -385,13 +406,54 @@ fun DeviceInfoApp(
         }
     }
 
-    // Track foreground state for periodic polling and re-check Shizuku on resume.
+    var hasNotificationPermission by remember {
+        mutableStateOf(UpdateNotificationManager.hasNotificationPermission(context))
+    }
+    var pendingNotificationEnableFromSettings by rememberSaveable { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasNotificationPermission = granted || UpdateNotificationManager.hasNotificationPermission(context)
+        if (pendingNotificationEnableFromSettings) {
+            pendingNotificationEnableFromSettings = false
+            if (hasNotificationPermission) {
+                settingsViewModel.setUpdateNotificationsEnabled(true)
+                UpdateCheckScheduler.syncSchedule(context, true)
+                updateViewModel.checkForUpdates(
+                    silent = true,
+                    autoInstallWithShizuku = autoInstallWithShizuku,
+                    shizukuConnected = shizukuConnected,
+                    channel = updateChannel
+                )
+            } else {
+                settingsViewModel.setUpdateNotificationsEnabled(false)
+                UpdateCheckScheduler.syncSchedule(context, false)
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(
+                        context.getString(R.string.settings_update_notifications_perm_denied)
+                    )
+                }
+            }
+        } else {
+            UpdateCheckScheduler.syncSchedule(
+                context = context,
+                enabled = updateNotificationsEnabled && hasNotificationPermission
+            )
+        }
+    }
+
+    // Track foreground state for periodic polling and re-check Shizuku & notification permission on resume.
     DisposableEffect(lifecycleOwner, deviceInfoViewModel) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> deviceInfoViewModel.setForegroundActive(true)
                 Lifecycle.Event.ON_STOP -> deviceInfoViewModel.setForegroundActive(false)
-                Lifecycle.Event.ON_RESUME -> deviceInfoViewModel.onAppResumed()
+                Lifecycle.Event.ON_RESUME -> {
+                    deviceInfoViewModel.onAppResumed()
+                    hasNotificationPermission = UpdateNotificationManager.hasNotificationPermission(context)
+                }
                 else -> Unit
             }
         }
@@ -399,13 +461,99 @@ fun DeviceInfoApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    // One-time post-splash runtime POST_NOTIFICATIONS request on Android 13+ when update alerts are enabled.
+    LaunchedEffect(
+        enableAutoReleasePopup,
+        hasLoadedSettings,
+        updateNotificationsEnabled,
+        hasRequestedNotificationPermission,
+        hasNotificationPermission
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            enableAutoReleasePopup &&
+            hasLoadedSettings &&
+            updateNotificationsEnabled &&
+            !hasRequestedNotificationPermission &&
+            !hasNotificationPermission
+        ) {
+            settingsViewModel.markNotificationPermissionRequested()
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // Keep periodic background update check JobScheduler synced with user preference & permission.
+    LaunchedEffect(hasLoadedSettings, updateNotificationsEnabled, hasNotificationPermission) {
+        if (hasLoadedSettings) {
+            UpdateCheckScheduler.syncSchedule(
+                context = context,
+                enabled = updateNotificationsEnabled && hasNotificationPermission
+            )
+        }
+    }
+
     // Non-intrusive startup update check (and optional Shizuku auto-install) if enabled in Settings
-    LaunchedEffect(autoCheckUpdates, autoInstallWithShizuku, shizukuConnected) {
-        updateViewModel.checkOnStartupIfEnabled(
-            autoCheckEnabled = autoCheckUpdates,
-            autoInstallWithShizuku = autoInstallWithShizuku,
-            shizukuConnected = shizukuConnected
-        )
+    LaunchedEffect(hasLoadedSettings, autoCheckUpdates, autoInstallWithShizuku, shizukuConnected, updateChannel) {
+        if (hasLoadedSettings) {
+            updateViewModel.checkOnStartupIfEnabled(
+                autoCheckEnabled = autoCheckUpdates,
+                autoInstallWithShizuku = autoInstallWithShizuku,
+                shizukuConnected = shizukuConnected,
+                channel = updateChannel
+            )
+        }
+    }
+
+    // Check once on launch for update notifications when enabled & permitted, even if autoCheckUpdates is off.
+    LaunchedEffect(hasLoadedSettings, updateNotificationsEnabled, hasNotificationPermission, updateChannel) {
+        if (hasLoadedSettings && updateNotificationsEnabled && hasNotificationPermission) {
+            updateViewModel.checkForNotificationUpdateOnce(
+                channel = updateChannel,
+                notificationsEnabled = true
+            )
+        }
+    }
+
+    // Emit an Android notification whenever an update matching the selected channel is found.
+    LaunchedEffect(
+        hasLoadedSettings,
+        updateUiState,
+        updateChannel,
+        updateNotificationsEnabled,
+        lastNotifiedUpdateTag,
+        hasNotificationPermission,
+        currentRoute
+    ) {
+        val available = updateUiState as? UpdateUiState.UpdateAvailable ?: return@LaunchedEffect
+        if (!hasLoadedSettings || !hasNotificationPermission || currentRoute == DeviceInfoRoutes.UPDATES) {
+            return@LaunchedEffect
+        }
+        if (UpdateNotificationManager.shouldNotifyForRelease(
+                release = available.release,
+                currentVersionName = currentVersionName,
+                channel = updateChannel,
+                notificationsEnabled = updateNotificationsEnabled,
+                lastNotifiedTag = lastNotifiedUpdateTag
+            )
+        ) {
+            if (UpdateNotificationManager.notifyUpdateAvailable(context, available.release)) {
+                settingsViewModel.markUpdateNotified(available.release.tagName)
+            }
+        }
+    }
+
+    var isEditMode by rememberSaveable { mutableStateOf(false) }
+
+    var handledOpenUpdatesCount by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(openUpdatesRequestCount) {
+        if (openUpdatesRequestCount > handledOpenUpdatesCount) {
+            handledOpenUpdatesCount = openUpdatesRequestCount
+            isEditMode = false
+            if (navController.currentDestination?.route != DeviceInfoRoutes.UPDATES) {
+                navController.navigate(DeviceInfoRoutes.UPDATES) {
+                    launchSingleTop = true
+                }
+            }
+        }
     }
 
     // If an update is already available when Shizuku connects or auto-install is toggled on, trigger auto-install
@@ -441,8 +589,6 @@ fun DeviceInfoApp(
     val activeMainDestination = orderedDestinations.firstOrNull { it.route == currentRoute }
     val showPrimaryChrome = activeMainDestination != null
     val useNavigationRail = widthSizeClass != WindowWidthSizeClass.Compact
-
-    var isEditMode by rememberSaveable { mutableStateOf(false) }
 
     BackHandler(enabled = showPrimaryChrome && isEditMode) {
         isEditMode = false
@@ -1016,12 +1162,46 @@ fun DeviceInfoApp(
                             isShizukuConnected = shizukuConnected,
                             onToggleAutoInstallShizuku = { settingsViewModel.setAutoInstallUpdatesWithShizuku(it) },
                             onSelectCopyMode = { settingsViewModel.setCopyMode(it) },
+                            onSelectUpdateChannel = { newChannel ->
+                                settingsViewModel.setUpdateChannel(newChannel)
+                                if (autoCheckUpdates || updateNotificationsEnabled) {
+                                    updateViewModel.checkForUpdates(
+                                        silent = true,
+                                        autoInstallWithShizuku = autoInstallWithShizuku,
+                                        shizukuConnected = shizukuConnected,
+                                        channel = newChannel
+                                    )
+                                }
+                            },
+                            hasNotificationPermission = hasNotificationPermission,
+                            onToggleUpdateNotifications = { enabled ->
+                                if (!enabled) {
+                                    pendingNotificationEnableFromSettings = false
+                                    settingsViewModel.setUpdateNotificationsEnabled(false)
+                                    UpdateCheckScheduler.syncSchedule(context, false)
+                                } else if (UpdateNotificationManager.hasNotificationPermission(context)) {
+                                    hasNotificationPermission = true
+                                    settingsViewModel.setUpdateNotificationsEnabled(true)
+                                    UpdateCheckScheduler.syncSchedule(context, true)
+                                    updateViewModel.checkForUpdates(
+                                        silent = true,
+                                        autoInstallWithShizuku = autoInstallWithShizuku,
+                                        shizukuConnected = shizukuConnected,
+                                        channel = updateChannel
+                                    )
+                                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    pendingNotificationEnableFromSettings = true
+                                    settingsViewModel.markNotificationPermissionRequested()
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
                             onOpenChangelog = {
                                 showManualChangelogDialog = true
                                 updateViewModel.loadChangelog(
                                     previousVersionName = null,
                                     currentVersionName = currentVersionName,
-                                    showAllWhenEmptyPrevious = true
+                                    showAllWhenEmptyPrevious = true,
+                                    channel = updateChannel
                                 )
                             },
                             onOpenSupport = { showManualSupportDialog = true }
@@ -1036,7 +1216,8 @@ fun DeviceInfoApp(
                                 updateViewModel.checkForUpdates(
                                     silent = false,
                                     autoInstallWithShizuku = autoInstallWithShizuku,
-                                    shizukuConnected = shizukuConnected
+                                    shizukuConnected = shizukuConnected,
+                                    channel = updateChannel
                                 )
                             },
                             onDownloadAndVerify = { release ->
@@ -1050,6 +1231,16 @@ fun DeviceInfoApp(
                             shizukuConnected = shizukuConnected,
                             onInstallViaShizuku = { release, apkPath ->
                                 updateViewModel.installVerifiedApkViaShizuku(release, apkPath)
+                            },
+                            updateChannel = updateChannel,
+                            onSelectUpdateChannel = { newChannel ->
+                                settingsViewModel.setUpdateChannel(newChannel)
+                                updateViewModel.checkForUpdates(
+                                    silent = false,
+                                    autoInstallWithShizuku = autoInstallWithShizuku,
+                                    shizukuConnected = shizukuConnected,
+                                    channel = newChannel
+                                )
                             }
                         )
                     }
@@ -1064,7 +1255,8 @@ fun DeviceInfoApp(
                                 updateViewModel.loadChangelog(
                                     previousVersionName = null,
                                     currentVersionName = currentVersionName,
-                                    showAllWhenEmptyPrevious = true
+                                    showAllWhenEmptyPrevious = true,
+                                    channel = updateChannel
                                 )
                             },
                             onOpenSupport = { showManualSupportDialog = true }
@@ -1113,7 +1305,8 @@ fun DeviceInfoApp(
                     updateViewModel.loadChangelog(
                         previousVersionName = releaseFlowPreviousVersion,
                         currentVersionName = currentVersionName,
-                        showAllWhenEmptyPrevious = false
+                        showAllWhenEmptyPrevious = false,
+                        channel = updateChannel
                     )
                 },
                 onPrimaryAction = {
@@ -1157,7 +1350,8 @@ fun DeviceInfoApp(
                 updateViewModel.loadChangelog(
                     previousVersionName = null,
                     currentVersionName = currentVersionName,
-                    showAllWhenEmptyPrevious = true
+                    showAllWhenEmptyPrevious = true,
+                    channel = updateChannel
                 )
             },
             onPrimaryAction = { showManualChangelogDialog = false },

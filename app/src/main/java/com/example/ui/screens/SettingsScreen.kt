@@ -74,6 +74,7 @@ import com.example.model.AppSettings
 import com.example.model.CopyMode
 import com.example.model.StatusTone
 import com.example.model.ThemeMode
+import com.example.model.UpdateChannel
 import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
@@ -104,6 +105,9 @@ fun SettingsScreen(
     isShizukuConnected: Boolean = false,
     onToggleAutoInstallShizuku: (Boolean) -> Unit = {},
     onSelectCopyMode: (CopyMode) -> Unit = {},
+    onSelectUpdateChannel: (UpdateChannel) -> Unit = {},
+    hasNotificationPermission: Boolean = true,
+    onToggleUpdateNotifications: (Boolean) -> Unit = {},
     onOpenChangelog: () -> Unit = {},
     onOpenSupport: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -367,6 +371,65 @@ fun SettingsScreen(
                         thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                     )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_update_channel),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        val stableChannelLabel = stringResource(R.string.settings_update_channel_stable)
+                        val prereleaseChannelLabel = stringResource(R.string.settings_update_channel_prerelease)
+                        val channelOptions = remember(stableChannelLabel, prereleaseChannelLabel) {
+                            listOf(
+                                UpdateChannel.STABLE to stableChannelLabel,
+                                UpdateChannel.PRERELEASE to prereleaseChannelLabel
+                            )
+                        }
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            channelOptions.forEachIndexed { idx, (channel, label) ->
+                                SegmentedButton(
+                                    selected = settings.updateChannel == channel,
+                                    onClick = { onSelectUpdateChannel(channel) },
+                                    shape = SegmentedButtonDefaults.itemShape(idx, channelOptions.size),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("update_channel_option_${channel.name.lowercase()}")
+                                ) {
+                                    Text(
+                                        text = label,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                        ) {
+                            Text(
+                                text = when (settings.updateChannel) {
+                                    UpdateChannel.STABLE -> stringResource(R.string.settings_update_channel_stable_desc)
+                                    UpdateChannel.PRERELEASE -> stringResource(R.string.settings_update_channel_prerelease_desc)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -394,6 +457,44 @@ fun SettingsScreen(
                             checked = settings.autoCheckUpdates,
                             onCheckedChange = onToggleAutoCheckUpdates,
                             modifier = Modifier.testTag("auto_check_updates_switch")
+                        )
+                    }
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_update_notifications),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = when {
+                                    !hasNotificationPermission -> stringResource(R.string.settings_update_notifications_perm_needed)
+                                    !settings.updateNotificationsEnabled -> stringResource(R.string.settings_update_notifications_desc_off)
+                                    settings.updateChannel == UpdateChannel.PRERELEASE -> stringResource(R.string.settings_update_notifications_desc_prerelease)
+                                    else -> stringResource(R.string.settings_update_notifications_desc_stable)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = settings.updateNotificationsEnabled && hasNotificationPermission,
+                            onCheckedChange = onToggleUpdateNotifications,
+                            modifier = Modifier.testTag("update_notifications_switch")
                         )
                     }
                     HorizontalDivider(

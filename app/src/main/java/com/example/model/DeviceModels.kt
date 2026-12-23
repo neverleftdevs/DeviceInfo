@@ -15,6 +15,11 @@ enum class CopyMode {
     NONE
 }
 
+enum class UpdateChannel {
+    STABLE,
+    PRERELEASE
+}
+
 enum class OverviewSectionId(val label: String, val description: String) {
     HERO("Device Identity", "Model banner, Android version & security patch"),
     TELEMETRY("Live Telemetry", "Circular live usage gauges"),
@@ -202,6 +207,10 @@ data class AppSettings(
     val autoCheckUpdates: Boolean = false,
     val autoInstallUpdatesWithShizuku: Boolean = false,
     val copyMode: CopyMode = CopyMode.ALL,
+    val updateChannel: UpdateChannel = UpdateChannel.STABLE,
+    val updateNotificationsEnabled: Boolean = true,
+    val lastNotifiedUpdateTag: String? = null,
+    val hasRequestedNotificationPermission: Boolean = false,
     val lastSeenVersionCode: Long = 0L,
     val lastSeenVersionName: String? = null,
     val overviewCustomization: OverviewCustomizationConfig = OverviewCustomizationConfig()

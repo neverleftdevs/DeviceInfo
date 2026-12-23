@@ -19,6 +19,12 @@ import com.example.data.shizuku.LiveShizukuPrivilegeBridge
 import com.example.data.shizuku.ShizukuMonitor
 import com.example.data.storage.StorageInfoCollector
 import com.example.data.system.SystemInfoCollector
+import com.example.data.update.UpdateCheckScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class DeviceInfoContainer(application: Application) {
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(application) }
@@ -51,8 +57,16 @@ class DeviceInfoApplication : Application() {
     lateinit var container: DeviceInfoContainer
         private set
 
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onCreate() {
         super.onCreate()
         container = DeviceInfoContainer(this)
+        appScope.launch {
+            runCatching {
+                val enabled = container.settingsRepository.settingsFlow.first().updateNotificationsEnabled
+                UpdateCheckScheduler.syncSchedule(this@DeviceInfoApplication, enabled)
+            }
+        }
     }
 }

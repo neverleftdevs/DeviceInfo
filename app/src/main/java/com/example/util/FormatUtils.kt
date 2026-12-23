@@ -217,10 +217,13 @@ object VersionComparator {
 
     /**
      * Returns > 0 if [remote] is newer than [local], 0 if equal, < 0 if older.
+     * Supports SemVer pre-release tags such as `1.2.2-beta.1` < `1.2.2-rc.1` < `1.2.2`.
      */
     fun compare(remote: String, local: String): Int {
-        val remoteCore = normalize(remote).substringBefore('-')
-        val localCore = normalize(local).substringBefore('-')
+        val remoteNorm = normalize(remote)
+        val localNorm = normalize(local)
+        val remoteCore = remoteNorm.substringBefore('-').substringBefore('+')
+        val localCore = localNorm.substringBefore('-').substringBefore('+')
         val rParts = remoteCore.split('.').map { it.toIntOrNull() ?: 0 }
         val lParts = localCore.split('.').map { it.toIntOrNull() ?: 0 }
         val maxLen = maxOf(rParts.size, lParts.size)
@@ -229,6 +232,29 @@ object VersionComparator {
             val l = lParts.getOrElse(i) { 0 }
             if (r != l) return r.compareTo(l)
         }
-        return 0
+
+        val remotePre = remoteNorm.substringBefore('+').substringAfter('-', missingDelimiterValue = "")
+        val localPre = localNorm.substringBefore('+').substringAfter('-', missingDelimiterValue = "")
+        if (remotePre.isEmpty() && localPre.isEmpty()) return 0
+        if (remotePre.isEmpty()) return 1 // Stable is newer than pre-release of same core version
+        if (localPre.isEmpty()) return -1
+
+        val rPreParts = remotePre.split('.')
+        val lPreParts = localPre.split('.')
+        val minPre = minOf(rPreParts.size, lPreParts.size)
+        for (i in 0 until minPre) {
+            val rToken = rPreParts[i]
+            val lToken = lPreParts[i]
+            val rNum = rToken.toIntOrNull()
+            val lNum = lToken.toIntOrNull()
+            val cmp = when {
+                rNum != null && lNum != null -> rNum.compareTo(lNum)
+                rNum != null -> -1 // Numeric identifiers have lower precedence than non-numeric
+                lNum != null -> 1
+                else -> rToken.compareTo(lToken, ignoreCase = true)
+            }
+            if (cmp != 0) return cmp
+        }
+        return rPreParts.size.compareTo(lPreParts.size)
     }
 }

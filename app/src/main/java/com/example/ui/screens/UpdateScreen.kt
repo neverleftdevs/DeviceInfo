@@ -39,19 +39,25 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -63,6 +69,7 @@ import com.example.data.update.ApkInstaller
 import com.example.model.ReleaseInfo
 import com.example.model.SpecRow
 import com.example.model.StatusTone
+import com.example.model.UpdateChannel
 import com.example.model.UpdateUiState
 import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.NoticeBanner
@@ -86,6 +93,8 @@ fun UpdateScreen(
     onBack: () -> Unit,
     shizukuConnected: Boolean = false,
     onInstallViaShizuku: (ReleaseInfo, String) -> Unit = { _, _ -> },
+    updateChannel: UpdateChannel = UpdateChannel.STABLE,
+    onSelectUpdateChannel: ((UpdateChannel) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -189,9 +198,45 @@ fun UpdateScreen(
                         showDivider = true
                     )
                     SpecRowItem(
-                        row = SpecRow("Release Channel", "Stable releases only"),
-                        showDivider = false
+                        row = SpecRow(
+                            label = "Release Channel",
+                            value = if (updateChannel == UpdateChannel.PRERELEASE) {
+                                "Pre-release & Stable"
+                            } else {
+                                "Stable releases only"
+                            }
+                        ),
+                        showDivider = onSelectUpdateChannel != null
                     )
+                    if (onSelectUpdateChannel != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val stableLabel = stringResource(R.string.settings_update_channel_stable)
+                        val prereleaseLabel = stringResource(R.string.settings_update_channel_prerelease)
+                        val channelOptions = remember(stableLabel, prereleaseLabel) {
+                            listOf(
+                                UpdateChannel.STABLE to stableLabel,
+                                UpdateChannel.PRERELEASE to prereleaseLabel
+                            )
+                        }
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            channelOptions.forEachIndexed { idx, (channel, label) ->
+                                SegmentedButton(
+                                    selected = updateChannel == channel,
+                                    onClick = { onSelectUpdateChannel(channel) },
+                                    shape = SegmentedButtonDefaults.itemShape(idx, channelOptions.size),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("updates_channel_option_${channel.name.lowercase()}")
+                                ) {
+                                    Text(
+                                        text = label,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -231,7 +276,11 @@ fun UpdateScreen(
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     Text(
-                                        text = "Querying neverleftdevs/DeviceInfo for the latest stable release",
+                                        text = if (updateChannel == UpdateChannel.PRERELEASE) {
+                                            "Querying neverleftdevs/DeviceInfo for the latest pre-release or stable build"
+                                        } else {
+                                            "Querying neverleftdevs/DeviceInfo for the latest stable release"
+                                        },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -251,9 +300,11 @@ fun UpdateScreen(
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
                                 text = if (currentState.latestRelease != null) {
-                                    "You are running the latest stable release (v${currentState.latestRelease.versionName}, published ${FormatUtils.formatIsoDate(currentState.latestRelease.publishedAt)})."
+                                    val kind = if (currentState.latestRelease.isPrerelease) "pre-release" else "stable release"
+                                    "You are running the latest $kind (v${currentState.latestRelease.versionName}, published ${FormatUtils.formatIsoDate(currentState.latestRelease.publishedAt)})."
                                 } else {
-                                    "No newer stable GitHub release is available for neverleftdevs/DeviceInfo."
+                                    val kind = if (updateChannel == UpdateChannel.PRERELEASE) "pre-release or stable" else "stable"
+                                    "No newer $kind GitHub release is available for neverleftdevs/DeviceInfo."
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -577,11 +628,17 @@ fun UpdateScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "• Fetches only stable, non-prerelease builds from github.com/neverleftdevs/DeviceInfo.\n" +
-                            "• Downloads exclusively over HTTPS from official GitHub release hosts.\n" +
-                            "• Validates published SHA-256 checksum before offering installation.\n" +
-                            "• Verifies APK signing certificate matches the installed Bonnet signature.\n" +
-                            "• Never installs updates silently; always requires explicit Android user confirmation.",
+                        text = buildString {
+                            if (updateChannel == UpdateChannel.PRERELEASE) {
+                                append("• Fetches latest pre-release and stable builds from github.com/neverleftdevs/DeviceInfo.\n")
+                            } else {
+                                append("• Fetches only stable, non-prerelease builds from github.com/neverleftdevs/DeviceInfo.\n")
+                            }
+                            append("• Downloads exclusively over HTTPS from official GitHub release hosts.\n")
+                            append("• Validates published SHA-256 checksum before offering installation.\n")
+                            append("• Verifies APK signing certificate matches the installed Bonnet signature.\n")
+                            append("• Never installs updates silently; always requires explicit Android user confirmation.")
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -603,7 +660,21 @@ private fun ReleaseDetailsCard(
             title = release.releaseName,
             subtitle = "v${release.versionName} · Published ${FormatUtils.formatIsoDate(release.publishedAt)}",
             icon = Icons.Outlined.SystemUpdate,
-            trailing = { StatusPill(badgeText, badgeTone) }
+            trailing = {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (release.isPrerelease) {
+                        StatusPill(
+                            text = "Pre-release",
+                            tone = StatusTone.WARNING,
+                            modifier = Modifier.testTag("updates_prerelease_badge")
+                        )
+                    }
+                    StatusPill(badgeText, badgeTone)
+                }
+            }
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(

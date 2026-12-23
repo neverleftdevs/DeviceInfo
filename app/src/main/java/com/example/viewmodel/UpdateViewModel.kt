@@ -10,6 +10,7 @@ import com.example.data.shizuku.ShizukuPrivilegeBridge
 import com.example.data.update.ApkInstaller
 import com.example.model.ChangelogUiState
 import com.example.model.ReleaseInfo
+import com.example.model.UpdateChannel
 import com.example.model.UpdateUiState
 import com.example.util.VersionComparator
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,19 +34,35 @@ class UpdateViewModel(
     val changelogState: StateFlow<ChangelogUiState> = _changelogState.asStateFlow()
 
     private var hasCheckedOnStartup = false
+    private var hasCheckedNotificationOnStartup = false
     private var hasAutoInstalledTag: String? = null
 
     fun checkOnStartupIfEnabled(
         autoCheckEnabled: Boolean,
         autoInstallWithShizuku: Boolean = false,
-        shizukuConnected: Boolean = false
+        shizukuConnected: Boolean = false,
+        channel: UpdateChannel = UpdateChannel.STABLE
     ) {
         if (!autoCheckEnabled || hasCheckedOnStartup) return
         hasCheckedOnStartup = true
+        hasCheckedNotificationOnStartup = true
         checkForUpdates(
             silent = true,
             autoInstallWithShizuku = autoInstallWithShizuku,
-            shizukuConnected = shizukuConnected
+            shizukuConnected = shizukuConnected,
+            channel = channel
+        )
+    }
+
+    fun checkForNotificationUpdateOnce(
+        channel: UpdateChannel,
+        notificationsEnabled: Boolean
+    ) {
+        if (!notificationsEnabled || hasCheckedNotificationOnStartup || hasCheckedOnStartup) return
+        hasCheckedNotificationOnStartup = true
+        checkForUpdates(
+            silent = true,
+            channel = channel
         )
     }
 
@@ -68,19 +85,20 @@ class UpdateViewModel(
     fun checkForUpdates(
         silent: Boolean = false,
         autoInstallWithShizuku: Boolean = false,
-        shizukuConnected: Boolean = false
+        shizukuConnected: Boolean = false,
+        channel: UpdateChannel = UpdateChannel.STABLE
     ) {
         viewModelScope.launch {
             if (!silent) {
                 _uiState.value = UpdateUiState.Checking
             }
             val currentVersion = BuildConfig.VERSION_NAME
-            val result = repository.fetchLatestStableRelease()
+            val result = repository.fetchLatestRelease(channel)
             result.fold(
                 onSuccess = { release ->
                     if (release == null) {
                         _hasUpdateBadge.value = false
-                        if (!silent) {
+                        if (!silent || _uiState.value is UpdateUiState.UpdateAvailable) {
                             _uiState.value = UpdateUiState.UpToDate(
                                 currentVersion = currentVersion,
                                 latestRelease = null
@@ -104,7 +122,7 @@ class UpdateViewModel(
                         }
                     } else {
                         _hasUpdateBadge.value = false
-                        if (!silent) {
+                        if (!silent || _uiState.value is UpdateUiState.UpdateAvailable) {
                             _uiState.value = UpdateUiState.UpToDate(
                                 currentVersion = currentVersion,
                                 latestRelease = release
@@ -229,14 +247,16 @@ class UpdateViewModel(
     fun loadChangelog(
         previousVersionName: String? = null,
         currentVersionName: String = BuildConfig.VERSION_NAME,
-        showAllWhenEmptyPrevious: Boolean = false
+        showAllWhenEmptyPrevious: Boolean = false,
+        channel: UpdateChannel = UpdateChannel.STABLE
     ) {
         viewModelScope.launch {
             _changelogState.value = ChangelogUiState.Loading
             val result = repository.fetchChangelogEntries(
                 previousVersionName = previousVersionName,
                 currentVersionName = currentVersionName,
-                showAllWhenEmptyPrevious = showAllWhenEmptyPrevious
+                showAllWhenEmptyPrevious = showAllWhenEmptyPrevious,
+                channel = channel
             )
             result.fold(
                 onSuccess = { entries ->

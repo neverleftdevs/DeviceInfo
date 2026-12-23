@@ -15,6 +15,9 @@
     <!-- Required for launching the system uninstall confirmation dialog from Apps Analyzer -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
+    <!-- Optional runtime permission (Android 13+) for alerting user when a new Bonnet update is released -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Scoped package visibility queries (compliant with Play Policy; avoids QUERY_ALL_PACKAGES) -->
     <queries>
         <intent>
@@ -61,12 +64,18 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.DeviceInfo.Starting">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".data.update.UpdateCheckJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Required by official Shizuku API (dev.rikka.shizuku:provider) to receive the
              privileged binder from Shizuku server / forks and auto-initialize Sui -->

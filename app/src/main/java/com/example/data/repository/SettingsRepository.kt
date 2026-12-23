@@ -14,6 +14,7 @@ import com.example.model.OverviewCustomizationConfig
 import com.example.model.OverviewGaugeId
 import com.example.model.OverviewSectionId
 import com.example.model.ThemeMode
+import com.example.model.UpdateChannel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -29,6 +30,10 @@ class SettingsRepository(private val context: Context) {
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val AUTO_INSTALL_SHIZUKU = booleanPreferencesKey("auto_install_updates_shizuku")
         val COPY_MODE = stringPreferencesKey("copy_mode")
+        val UPDATE_CHANNEL = stringPreferencesKey("update_channel")
+        val UPDATE_NOTIFICATIONS_ENABLED = booleanPreferencesKey("update_notifications_enabled")
+        val LAST_NOTIFIED_UPDATE_TAG = stringPreferencesKey("last_notified_update_tag")
+        val HAS_REQUESTED_NOTIFICATION_PERMISSION = booleanPreferencesKey("has_requested_notification_permission")
         val LAST_SEEN_VERSION_CODE = longPreferencesKey("last_seen_version_code")
         val LAST_SEEN_VERSION_NAME = stringPreferencesKey("last_seen_version_name")
         val OVERVIEW_SECTION_ORDER = stringPreferencesKey("overview_section_order")
@@ -47,6 +52,9 @@ class SettingsRepository(private val context: Context) {
         val themeMode = runCatching { ThemeMode.valueOf(themeName) }.getOrDefault(ThemeMode.SYSTEM)
         val copyModeName = prefs[Keys.COPY_MODE] ?: CopyMode.ALL.name
         val copyMode = runCatching { CopyMode.valueOf(copyModeName) }.getOrDefault(CopyMode.ALL)
+        val updateChannelName = prefs[Keys.UPDATE_CHANNEL] ?: UpdateChannel.STABLE.name
+        val updateChannel = runCatching { UpdateChannel.valueOf(updateChannelName) }
+            .getOrDefault(UpdateChannel.STABLE)
 
         val defaultCustomization = OverviewCustomizationConfig()
         val parsedOrder = prefs[Keys.OVERVIEW_SECTION_ORDER]
@@ -86,6 +94,10 @@ class SettingsRepository(private val context: Context) {
             autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: false,
             autoInstallUpdatesWithShizuku = prefs[Keys.AUTO_INSTALL_SHIZUKU] ?: false,
             copyMode = copyMode,
+            updateChannel = updateChannel,
+            updateNotificationsEnabled = prefs[Keys.UPDATE_NOTIFICATIONS_ENABLED] ?: true,
+            lastNotifiedUpdateTag = prefs[Keys.LAST_NOTIFIED_UPDATE_TAG]?.takeIf { it.isNotBlank() },
+            hasRequestedNotificationPermission = prefs[Keys.HAS_REQUESTED_NOTIFICATION_PERMISSION] ?: false,
             lastSeenVersionCode = prefs[Keys.LAST_SEEN_VERSION_CODE] ?: 0L,
             lastSeenVersionName = prefs[Keys.LAST_SEEN_VERSION_NAME]?.takeIf { it.isNotBlank() },
             overviewCustomization = OverviewCustomizationConfig(
@@ -120,6 +132,22 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setCopyMode(mode: CopyMode) {
         context.settingsDataStore.edit { it[Keys.COPY_MODE] = mode.name }
+    }
+
+    suspend fun setUpdateChannel(channel: UpdateChannel) {
+        context.settingsDataStore.edit { it[Keys.UPDATE_CHANNEL] = channel.name }
+    }
+
+    suspend fun setUpdateNotificationsEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.UPDATE_NOTIFICATIONS_ENABLED] = enabled }
+    }
+
+    suspend fun markUpdateNotified(tagName: String) {
+        context.settingsDataStore.edit { it[Keys.LAST_NOTIFIED_UPDATE_TAG] = tagName.trim() }
+    }
+
+    suspend fun markNotificationPermissionRequested() {
+        context.settingsDataStore.edit { it[Keys.HAS_REQUESTED_NOTIFICATION_PERMISSION] = true }
     }
 
     suspend fun markVersionSeen(versionCode: Long, versionName: String) {

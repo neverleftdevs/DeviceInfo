@@ -44,10 +44,21 @@
     <string name="settings_check_updates">Check for updates</string>
     <string name="settings_check_updates_desc">Query official GitHub Releases for neverleftdevs/DeviceInfo</string>
     <string name="settings_auto_check_updates">Check on startup</string>
-    <string name="settings_auto_check_updates_desc">Non-intrusively check for stable releases in the background when app starts</string>
+    <string name="settings_auto_check_updates_desc">Non-intrusively check the selected release channel in the background when app starts</string>
+    <string name="settings_update_channel">Update channel</string>
+    <string name="settings_update_channel_stable">Stable</string>
+    <string name="settings_update_channel_prerelease">Pre-release</string>
+    <string name="settings_update_channel_stable_desc">Only verified production GitHub releases (recommended)</string>
+    <string name="settings_update_channel_prerelease_desc">Includes beta, RC, and pre-release GitHub builds along with stable releases</string>
     <string name="settings_auto_install_shizuku">Auto-install updates via Shizuku</string>
     <string name="settings_auto_install_shizuku_desc">Automatically download, verify SHA-256 &amp; certificate, and install Bonnet updates when Shizuku is connected</string>
     <string name="settings_auto_install_shizuku_inactive">Requires Shizuku connected (verified SHA-256 &amp; signature before install)</string>
+    <string name="settings_update_notifications">Update notifications</string>
+    <string name="settings_update_notifications_desc_stable">Notify when a new stable release is available</string>
+    <string name="settings_update_notifications_desc_prerelease">Notify when a new pre-release or stable update is available</string>
+    <string name="settings_update_notifications_desc_off">Off · Check manually or enable startup checks</string>
+    <string name="settings_update_notifications_perm_needed">Notification permission required to alert you when an update is released</string>
+    <string name="settings_update_notifications_perm_denied">Allow notifications in Android settings to receive Bonnet update alerts.</string>
     <string name="settings_info_section">Information &amp; Privacy</string>
     <string name="settings_about">About Bonnet</string>
     <string name="settings_about_desc">Developer identity, installed version, GitHub &amp; Instagram links</string>
@@ -68,6 +79,12 @@
     <!-- Updates -->
     <string name="update_source_label">Official GitHub Releases (neverleftdevs/DeviceInfo)</string>
     <string name="update_install_permission_needed">Allow installing updates from Bonnet in Android settings to proceed with system-verified installation.</string>
+    <string name="notification_channel_updates_name">App Updates</string>
+    <string name="notification_channel_updates_desc">Notifies you when a new Bonnet update is released on your selected update channel</string>
+    <string name="notification_update_title_stable">Bonnet v%1$s is available</string>
+    <string name="notification_update_title_prerelease">Bonnet v%1$s pre-release is available</string>
+    <string name="notification_update_body_stable">Update Bonnet now to enjoy the latest features and improvements seamlessly.</string>
+    <string name="notification_update_body_prerelease">A new pre-release is out. Update Bonnet to enjoy the latest improvements seamlessly.</string>
 
     <!-- PDF Report Export -->
     <string name="export_report_title">Export Device Report (PDF)</string>

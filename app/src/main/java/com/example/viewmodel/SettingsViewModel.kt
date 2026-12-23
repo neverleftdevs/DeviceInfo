@@ -8,6 +8,7 @@ import com.example.model.AppSettings
 import com.example.model.CopyMode
 import com.example.model.OverviewCustomizationConfig
 import com.example.model.ThemeMode
+import com.example.model.UpdateChannel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -69,6 +70,22 @@ class SettingsViewModel(
 
     fun setCopyMode(mode: CopyMode) {
         viewModelScope.launch { repository.setCopyMode(mode) }
+    }
+
+    fun setUpdateChannel(channel: UpdateChannel) {
+        viewModelScope.launch { repository.setUpdateChannel(channel) }
+    }
+
+    fun setUpdateNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.setUpdateNotificationsEnabled(enabled) }
+    }
+
+    fun markUpdateNotified(tagName: String) {
+        viewModelScope.launch { repository.markUpdateNotified(tagName) }
+    }
+
+    fun markNotificationPermissionRequested() {
+        viewModelScope.launch { repository.markNotificationPermissionRequested() }
     }
 
     fun markVersionSeen(versionCode: Long, versionName: String) {

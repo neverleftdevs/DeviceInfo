@@ -10,6 +10,7 @@ import com.example.data.update.GitHubReleasesApi
 import com.example.model.ChangelogEntry
 import com.example.model.ReleaseInfo
 import com.example.model.Sha256Source
+import com.example.model.UpdateChannel
 import com.example.util.VersionComparator
 import com.squareup.moshi.Moshi
 import kotlinx.coroutines.CoroutineDispatcher
@@ -52,26 +53,29 @@ class UpdateRepository internal constructor(
             releases: List<GitHubReleaseDto>,
             previousVersionName: String?,
             currentVersionName: String,
-            showAllWhenEmptyPrevious: Boolean = false
+            showAllWhenEmptyPrevious: Boolean = false,
+            channel: UpdateChannel = UpdateChannel.STABLE
         ): List<ChangelogEntry> {
-            val stable = releases.filter { !it.draft && !it.prerelease }
-            if (stable.isEmpty()) return emptyList()
+            val eligible = releases.filter {
+                !it.draft && (channel == UpdateChannel.PRERELEASE || !it.prerelease)
+            }
+            if (eligible.isEmpty()) return emptyList()
 
             val normalizedPrev = previousVersionName?.trim()?.takeIf { it.isNotEmpty() }
             val filtered = if (normalizedPrev != null &&
                 VersionComparator.compare(currentVersionName, normalizedPrev) > 0
             ) {
-                stable.filter { dto ->
+                eligible.filter { dto ->
                     VersionComparator.compare(dto.tagName, normalizedPrev) > 0 &&
                         VersionComparator.compare(dto.tagName, currentVersionName) <= 0
                 }
             } else if (showAllWhenEmptyPrevious) {
-                stable.take(10)
+                eligible.take(10)
             } else {
-                val upToCurrent = stable.filter { dto ->
+                val upToCurrent = eligible.filter { dto ->
                     VersionComparator.compare(dto.tagName, currentVersionName) <= 0
                 }
-                (if (upToCurrent.isNotEmpty()) upToCurrent else stable).take(3)
+                (if (upToCurrent.isNotEmpty()) upToCurrent else eligible).take(3)
             }
 
             return filtered
@@ -141,13 +145,22 @@ class UpdateRepository internal constructor(
         .build()
         .create(GitHubReleasesApi::class.java)
 
-    suspend fun fetchLatestStableRelease(): Result<ReleaseInfo?> = withContext(ioDispatcher) {
+    suspend fun fetchLatestStableRelease(): Result<ReleaseInfo?> =
+        fetchLatestRelease(channel = UpdateChannel.STABLE)
+
+    suspend fun fetchLatestRelease(
+        channel: UpdateChannel = UpdateChannel.STABLE
+    ): Result<ReleaseInfo?> = withContext(ioDispatcher) {
         try {
             val releases = api.listReleases()
-            val latestStable = releases.firstOrNull { !it.draft && !it.prerelease }
-                ?: return@withContext Result.success(null)
+            val candidates = releases.filter {
+                !it.draft && (channel == UpdateChannel.PRERELEASE || !it.prerelease)
+            }
+            val latest = candidates.maxWithOrNull { a, b ->
+                VersionComparator.compare(a.tagName, b.tagName)
+            } ?: return@withContext Result.success(null)
 
-            Result.success(mapRelease(latestStable))
+            Result.success(mapRelease(latest))
         } catch (e: HttpException) {
             val msg = when (e.code()) {
                 404 -> "No published GitHub Releases were found for neverleftdevs/DeviceInfo yet."
@@ -165,7 +178,8 @@ class UpdateRepository internal constructor(
     suspend fun fetchChangelogEntries(
         previousVersionName: String?,
         currentVersionName: String,
-        showAllWhenEmptyPrevious: Boolean = false
+        showAllWhenEmptyPrevious: Boolean = false,
+        channel: UpdateChannel = UpdateChannel.STABLE
     ): Result<List<ChangelogEntry>> = withContext(ioDispatcher) {
         try {
             val releases = api.listReleases()
@@ -173,7 +187,8 @@ class UpdateRepository internal constructor(
                 releases = releases,
                 previousVersionName = previousVersionName,
                 currentVersionName = currentVersionName,
-                showAllWhenEmptyPrevious = showAllWhenEmptyPrevious
+                showAllWhenEmptyPrevious = showAllWhenEmptyPrevious,
+                channel = channel
             )
             Result.success(entries)
         } catch (e: HttpException) {

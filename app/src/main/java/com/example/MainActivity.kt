@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.update.UpdateNotificationManager
 import com.example.model.DiagnosticsUiState
 import com.example.navigation.DeviceInfoApp
 import com.example.ui.components.DeviceInfoSplitSplashOverlay
@@ -31,11 +34,14 @@ import kotlinx.coroutines.flow.map
 
 class MainActivity : ComponentActivity() {
 
+    private var openUpdatesRequestCount by mutableIntStateOf(0)
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleLaunchIntent(intent)
 
         val container = (application as DeviceInfoApplication).container
         val settingsViewModel = ViewModelProvider(
@@ -100,7 +106,8 @@ class MainActivity : ComponentActivity() {
                         updateViewModel = updateViewModel,
                         appAnalyzerViewModel = appAnalyzerViewModel,
                         speedTestViewModel = speedTestViewModel,
-                        enableAutoReleasePopup = !showSplashOverlay
+                        enableAutoReleasePopup = !showSplashOverlay,
+                        openUpdatesRequestCount = openUpdatesRequestCount
                     )
 
                     if (showSplashOverlay) {
@@ -111,6 +118,19 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLaunchIntent(intent)
+    }
+
+    private fun handleLaunchIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(UpdateNotificationManager.EXTRA_OPEN_UPDATES, false) == true) {
+            intent.removeExtra(UpdateNotificationManager.EXTRA_OPEN_UPDATES)
+            openUpdatesRequestCount += 1
         }
     }
 }
