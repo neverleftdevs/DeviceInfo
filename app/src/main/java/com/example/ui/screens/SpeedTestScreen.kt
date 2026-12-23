@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,12 +41,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -59,6 +61,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -120,11 +123,6 @@ fun SpeedTestScreen(
         else -> 0.0
     }
     val targetFraction = remember(targetGaugeMbps) { mbpsToGaugeFraction(targetGaugeMbps) }
-    val animatedGaugeFractionState = animateFloatAsState(
-        targetValue = targetFraction,
-        animationSpec = if (reducedMotion) tween(0) else DeviceInfoMotion.meterSpring(),
-        label = "speedometer_sweep"
-    )
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -201,63 +199,14 @@ fun SpeedTestScreen(
                             .height(210.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Canvas(modifier = Modifier.size(210.dp)) {
-                            val strokePx = 16.dp.toPx()
-                            val inset = strokePx / 2f
-                            val arcSize = Size(size.width - strokePx, size.height - strokePx)
-                            val startAngle = 140f
-                            val totalSweep = 260f
-
-                            drawArc(
-                                color = trackColor,
-                                startAngle = startAngle,
-                                sweepAngle = totalSweep,
-                                useCenter = false,
-                                topLeft = Offset(inset, inset),
-                                size = arcSize,
-                                style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                            )
-
-                            val activeSweep = (totalSweep * animatedGaugeFractionState.value).coerceIn(0f, totalSweep)
-                            if (activeSweep > 0.5f) {
-                                drawArc(
-                                    brush = Brush.sweepGradient(
-                                        colors = listOf(gaugeSecondary, gaugeAccent, gaugeAccent)
-                                    ),
-                                    startAngle = startAngle,
-                                    sweepAngle = activeSweep,
-                                    useCenter = false,
-                                    topLeft = Offset(inset, inset),
-                                    size = arcSize,
-                                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                                )
-                            }
-
-                            // Tick markers at logarithmic checkpoints: 0, 10, 50, 100, 500, 1000+ Mbps
-                            val tickFractions = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
-                            val center = Offset(size.width / 2f, size.height / 2f)
-                            val outerR = (size.width / 2f) - strokePx - 8.dp.toPx()
-                            val innerR = outerR - 6.dp.toPx()
-                            for (frac in tickFractions) {
-                                val deg = startAngle + totalSweep * frac
-                                val rad = Math.toRadians(deg.toDouble())
-                                val p1 = Offset(
-                                    x = center.x + (innerR * cos(rad)).toFloat(),
-                                    y = center.y + (innerR * sin(rad)).toFloat()
-                                )
-                                val p2 = Offset(
-                                    x = center.x + (outerR * cos(rad)).toFloat(),
-                                    y = center.y + (outerR * sin(rad)).toFloat()
-                                )
-                                drawLine(
-                                    color = trackColor,
-                                    start = p1,
-                                    end = p2,
-                                    strokeWidth = 2.dp.toPx(),
-                                    cap = StrokeCap.Round
-                                )
-                            }
-                        }
+                        SpeedometerArcGauge(
+                            targetFraction = targetFraction,
+                            reducedMotion = reducedMotion,
+                            gaugeSecondary = gaugeSecondary,
+                            gaugeAccent = gaugeAccent,
+                            trackColor = trackColor,
+                            modifier = Modifier.size(210.dp)
+                        )
 
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -474,11 +423,13 @@ fun SpeedTestScreen(
                         }
                     }
                     rows.forEachIndexed { idx, row ->
-                        SpecRowItem(
-                            row = row,
-                            onCopy = onCopy,
-                            showDivider = idx < rows.lastIndex
-                        )
+                        key(row.label) {
+                            SpecRowItem(
+                                row = row,
+                                onCopy = onCopy,
+                                showDivider = idx < rows.lastIndex
+                            )
+                        }
                     }
                 }
             }
@@ -486,6 +437,89 @@ fun SpeedTestScreen(
             item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }
         }
     }
+}
+
+private val SpeedometerTickFractions = floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+
+@Composable
+private fun SpeedometerArcGauge(
+    targetFraction: Float,
+    reducedMotion: Boolean,
+    gaugeSecondary: Color,
+    gaugeAccent: Color,
+    trackColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val animatedGaugeFractionState = animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = if (reducedMotion) tween(0) else DeviceInfoMotion.meterSpring(),
+        label = "speedometer_sweep"
+    )
+    val sweepColors = remember(gaugeSecondary, gaugeAccent) {
+        listOf(gaugeSecondary, gaugeAccent, gaugeAccent)
+    }
+
+    Spacer(
+        modifier = modifier.drawWithCache {
+            val strokePx = 16.dp.toPx()
+            val inset = strokePx / 2f
+            val topLeft = Offset(inset, inset)
+            val arcSize = Size(size.width - strokePx, size.height - strokePx)
+            val arcStroke = Stroke(width = strokePx, cap = StrokeCap.Round)
+            val sweepBrush = Brush.sweepGradient(colors = sweepColors)
+            val startAngle = 140f
+            val totalSweep = 260f
+
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val outerR = (size.width / 2f) - strokePx - 8.dp.toPx()
+            val innerR = outerR - 6.dp.toPx()
+            val tickStrokePx = 2.dp.toPx()
+            val tickPoints = Array(SpeedometerTickFractions.size) { i ->
+                val deg = startAngle + totalSweep * SpeedometerTickFractions[i]
+                val rad = Math.toRadians(deg.toDouble())
+                val cosVal = cos(rad).toFloat()
+                val sinVal = sin(rad).toFloat()
+                Offset(center.x + innerR * cosVal, center.y + innerR * sinVal) to
+                    Offset(center.x + outerR * cosVal, center.y + outerR * sinVal)
+            }
+
+            onDrawBehind {
+                drawArc(
+                    color = trackColor,
+                    startAngle = startAngle,
+                    sweepAngle = totalSweep,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = arcStroke
+                )
+
+                val activeSweep = (totalSweep * animatedGaugeFractionState.value).coerceIn(0f, totalSweep)
+                if (activeSweep > 0.5f) {
+                    drawArc(
+                        brush = sweepBrush,
+                        startAngle = startAngle,
+                        sweepAngle = activeSweep,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = arcStroke
+                    )
+                }
+
+                for (i in tickPoints.indices) {
+                    val (p1, p2) = tickPoints[i]
+                    drawLine(
+                        color = trackColor,
+                        start = p1,
+                        end = p2,
+                        strokeWidth = tickStrokePx,
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+        }
+    )
 }
 
 @Composable
@@ -502,7 +536,8 @@ private fun SpeedMetricTile(
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
-            .then(if (canCopy) Modifier.clickable(onClick = onClick) else Modifier),
+            .minimumInteractiveComponentSize()
+            .then(if (canCopy) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = amoledCardBorder()
@@ -572,62 +607,72 @@ private fun SpeedSparklineChart(
         return
     }
 
-    val peak = max(
-        max(downloadSamples.maxOrNull() ?: 1f, uploadSamples.maxOrNull() ?: 1f),
-        1f
-    )
+    val peak = remember(downloadSamples, uploadSamples) {
+        max(
+            max(downloadSamples.maxOrNull() ?: 1f, uploadSamples.maxOrNull() ?: 1f),
+            1f
+        )
+    }
+    val peakText = remember(peak) { "Scale: 0 – ${formatSpeedNumber(peak.toDouble())} Mbps" }
 
     val seriesPath = remember { Path() }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Canvas(
+        Spacer(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(92.dp)
-        ) {
-            val gridStroke = 1.dp.toPx()
-            val midY = size.height / 2f
-            drawLine(
-                color = gridColor,
-                start = Offset(0f, midY),
-                end = Offset(size.width, midY),
-                strokeWidth = gridStroke
-            )
-            drawLine(
-                color = gridColor,
-                start = Offset(0f, size.height - gridStroke),
-                end = Offset(size.width, size.height - gridStroke),
-                strokeWidth = gridStroke
-            )
+                .drawWithCache {
+                    val gridStroke = 1.dp.toPx()
+                    val midY = size.height / 2f
+                    val bottomY = size.height - gridStroke
+                    val seriesStroke = Stroke(
+                        width = 2.5.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                    val verticalPad = 4.dp.toPx()
+                    val chartHeight = size.height - verticalPad * 2f
 
-            val seriesStroke = Stroke(
-                width = 2.5.dp.toPx(),
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
-            )
-            val verticalPad = 4.dp.toPx()
-            val chartHeight = size.height - verticalPad * 2f
+                    fun drawSeries(
+                        scope: androidx.compose.ui.graphics.drawscope.DrawScope,
+                        points: List<Float>,
+                        color: Color
+                    ) {
+                        if (points.size < 2) return
+                        seriesPath.reset()
+                        val stepX = scope.size.width / (points.size - 1).coerceAtLeast(1)
+                        points.forEachIndexed { idx, v ->
+                            val x = idx * stepX
+                            val normalized = (v / peak).coerceIn(0f, 1f)
+                            val y = scope.size.height - normalized * chartHeight - verticalPad
+                            if (idx == 0) seriesPath.moveTo(x, y) else seriesPath.lineTo(x, y)
+                        }
+                        scope.drawPath(
+                            path = seriesPath,
+                            color = color,
+                            style = seriesStroke
+                        )
+                    }
 
-            fun drawSeries(points: List<Float>, color: Color) {
-                if (points.size < 2) return
-                seriesPath.reset()
-                val stepX = size.width / (points.size - 1).coerceAtLeast(1)
-                points.forEachIndexed { idx, v ->
-                    val x = idx * stepX
-                    val normalized = (v / peak).coerceIn(0f, 1f)
-                    val y = size.height - normalized * chartHeight - verticalPad
-                    if (idx == 0) seriesPath.moveTo(x, y) else seriesPath.lineTo(x, y)
+                    onDrawBehind {
+                        drawLine(
+                            color = gridColor,
+                            start = Offset(0f, midY),
+                            end = Offset(size.width, midY),
+                            strokeWidth = gridStroke
+                        )
+                        drawLine(
+                            color = gridColor,
+                            start = Offset(0f, bottomY),
+                            end = Offset(size.width, bottomY),
+                            strokeWidth = gridStroke
+                        )
+                        drawSeries(this, downloadSamples, downloadColor)
+                        drawSeries(this, uploadSamples, uploadColor)
+                    }
                 }
-                drawPath(
-                    path = seriesPath,
-                    color = color,
-                    style = seriesStroke
-                )
-            }
-
-            drawSeries(downloadSamples, downloadColor)
-            drawSeries(uploadSamples, uploadColor)
-        }
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -647,7 +692,7 @@ private fun SpeedSparklineChart(
                 )
             }
             Text(
-                text = "Scale: 0 – ${formatSpeedNumber(peak.toDouble())} Mbps",
+                text = peakText,
                 style = MonoCaptionStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

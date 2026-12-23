@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,12 +27,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FileOpen
@@ -66,6 +70,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -126,11 +131,21 @@ fun AppAnalyzerScreen(
     val isLoadingDetail by viewModel.isLoadingDetail.collectAsStateWithLifecycle()
     val busyPermissionName by viewModel.busyPermissionName.collectAsStateWithLifecycle()
     val isExtractingApk by viewModel.isExtractingApk.collectAsStateWithLifecycle()
+    val decompiledApk by viewModel.decompiledApk.collectAsStateWithLifecycle()
+    val isDecompilingApk by viewModel.isDecompilingApk.collectAsStateWithLifecycle()
+    val selectedClassSource by viewModel.selectedClassSource.collectAsStateWithLifecycle()
+    val isDecompilingClass by viewModel.isDecompilingClass.collectAsStateWithLifecycle()
+    val selectedEntryPreview by viewModel.selectedEntryPreview.collectAsStateWithLifecycle()
+    val isLoadingEntryPreview by viewModel.isLoadingEntryPreview.collectAsStateWithLifecycle()
+    val searchedStrings by viewModel.searchedStrings.collectAsStateWithLifecycle()
+    val isExportingDecompiledZip by viewModel.isExportingDecompiledZip.collectAsStateWithLifecycle()
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var filterMode by rememberSaveable { mutableStateOf(AppFilterMode.ALL) }
     var shizukuPromptPerm by remember { mutableStateOf<Pair<String, AppPermissionEntry>?>(null) }
     var confirmDeletePkg by remember { mutableStateOf<InstalledAppSummary?>(null) }
+    var showInstalledDecompilePicker by rememberSaveable { mutableStateOf(false) }
+    var awaitSystemReturn by rememberSaveable { mutableStateOf(false) }
 
     val shizukuConnected = (listState as? AppAnalyzerListUiState.Ready)?.shizukuConnected == true
 
@@ -138,11 +153,9 @@ fun AppAnalyzerScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.refreshApps()
-                val current = viewModel.selectedInspection.value
-                if (current != null && !current.isExternalApk) {
-                    viewModel.openInstalledApp(current.summary)
-                }
+                val forceSync = awaitSystemReturn
+                awaitSystemReturn = false
+                viewModel.syncOnResume(force = forceSync)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -155,6 +168,35 @@ fun AppAnalyzerScreen(
         if (uri != null) {
             viewModel.inspectExternalApk(uri) { err ->
                 onShowMessage(err)
+            }
+        }
+    }
+
+    val pickApkToDecompileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.decompileExternalApk(uri) { err ->
+                onShowMessage(err)
+            }
+        }
+    }
+
+    val exportDecompiledZipLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { destUri ->
+        if (destUri == null) {
+            onShowMessage("Decompiled export cancelled")
+        } else {
+            viewModel.exportDecompiledZip(destUri) { res ->
+                res.fold(
+                    onSuccess = { count ->
+                        onShowMessage("Exported $count decompiled files to .zip")
+                    },
+                    onFailure = { err ->
+                        onShowMessage(err.message ?: "Failed to export decompiled .zip")
+                    }
+                )
             }
         }
     }
@@ -179,8 +221,24 @@ fun AppAnalyzerScreen(
         }
     }
 
-    if (selectedInspection != null) {
+    if (decompiledApk != null && selectedClassSource == null && selectedEntryPreview == null) {
+        BackHandler { viewModel.closeDecompiler() }
+    } else if (selectedInspection != null && decompiledApk == null) {
         BackHandler { viewModel.closeDetail() }
+    }
+
+    if (showInstalledDecompilePicker) {
+        val installedApps = (listState as? AppAnalyzerListUiState.Ready)?.apps.orEmpty()
+        InstalledAppDecompilePickerDialog(
+            apps = installedApps,
+            onSelectApp = { app ->
+                showInstalledDecompilePicker = false
+                viewModel.decompileInstalledApp(app) { err ->
+                    onShowMessage(err)
+                }
+            },
+            onDismiss = { showInstalledDecompilePicker = false }
+        )
     }
 
     shizukuPromptPerm?.let { (pkgName, entry) ->
@@ -197,9 +255,11 @@ fun AppAnalyzerScreen(
                 Button(
                     onClick = {
                         shizukuPromptPerm = null
+                        awaitSystemReturn = true
                         runCatching {
                             context.startActivity(viewModel.buildAppInfoIntent(pkgName))
                         }.onFailure {
+                            awaitSystemReturn = false
                             onShowMessage("Unable to open App Info settings.")
                         }
                     }
@@ -234,9 +294,11 @@ fun AppAnalyzerScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     onClick = {
                         confirmDeletePkg = null
+                        awaitSystemReturn = true
                         runCatching {
                             context.startActivity(viewModel.buildDeleteAppIntent(appSummary.packageName))
                         }.onFailure {
+                            awaitSystemReturn = false
                             onShowMessage("Unable to launch Android uninstall dialog.")
                         }
                     },
@@ -279,7 +341,8 @@ fun AppAnalyzerScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = selectedInspection?.summary?.appName
+                        text = decompiledApk?.let { "Decompiled: ${it.sourceLabel}" }
+                            ?: selectedInspection?.summary?.appName
                             ?: stringResource(R.string.screen_apps_analyzer),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -288,10 +351,12 @@ fun AppAnalyzerScreen(
                 navigationIcon = {
                     IconButton(
                         onClick = {
-                            if (selectedInspection != null) {
-                                viewModel.closeDetail()
-                            } else {
-                                onBack()
+                            when {
+                                selectedClassSource != null -> viewModel.closeDecompiledClass()
+                                selectedEntryPreview != null -> viewModel.closeEntryPreview()
+                                decompiledApk != null -> viewModel.closeDecompiler()
+                                selectedInspection != null -> viewModel.closeDetail()
+                                else -> onBack()
                             }
                         },
                         modifier = Modifier.testTag("apps_back_button")
@@ -303,7 +368,7 @@ fun AppAnalyzerScreen(
                     }
                 },
                 actions = {
-                    if (selectedInspection == null) {
+                    if (selectedInspection == null && decompiledApk == null) {
                         IconButton(
                             onClick = {
                                 runCatching {
@@ -341,13 +406,42 @@ fun AppAnalyzerScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            val activeDecompile = decompiledApk
             val detail = selectedInspection
-            if (detail != null) {
+            if (activeDecompile != null) {
+                DecompiledApkWorkspaceView(
+                    result = activeDecompile,
+                    selectedClassSource = selectedClassSource,
+                    isDecompilingClass = isDecompilingClass,
+                    selectedEntryPreview = selectedEntryPreview,
+                    isLoadingEntryPreview = isLoadingEntryPreview,
+                    searchedStrings = searchedStrings,
+                    isExportingZip = isExportingDecompiledZip,
+                    onOpenClass = { cls ->
+                        viewModel.openDecompiledClass(cls) { err -> onShowMessage(err) }
+                    },
+                    onCloseClass = { viewModel.closeDecompiledClass() },
+                    onOpenEntry = { entry ->
+                        viewModel.openEntryPreview(entry.path) { err -> onShowMessage(err) }
+                    },
+                    onCloseEntry = { viewModel.closeEntryPreview() },
+                    onSearchStrings = { q -> viewModel.searchDecompiledStrings(q) },
+                    onExportZip = {
+                        runCatching {
+                            exportDecompiledZipLauncher.launch(viewModel.suggestedDecompileExportName())
+                        }.onFailure {
+                            onShowMessage("No file saver available.")
+                        }
+                    },
+                    onCopy = onCopy
+                )
+            } else if (detail != null) {
                 AppDetailInspectionView(
                     detail = detail,
                     shizukuConnected = shizukuConnected,
                     busyPermissionName = busyPermissionName,
                     isExtractingApk = isExtractingApk,
+                    isDecompilingApk = isDecompilingApk,
                     isSelfPackage = detail.summary.packageName == context.packageName,
                     onTogglePermission = { perm, grant ->
                         viewModel.togglePermission(
@@ -361,9 +455,11 @@ fun AppAnalyzerScreen(
                         )
                     },
                     onOpenAppInfo = {
+                        awaitSystemReturn = true
                         runCatching {
                             context.startActivity(viewModel.buildAppInfoIntent(detail.summary.packageName))
                         }.onFailure {
+                            awaitSystemReturn = false
                             onShowMessage("Unable to open Android App Info.")
                         }
                     },
@@ -383,6 +479,9 @@ fun AppAnalyzerScreen(
                                 onShowMessage("No file saver available.")
                             }
                         }
+                    },
+                    onDecompileApk = {
+                        viewModel.decompileCurrentDetail { err -> onShowMessage(err) }
                     },
                     onDeleteApp = {
                         confirmDeletePkg = detail.summary
@@ -434,6 +533,7 @@ fun AppAnalyzerScreen(
                         AppAnalyzerListContent(
                             apps = state.apps,
                             shizukuConnected = state.shizukuConnected,
+                            isDecompilingApk = isDecompilingApk,
                             searchQuery = searchQuery,
                             filterMode = filterMode,
                             onSearchQueryChange = { searchQuery = it },
@@ -445,13 +545,23 @@ fun AppAnalyzerScreen(
                                 }.onFailure {
                                     onShowMessage("No document picker available.")
                                 }
+                            },
+                            onPickApkToDecompile = {
+                                runCatching {
+                                    pickApkToDecompileLauncher.launch(arrayOf("application/vnd.android.package-archive", "*/*"))
+                                }.onFailure {
+                                    onShowMessage("No document picker available.")
+                                }
+                            },
+                            onPickInstalledAppToDecompile = {
+                                showInstalledDecompilePicker = true
                             }
                         )
                     }
                 }
             }
 
-            if (isLoadingDetail) {
+            if (isLoadingDetail || isDecompilingApk) {
                 LinearProgressIndicator(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -466,12 +576,15 @@ fun AppAnalyzerScreen(
 private fun AppAnalyzerListContent(
     apps: List<InstalledAppSummary>,
     shizukuConnected: Boolean,
+    isDecompilingApk: Boolean,
     searchQuery: String,
     filterMode: AppFilterMode,
     onSearchQueryChange: (String) -> Unit,
     onFilterModeChange: (AppFilterMode) -> Unit,
     onAppClick: (InstalledAppSummary) -> Unit,
-    onPickExternalApk: () -> Unit
+    onPickExternalApk: () -> Unit,
+    onPickApkToDecompile: () -> Unit,
+    onPickInstalledAppToDecompile: () -> Unit
 ) {
     val filteredApps = remember(apps, searchQuery, filterMode) {
         apps.filter { app ->
@@ -494,6 +607,15 @@ private fun AppAnalyzerListContent(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item(key = "decompile_apks_section", contentType = "decompiler_section") {
+            DecompileApksSectionCard(
+                isDecompiling = isDecompilingApk,
+                hasInstalledApps = apps.isNotEmpty(),
+                onPickApkToDecompile = onPickApkToDecompile,
+                onPickInstalledAppToDecompile = onPickInstalledAppToDecompile
+            )
+        }
+
         item(key = "header_controls", contentType = "controls") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 NoticeBanner(
@@ -530,19 +652,27 @@ private fun AppAnalyzerListContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AppFilterMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = filterMode == mode,
-                            onClick = { onFilterModeChange(mode) },
-                            label = { Text(mode.label) },
-                            modifier = Modifier.testTag("apps_filter_${mode.name.lowercase()}")
-                        )
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AppFilterMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = filterMode == mode,
+                                onClick = { onFilterModeChange(mode) },
+                                label = { Text(mode.label, maxLines = 1) },
+                                modifier = Modifier.testTag("apps_filter_${mode.name.lowercase()}")
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.weight(1f))
                     Text(
                         text = "${filteredApps.size} apps",
                         style = MonoCaptionStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
                 }
 
@@ -583,8 +713,8 @@ private fun InstalledAppRowCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()
+            .clickable(onClick = onClick)
             .testTag("app_item_${app.packageName}"),
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -657,10 +787,12 @@ private fun AppDetailInspectionView(
     shizukuConnected: Boolean,
     busyPermissionName: String?,
     isExtractingApk: Boolean,
+    isDecompilingApk: Boolean,
     isSelfPackage: Boolean,
     onTogglePermission: (AppPermissionEntry, Boolean) -> Unit,
     onOpenAppInfo: () -> Unit,
     onExtractApk: () -> Unit,
+    onDecompileApk: () -> Unit,
     onDeleteApp: () -> Unit,
     onCopy: (String, String) -> Unit
 ) {
@@ -742,8 +874,21 @@ private fun AppDetailInspectionView(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(14.dp))
+                FilledTonalButton(
+                    onClick = onDecompileApk,
+                    enabled = !isDecompilingApk && (detail.isExternalApk || !detail.summary.sourceApkPath.isNullOrBlank()),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("app_detail_decompile_button")
+                ) {
+                    Icon(Icons.Outlined.Code, null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(if (isDecompilingApk) "Decompiling APK..." else "Decompile APK (DEX, Manifest & Resources)")
+                }
+
                 if (!detail.isExternalApk) {
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -816,7 +961,9 @@ private fun AppDetailInspectionView(
                     }
                 }
                 metaRows.forEachIndexed { idx, row ->
-                    SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < metaRows.lastIndex)
+                    key(row.label) {
+                        SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < metaRows.lastIndex)
+                    }
                 }
             }
         }
@@ -849,25 +996,27 @@ private fun AppDetailInspectionView(
                     )
                 } else {
                     detail.certificates.forEachIndexed { index, cert ->
-                        CertificateBlock(
-                            index = index,
-                            cert = cert,
-                            onCopy = onCopy
-                        )
-                        if (index < detail.certificates.lastIndex) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            HorizontalDivider(
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                        key("${cert.sha256Fingerprint}_$index") {
+                            CertificateBlock(
+                                index = index,
+                                cert = cert,
+                                onCopy = onCopy
                             )
-                            Spacer(modifier = Modifier.height(12.dp))
+                            if (index < detail.certificates.lastIndex) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                HorizontalDivider(
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Permissions Card
+        // Permissions Header Card + Virtualized Permission Items
         item(key = "permissions_header", contentType = "permissions_header") {
             DiagnosticCard(modifier = Modifier.testTag("app_detail_permissions_card")) {
                 SectionHeader(
@@ -901,29 +1050,37 @@ private fun AppDetailInspectionView(
                         icon = Icons.Outlined.Info
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
                 if (displayedPermissions.isEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "No permissions in this category.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
-                } else {
-                    displayedPermissions.forEachIndexed { idx, perm ->
-                        PermissionRowItem(
-                            permission = perm,
-                            isBusy = busyPermissionName == perm.name,
-                            onToggle = { targetGranted -> onTogglePermission(perm, targetGranted) },
-                            onCopy = onCopy
-                        )
-                        if (idx < displayedPermissions.lastIndex) {
-                            HorizontalDivider(
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                            )
-                        }
-                    }
+                }
+            }
+        }
+
+        if (displayedPermissions.isNotEmpty()) {
+            items(
+                items = displayedPermissions,
+                key = { it.name },
+                contentType = { "permission_row" }
+            ) { perm ->
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = amoledCardBorder(0.6f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    PermissionRowItem(
+                        permission = perm,
+                        isBusy = busyPermissionName == perm.name,
+                        onToggle = { targetGranted -> onTogglePermission(perm, targetGranted) },
+                        onCopy = onCopy,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
                 }
             }
         }
@@ -976,7 +1133,9 @@ private fun CertificateBlock(
             Spacer(modifier = Modifier.height(4.dp))
         }
         rows.forEachIndexed { rIdx, row ->
-            SpecRowItem(row = row, onCopy = onCopy, showDivider = rIdx < rows.lastIndex)
+            key(row.label) {
+                SpecRowItem(row = row, onCopy = onCopy, showDivider = rIdx < rows.lastIndex)
+            }
         }
     }
 }
@@ -986,12 +1145,14 @@ private fun PermissionRowItem(
     permission: AppPermissionEntry,
     isBusy: Boolean,
     onToggle: (Boolean) -> Unit,
-    onCopy: (String, String) -> Unit
+    onCopy: (String, String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val canCopy = LocalCopyMode.current == CopyMode.ALL
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .minimumInteractiveComponentSize()
             .then(if (canCopy) Modifier.clickable { onCopy(permission.shortName, permission.name) } else Modifier)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

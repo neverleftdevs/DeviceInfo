@@ -58,6 +58,7 @@ class DeviceInfoViewModel(
     private var isForegroundActive: Boolean = true
 
     private var liveRefreshJob: Job? = null
+    private var refreshJob: Job? = null
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -181,29 +182,35 @@ class DeviceInfoViewModel(
     }
 
     fun refresh(forceRefreshStatic: Boolean = false) {
-        viewModelScope.launch {
-            _isRefreshing.value = true
-            try {
-                val snapshot = repository.collectSnapshot(forceRefreshStatic = forceRefreshStatic)
-                val latestShizuku = repository.shizukuStatusFlow.value
-                val merged = mergeShizuku(snapshot, latestShizuku)
-                val current = _uiState.value as? DiagnosticsUiState.Ready
-                val nextSnapshot = if (current != null) {
-                    stabilizeReferences(current.snapshot, merged)
-                } else {
-                    merged
-                }
-                _uiState.value = DiagnosticsUiState.Ready(nextSnapshot)
-            } catch (t: Throwable) {
-                if (_uiState.value !is DiagnosticsUiState.Ready) {
-                    _uiState.value = DiagnosticsUiState.Error(
-                        t.message ?: "Unable to collect device diagnostics."
-                    )
-                }
-            } finally {
-                _isRefreshing.value = false
-                _isInitialLoadComplete.value = true
+        if (!forceRefreshStatic && refreshJob?.isActive == true) return
+        if (forceRefreshStatic) refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            collectAndPublishSnapshot(forceRefreshStatic = forceRefreshStatic)
+        }
+    }
+
+    private suspend fun collectAndPublishSnapshot(forceRefreshStatic: Boolean) {
+        _isRefreshing.value = true
+        try {
+            val snapshot = repository.collectSnapshot(forceRefreshStatic = forceRefreshStatic)
+            val latestShizuku = repository.shizukuStatusFlow.value
+            val merged = mergeShizuku(snapshot, latestShizuku)
+            val current = _uiState.value as? DiagnosticsUiState.Ready
+            val nextSnapshot = if (current != null) {
+                stabilizeReferences(current.snapshot, merged)
+            } else {
+                merged
             }
+            _uiState.value = DiagnosticsUiState.Ready(nextSnapshot)
+        } catch (t: Throwable) {
+            if (_uiState.value !is DiagnosticsUiState.Ready) {
+                _uiState.value = DiagnosticsUiState.Error(
+                    t.message ?: "Unable to collect device diagnostics."
+                )
+            }
+        } finally {
+            _isRefreshing.value = false
+            _isInitialLoadComplete.value = true
         }
     }
 
@@ -212,16 +219,19 @@ class DeviceInfoViewModel(
      * foreground (e.g., after the user manually grants permission in the Shizuku app).
      */
     fun onAppResumed() {
-        viewModelScope.launch(Dispatchers.IO) {
-            repository.invalidateResumeCaches()
-            repository.refreshShizuku()
-        }
-        val current = _uiState.value
-        if (current is DiagnosticsUiState.Ready &&
-            !_isRefreshing.value &&
-            (System.currentTimeMillis() - current.snapshot.lastUpdatedMillis) >= 1_000L
-        ) {
-            refresh(forceRefreshStatic = false)
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                repository.invalidateResumeCaches()
+                repository.refreshShizuku()
+            }
+            val current = _uiState.value
+            if (current is DiagnosticsUiState.Ready &&
+                refreshJob?.isActive != true &&
+                !_isRefreshing.value &&
+                (System.currentTimeMillis() - current.snapshot.lastUpdatedMillis) >= RESUME_REFRESH_COOLDOWN_MS
+            ) {
+                refresh(forceRefreshStatic = false)
+            }
         }
     }
 
@@ -324,10 +334,13 @@ class DeviceInfoViewModel(
     override fun onCleared() {
         super.onCleared()
         liveRefreshJob?.cancel()
+        refreshJob?.cancel()
         repository.stopShizukuMonitoring()
     }
 
     companion object {
+        private const val RESUME_REFRESH_COOLDOWN_MS = 12_000L
+
         fun factory(repository: DeviceInfoRepository): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")

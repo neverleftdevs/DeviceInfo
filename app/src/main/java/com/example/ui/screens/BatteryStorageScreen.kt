@@ -106,6 +106,9 @@ fun BatteryStorageScreen(
         PowerIoTab.entries.forEach { if (it !in merged) merged.add(it) }
         merged
     }
+    val tabIndexByTab = remember(orderedTabs) {
+        orderedTabs.withIndex().associate { it.value to it.index }
+    }
 
     LazyColumn(
         modifier = modifier
@@ -145,8 +148,8 @@ fun BatteryStorageScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(18.dp))
-                                        .clickable { selectedTab = tab }
                                         .minimumInteractiveComponentSize()
+                                        .clickable { selectedTab = tab }
                                         .testTag("power_tab_${tab.name.lowercase()}")
                                 ) {
                                     Box(
@@ -191,7 +194,9 @@ fun BatteryStorageScreen(
                                 index = index,
                                 count = orderedTabs.size
                             ),
-                            modifier = Modifier.testTag("power_tab_${tab.name.lowercase()}")
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("power_tab_${tab.name.lowercase()}")
                         ) {
                             Text(tab.label)
                         }
@@ -204,8 +209,8 @@ fun BatteryStorageScreen(
             AnimatedContent(
                 targetState = selectedTab,
                 transitionSpec = {
-                    val targetPos = orderedTabs.indexOf(targetState).coerceAtLeast(0)
-                    val initialPos = orderedTabs.indexOf(initialState).coerceAtLeast(0)
+                    val targetPos = tabIndexByTab[targetState] ?: 0
+                    val initialPos = tabIndexByTab[initialState] ?: 0
                     DeviceInfoMotion.directionalTabTransform(
                         forward = targetPos >= initialPos,
                         reducedMotion = reducedMotion
@@ -262,6 +267,12 @@ private fun BatterySectionCard(
                 accentColor = MaterialTheme.colorScheme.tertiary,
                 size = 96.dp
             )
+            val tempText = remember(battery.temperatureCelsius) {
+                "Temp: ${FormatUtils.formatTemperature(battery.temperatureCelsius)}"
+            }
+            val voltageText = remember(battery.voltageMv) {
+                "Voltage: ${FormatUtils.formatVoltage(battery.voltageMv)}"
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Power & Thermal",
@@ -270,12 +281,12 @@ private fun BatterySectionCard(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Temp: ${FormatUtils.formatTemperature(battery.temperatureCelsius)}",
+                    text = tempText,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Voltage: ${FormatUtils.formatVoltage(battery.voltageMv)}",
+                    text = voltageText,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -340,7 +351,9 @@ private fun BatterySectionCard(
         }
 
         rows.forEachIndexed { idx, row ->
-            SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
+            key(row.label) {
+                SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
+            }
         }
     }
 }
@@ -397,7 +410,9 @@ private fun StorageSectionCard(
                 )
             }
             rows.forEachIndexed { idx, row ->
-                SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
+                key(row.label) {
+                    SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
+                }
             }
         }
 
@@ -418,32 +433,34 @@ private fun StorageSectionCard(
                 )
             } else {
                 storage.externalVolumes.forEach { vol ->
-                    Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = vol.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            StatusPill(text = vol.state, tone = StatusTone.INFO)
-                        }
-                        if (vol.totalBytes > 0L) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            ExpressiveLinearMeter(
-                                progress = vol.usagePercent / 100f,
-                                accentColor = MaterialTheme.colorScheme.primary,
-                                height = 8.dp
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "${FormatUtils.formatStorageDecimal(vol.usedBytes)} / ${FormatUtils.formatStorageDecimal(vol.totalBytes)} (${vol.usagePercent}%)",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                    key(vol.name) {
+                        Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = vol.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                StatusPill(text = vol.state, tone = StatusTone.INFO)
+                            }
+                            if (vol.totalBytes > 0L) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                ExpressiveLinearMeter(
+                                    progress = vol.usagePercent / 100f,
+                                    accentColor = MaterialTheme.colorScheme.primary,
+                                    height = 8.dp
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "${FormatUtils.formatStorageDecimal(vol.usedBytes)} / ${FormatUtils.formatStorageDecimal(vol.totalBytes)} (${vol.usagePercent}%)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -582,7 +599,9 @@ private fun ConnectivitySectionCard(
         }
 
         rows.forEachIndexed { idx, row ->
-            SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
+            key(row.label) {
+                SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
+            }
         }
 
         val combinedPrivacyNote = remember(connectivity.privacyNotes) {

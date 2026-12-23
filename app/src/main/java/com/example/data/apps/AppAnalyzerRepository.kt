@@ -14,10 +14,17 @@ import com.example.data.update.ApkSecurityVerifier
 import com.example.model.AppDetailedInspection
 import com.example.model.AppPermissionEntry
 import com.example.model.AppSigningCertificateInfo
+import com.example.model.DecompiledApkResult
+import com.example.model.DecompiledClassSource
+import com.example.model.DecompiledDexClassSummary
+import com.example.model.DecompiledEntryPreview
 import com.example.model.InstalledAppSummary
 import com.example.model.PermissionProtectionCategory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -32,7 +39,8 @@ import java.util.concurrent.ConcurrentHashMap
 class AppAnalyzerRepository(
     private val context: Context,
     private val shizukuBridge: ShizukuPrivilegeBridge,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val decompilerEngine: ApkDecompilerEngine = ApkDecompilerEngine(context, ioDispatcher)
 ) {
 
     private val permissionCategoryCache = ConcurrentHashMap<String, PermissionProtectionCategory>()
@@ -78,8 +86,16 @@ class AppAnalyzerRepository(
                     }
                 }
 
-                val summaries = packagePathHints.entries.mapNotNull { (pkg, pathHint) ->
-                    buildSummary(pm, pkg, pathHint)
+                val entriesList = packagePathHints.entries.toList()
+                val chunkSize = ((entriesList.size + 3) / 4).coerceAtLeast(16)
+                val summaries = coroutineScope {
+                    entriesList.chunked(chunkSize).map { batch ->
+                        async(ioDispatcher) {
+                            batch.mapNotNull { (pkg, pathHint) ->
+                                buildSummary(pm, pkg, pathHint)
+                            }
+                        }
+                    }.awaitAll().flatten()
                 }.sortedWith(
                     compareBy<InstalledAppSummary>(
                         { it.appName.lowercase() },
@@ -247,8 +263,8 @@ class AppAnalyzerRepository(
             val tempFile = File(context.cacheDir, "inspect_external_${System.currentTimeMillis()}.apk")
             try {
                 context.contentResolver.openInputStream(uri)?.use { input ->
-                    tempFile.outputStream().buffered().use { output ->
-                        input.copyTo(output, bufferSize = 32 * 1024)
+                    tempFile.outputStream().buffered(128 * 1024).use { output ->
+                        input.copyTo(output, bufferSize = 128 * 1024)
                     }
                 } ?: return@withContext Result.failure(IllegalStateException("Unable to read selected APK file."))
 
@@ -506,9 +522,9 @@ class AppAnalyzerRepository(
                     "APK file is not directly readable from storage."
                 }
                 var totalCopied = 0L
-                context.contentResolver.openOutputStream(destUri)?.buffered()?.use { out ->
-                    source.inputStream().buffered().use { input ->
-                        val buffer = ByteArray(32 * 1024)
+                context.contentResolver.openOutputStream(destUri)?.buffered(128 * 1024)?.use { out ->
+                    source.inputStream().buffered(128 * 1024).use { input ->
+                        val buffer = ByteArray(128 * 1024)
                         var read = input.read(buffer)
                         while (read != -1) {
                             out.write(buffer, 0, read)
@@ -550,6 +566,28 @@ class AppAnalyzerRepository(
             data = Uri.fromParts("package", packageName, null)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+    }
+
+    suspend fun decompileApkUri(uri: Uri): Result<DecompiledApkResult> =
+        decompilerEngine.decompileUri(uri)
+
+    suspend fun decompileInstalledApk(apkPath: String, appLabel: String?): Result<DecompiledApkResult> =
+        decompilerEngine.decompileInstalledApk(apkPath, appLabel)
+
+    suspend fun decompileDexClass(classSummary: DecompiledDexClassSummary): Result<DecompiledClassSource> =
+        decompilerEngine.decompileClass(classSummary)
+
+    suspend fun searchDecompiledStrings(query: String): List<String> =
+        decompilerEngine.searchStrings(query)
+
+    suspend fun readDecompiledEntryPreview(entryPath: String): Result<DecompiledEntryPreview> =
+        decompilerEngine.readEntryPreview(entryPath)
+
+    suspend fun exportDecompiledZip(destUri: Uri): Result<Long> =
+        decompilerEngine.exportDecompiledZip(destUri)
+
+    fun closeDecompileSession() {
+        decompilerEngine.closeCurrentSession()
     }
 
     private companion object {

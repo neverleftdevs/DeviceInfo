@@ -16,14 +16,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
@@ -65,6 +70,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -528,7 +535,16 @@ fun DeviceInfoApp(
     CompositionLocalProvider(LocalCopyMode provides copyMode) {
         ProvideEditModeWobble(isEditMode = isEditMode) {
         Scaffold(
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = if (showPrimaryChrome && useNavigationRail) {
+                        Modifier.navigationBarsPadding()
+                    } else {
+                        Modifier
+                    }
+                )
+            },
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             if (activeMainDestination != null) {
@@ -725,10 +741,28 @@ fun DeviceInfoApp(
                         }
                     }
                 }
+                if (LocalIsAmoledTheme.current) {
+                    VerticalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                    )
+                }
             }
 
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (showPrimaryChrome && useNavigationRail) {
+                            Modifier.windowInsetsPadding(
+                                WindowInsets.navigationBars.only(
+                                    WindowInsetsSides.Bottom + WindowInsetsSides.End
+                                )
+                            )
+                        } else {
+                            Modifier
+                        }
+                    ),
                 contentAlignment = Alignment.TopCenter
             ) {
                 NavHost(
@@ -1431,7 +1465,9 @@ private fun EditModeBanner(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(
                     onClick = onReset,
-                    modifier = Modifier.testTag("edit_mode_reset_button")
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("edit_mode_reset_button")
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.RestartAlt,
@@ -1439,13 +1475,23 @@ private fun EditModeBanner(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.action_reset_layout))
+                    Text(
+                        text = stringResource(R.string.action_reset_layout),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 TextButton(
                     onClick = onDone,
-                    modifier = Modifier.testTag("edit_mode_done_button")
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("edit_mode_done_button")
                 ) {
-                    Text("Done")
+                    Text(
+                        text = "Done",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

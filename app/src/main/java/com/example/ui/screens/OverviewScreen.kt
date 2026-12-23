@@ -61,6 +61,7 @@ import com.example.model.OverviewSectionId
 import com.example.model.SpecRow
 import com.example.model.StatusTone
 import com.example.ui.components.CircularMetricGauge
+import com.example.ui.components.DiagnosticActionCard
 import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.DraggableHorizontalItemBox
 import com.example.ui.components.DraggableVerticalCardSlot
@@ -294,12 +295,20 @@ private fun OverviewTelemetryCard(
             displayedGauges.forEachIndexed { index, gauge ->
                 key(gauge.name) {
                     val isVisible = gauge in config.visibleGauges
-                    val onGaugeClick: () -> Unit = if (isEditMode) {
-                        { onToggleGauge(gauge) }
-                    } else {
-                        when (gauge) {
-                            OverviewGaugeId.RAM, OverviewGaugeId.CPU -> onNavigateToHardware
-                            OverviewGaugeId.STORAGE, OverviewGaugeId.BATTERY -> onNavigateToBatteryStorage
+                    val onGaugeClick: () -> Unit = remember(
+                        isEditMode,
+                        gauge,
+                        onToggleGauge,
+                        onNavigateToHardware,
+                        onNavigateToBatteryStorage
+                    ) {
+                        if (isEditMode) {
+                            { onToggleGauge(gauge) }
+                        } else {
+                            when (gauge) {
+                                OverviewGaugeId.RAM, OverviewGaugeId.CPU -> onNavigateToHardware
+                                OverviewGaugeId.STORAGE, OverviewGaugeId.BATTERY -> onNavigateToBatteryStorage
+                            }
                         }
                     }
                     DraggableHorizontalItemBox(
@@ -356,8 +365,17 @@ private fun OverviewTelemetryCard(
                                 )
                             }
                             OverviewGaugeId.CPU -> {
-                                val peakCurrent = cpu.coreFrequencies.mapNotNull { it.currentKHz }.maxOrNull()
-                                val peakMax = cpu.coreFrequencies.mapNotNull { it.maxKHz }.maxOrNull()
+                                val (peakCurrent, peakMax) = remember(cpu.coreFrequencies) {
+                                    var maxCur: Long? = null
+                                    var maxCap: Long? = null
+                                    for (core in cpu.coreFrequencies) {
+                                        val cur = core.currentKHz
+                                        if (cur != null && (maxCur == null || cur > maxCur)) maxCur = cur
+                                        val cap = core.maxKHz
+                                        if (cap != null && (maxCap == null || cap > maxCap)) maxCap = cap
+                                    }
+                                    maxCur to maxCap
+                                }
                                 val ratio = if (peakCurrent != null && peakMax != null && peakMax > 0L) {
                                     (peakCurrent.toFloat() / peakMax.toFloat()).coerceIn(0f, 1f)
                                 } else {
@@ -438,161 +456,51 @@ private fun OverviewAccessAndExportSection(
             )
         }
         Spacer(modifier = Modifier.height(12.dp))
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.large)
-                .clickable(onClick = onNavigateToApps)
-                .minimumInteractiveComponentSize()
-                .testTag("overview_apps_analyzer_card"),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            ),
-            border = amoledCardBorder()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 15.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Apps,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column {
-                        Text(
-                            text = stringResource(R.string.screen_apps_analyzer),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Inspect APK certificates, permissions, extract APKs & manage apps",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+        val appsTitle = stringResource(R.string.screen_apps_analyzer)
+        DiagnosticActionCard(
+            title = appsTitle,
+            subtitle = "Inspect APK certificates, permissions, extract & decompile APKs",
+            icon = Icons.Outlined.Apps,
+            onClick = onNavigateToApps,
+            testTag = "overview_apps_analyzer_card",
+            trailing = {
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = stringResource(R.string.screen_apps_analyzer),
+                    contentDescription = appsTitle,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        }
+        )
         Spacer(modifier = Modifier.height(12.dp))
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.large)
-                .clickable(onClick = onNavigateToSpeedTest)
-                .minimumInteractiveComponentSize()
-                .testTag("overview_speed_test_card"),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            ),
-            border = amoledCardBorder()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 15.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Speed,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column {
-                        Text(
-                            text = stringResource(R.string.screen_speed_test),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Measure live download, upload, ping & jitter throughput",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+        val speedTestTitle = stringResource(R.string.screen_speed_test)
+        DiagnosticActionCard(
+            title = speedTestTitle,
+            subtitle = "Measure live download, upload, ping & jitter throughput",
+            icon = Icons.Outlined.Speed,
+            onClick = onNavigateToSpeedTest,
+            testTag = "overview_speed_test_card",
+            trailing = {
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = stringResource(R.string.screen_speed_test),
+                    contentDescription = speedTestTitle,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        }
+        )
         Spacer(modifier = Modifier.height(12.dp))
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.large)
-                .clickable(
-                    enabled = !isExportingReport,
-                    onClick = onExportReportPdf
-                )
-                .minimumInteractiveComponentSize()
-                .testTag("overview_export_pdf_card"),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            ),
-            border = amoledCardBorder()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 15.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.PictureAsPdf,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column {
-                        Text(
-                            text = stringResource(R.string.export_report_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = if (isExportingReport) {
-                                stringResource(R.string.export_report_preparing)
-                            } else {
-                                stringResource(R.string.export_report_desc)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+        val exportTitle = stringResource(R.string.export_report_title)
+        DiagnosticActionCard(
+            title = exportTitle,
+            subtitle = if (isExportingReport) {
+                stringResource(R.string.export_report_preparing)
+            } else {
+                stringResource(R.string.export_report_desc)
+            },
+            icon = Icons.Outlined.PictureAsPdf,
+            onClick = onExportReportPdf,
+            enabled = !isExportingReport,
+            testTag = "overview_export_pdf_card",
+            trailing = {
                 if (isExportingReport) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(20.dp),
@@ -601,12 +509,12 @@ private fun OverviewAccessAndExportSection(
                 } else {
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = stringResource(R.string.export_report_title),
+                        contentDescription = exportTitle,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-        }
+        )
     }
 }
 
@@ -737,6 +645,7 @@ private fun GaugeTile(
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
+            .minimumInteractiveComponentSize()
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 4.dp)
             .testTag(testTag),
@@ -754,7 +663,9 @@ private fun GaugeTile(
         Text(
             text = title,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -771,8 +682,8 @@ private fun QuickStatusCard(
     Card(
         modifier = modifier
             .clip(MaterialTheme.shapes.large)
-            .clickable(onClick = onClick)
-            .minimumInteractiveComponentSize(),
+            .minimumInteractiveComponentSize()
+            .clickable(onClick = onClick),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -793,7 +704,9 @@ private fun QuickStatusCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))

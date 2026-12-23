@@ -584,8 +584,8 @@ private fun SettingsSocialLinkItem(
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()
+            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp)
             .testTag(testTag),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -632,8 +632,8 @@ private fun SettingsActionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()
+            .clickable(onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 4.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,

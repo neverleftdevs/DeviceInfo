@@ -108,4 +108,9 @@
     <string name="about_support_section">Support &amp; Changelog</string>
     <string name="about_support_section_desc">Optional UPI support and release notes</string>
     <string name="about_show_qr">Show QR</string>
+
+    <!-- APK Decompiler -->
+    <string name="decompile_apks_title">Decompile APKs</string>
+    <string name="decompile_apks_subtitle">Instant DEX, binary XML &amp; resource unpacker</string>
+    <string name="decompile_apks_description">Pick any .apk file or installed app to decompile AndroidManifest.xml, classes.dex (Java pseudocode &amp; Smali), resources, and strings at maximum speed.</string>
 </resources>

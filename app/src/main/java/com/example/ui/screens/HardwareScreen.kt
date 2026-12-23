@@ -115,6 +115,20 @@ fun HardwareScreen(
         if (selectedFilter == HardwareFilter.ALL) sections else sections.filter { it == selectedFilter }
     }
 
+    val onMoveSectionCard: (Int, Int) -> Unit = remember(sectionFilters, orderedFilters, onReorderHardwareTab) {
+        { fromCardIndex, toCardIndex ->
+            val fromSection = sectionFilters.getOrNull(fromCardIndex)
+            val toSection = sectionFilters.getOrNull(toCardIndex)
+            if (fromSection != null && toSection != null && fromSection != toSection) {
+                val realFrom = orderedFilters.indexOf(fromSection)
+                val realTo = orderedFilters.indexOf(toSection)
+                if (realFrom >= 0 && realTo >= 0) {
+                    onReorderHardwareTab(realFrom, realTo)
+                }
+            }
+        }
+    }
+
     val deduplicatedSensors = remember(hardware.sensors) {
         SensorNameFormatter.deduplicate(hardware.sensors)
     }
@@ -209,18 +223,6 @@ fun HardwareScreen(
                             }
                         }
                     }
-                }
-            }
-        }
-
-        val onMoveSectionCard: (Int, Int) -> Unit = { fromCardIndex, toCardIndex ->
-            val fromSection = sectionFilters.getOrNull(fromCardIndex)
-            val toSection = sectionFilters.getOrNull(toCardIndex)
-            if (fromSection != null && toSection != null && fromSection != toSection) {
-                val realFrom = orderedFilters.indexOf(fromSection)
-                val realTo = orderedFilters.indexOf(toSection)
-                if (realFrom >= 0 && realTo >= 0) {
-                    onReorderHardwareTab(realFrom, realTo)
                 }
             }
         }
@@ -380,7 +382,9 @@ private fun CpuSectionCard(
             }
         }
         rows.forEachIndexed { idx, row ->
-            SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
+            key(row.label) {
+                SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
+            }
         }
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -400,39 +404,45 @@ private fun CpuSectionCard(
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 cpu.coreFrequencies.forEach { core ->
-                    val maxKHz = core.maxKHz ?: 0L
-                    val curKHz = core.currentKHz ?: 0L
-                    val progress = if (maxKHz > 0L && curKHz > 0L) {
-                        (curKHz.toFloat() / maxKHz.toFloat()).coerceIn(0.08f, 1f)
-                    } else 0f
+                    key(core.coreIndex) {
+                        val (progress, freqSummary) = remember(core.currentKHz, core.minKHz, core.maxKHz) {
+                            val maxKHz = core.maxKHz ?: 0L
+                            val curKHz = core.currentKHz ?: 0L
+                            val p = if (maxKHz > 0L && curKHz > 0L) {
+                                (curKHz.toFloat() / maxKHz.toFloat()).coerceIn(0.08f, 1f)
+                            } else 0f
+                            val label = buildString {
+                                append(FormatUtils.formatFrequencyKHz(core.currentKHz))
+                                if (core.minKHz != null && core.maxKHz != null) {
+                                    append("  (${FormatUtils.formatFrequencyKHz(core.minKHz)}–${FormatUtils.formatFrequencyKHz(core.maxKHz)})")
+                                }
+                            }
+                            p to label
+                        }
 
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Core ${core.coreIndex}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = buildString {
-                                    append(FormatUtils.formatFrequencyKHz(core.currentKHz))
-                                    if (core.minKHz != null && core.maxKHz != null) {
-                                        append("  (${FormatUtils.formatFrequencyKHz(core.minKHz)}–${FormatUtils.formatFrequencyKHz(core.maxKHz)})")
-                                    }
-                                },
-                                style = MonoCaptionStyle,
-                                color = MaterialTheme.colorScheme.onSurface
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Core ${core.coreIndex}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = freqSummary,
+                                    style = MonoCaptionStyle,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            ExpressiveLinearMeter(
+                                progress = progress,
+                                accentColor = MaterialTheme.colorScheme.primary,
+                                height = 6.dp
                             )
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        ExpressiveLinearMeter(
-                            progress = progress,
-                            accentColor = MaterialTheme.colorScheme.primary,
-                            height = 6.dp
-                        )
                     }
                 }
             }
@@ -477,7 +487,9 @@ private fun GpuSectionCard(
             }
         }
         rows.forEachIndexed { idx, row ->
-            SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
+            key(row.label) {
+                SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
+            }
         }
 
         if (gpu.capabilities.isNotEmpty()) {
@@ -551,7 +563,9 @@ private fun RamSectionCard(
                     )
                 }
                 rows.forEachIndexed { idx, row ->
-                    SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
+                    key(row.label) {
+                        SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
+                    }
                 }
             }
         }
@@ -639,7 +653,9 @@ private fun DisplaySectionCard(
             }
         }
         rows.forEachIndexed { idx, row ->
-            SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
+            key(row.label) {
+                SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
+            }
         }
     }
 }

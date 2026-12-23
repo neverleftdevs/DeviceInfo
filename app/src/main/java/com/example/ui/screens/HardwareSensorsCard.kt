@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Sensors
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,6 +47,7 @@ import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
+import com.example.ui.theme.AnimatedExpandChevron
 import com.example.ui.theme.MonoCaptionStyle
 import java.util.Locale
 
@@ -192,8 +192,8 @@ internal fun SensorEntryCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(SensorToggleShape)
-                    .clickable(onClick = { detailsExpanded = !detailsExpanded })
                     .minimumInteractiveComponentSize()
+                    .clickable(onClick = { detailsExpanded = !detailsExpanded })
                     .padding(horizontal = 4.dp, vertical = 6.dp)
                     .testTag("sensor_technical_details_toggle"),
                 verticalAlignment = Alignment.CenterVertically,
@@ -204,19 +204,14 @@ internal fun SensorEntryCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Icon(
-                    imageVector = Icons.Rounded.ExpandMore,
+                AnimatedExpandChevron(
+                    expanded = detailsExpanded,
                     contentDescription = if (detailsExpanded) {
                         "Hide technical details for ${sensor.displayName}"
                     } else {
                         "Show technical details for ${sensor.displayName}"
                     },
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .graphicsLayer {
-                            rotationZ = if (detailsExpanded) 180f else 0f
-                        }
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
 
@@ -256,11 +251,13 @@ internal fun SensorEntryCard(
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         detailRows.forEachIndexed { idx, row ->
-                            SpecRowItem(
-                                row = row,
-                                onCopy = onCopy,
-                                showDivider = idx < detailRows.lastIndex
-                            )
+                            key(row.label) {
+                                SpecRowItem(
+                                    row = row,
+                                    onCopy = onCopy,
+                                    showDivider = idx < detailRows.lastIndex
+                                )
+                            }
                         }
                     }
                 }

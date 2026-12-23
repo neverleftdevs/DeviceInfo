@@ -50,6 +50,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -65,6 +66,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.annotation.DrawableRes
 import com.example.BuildConfig
@@ -256,7 +258,9 @@ fun AboutScreen(
                         )
                     }
                     rows.forEachIndexed { idx, row ->
-                        SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
+                        key(row.label) {
+                            SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
+                        }
                     }
                 }
             }
@@ -327,7 +331,11 @@ fun AboutScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(text = stringResource(R.string.support_open_upi), maxLines = 1)
+                                    Text(
+                                        text = stringResource(R.string.support_open_upi),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                                 FilledTonalButton(
                                     onClick = onOpenSupport,
@@ -342,7 +350,11 @@ fun AboutScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(text = stringResource(R.string.about_show_qr), maxLines = 1)
+                                    Text(
+                                        text = stringResource(R.string.about_show_qr),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                             OutlinedButton(
@@ -376,8 +388,8 @@ fun AboutScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable(onClick = onOpenChangelog)
                             .minimumInteractiveComponentSize()
+                            .clickable(onClick = onOpenChangelog)
                             .padding(vertical = 12.dp, horizontal = 4.dp)
                             .testTag("about_changelog_row"),
                         verticalAlignment = Alignment.CenterVertically,
@@ -503,19 +515,21 @@ fun AboutScreen(
                         )
                     }
                     links.forEachIndexed { idx, entry ->
-                        ExternalLinkRow(
-                            icon = entry.icon,
-                            drawableRes = entry.drawableRes,
-                            title = entry.title,
-                            subtitle = entry.subtitle,
-                            onClick = { openExternal(entry.url, entry.preferredPackage) },
-                            testTag = entry.testTag
-                        )
-                        if (idx < links.lastIndex) {
-                            HorizontalDivider(
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                        key(entry.testTag) {
+                            ExternalLinkRow(
+                                icon = entry.icon,
+                                drawableRes = entry.drawableRes,
+                                title = entry.title,
+                                subtitle = entry.subtitle,
+                                onClick = { openExternal(entry.url, entry.preferredPackage) },
+                                testTag = entry.testTag
                             )
+                            if (idx < links.lastIndex) {
+                                HorizontalDivider(
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                                )
+                            }
                         }
                     }
                 }
@@ -558,23 +572,25 @@ fun AboutScreen(
                         )
                     }
                     libs.forEachIndexed { idx, (name, desc) ->
-                        Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                            Text(
-                                text = name,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = desc,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (idx < libs.lastIndex) {
-                            HorizontalDivider(
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                            )
+                        key(name) {
+                            Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                                Text(
+                                    text = name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = desc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (idx < libs.lastIndex) {
+                                HorizontalDivider(
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                                )
+                            }
                         }
                     }
                 }
@@ -608,8 +624,8 @@ private fun ExternalLinkRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()
+            .clickable(onClick = onClick)
             .padding(vertical = 12.dp, horizontal = 4.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
