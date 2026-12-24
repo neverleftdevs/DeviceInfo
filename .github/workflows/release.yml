@@ -37,14 +37,26 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Missing signing secrets. Add KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD in Repository Settings -> Secrets and variables -> Actions."
+          KEYSTORE_FILE="$RUNNER_TEMP/upload-key.jks"
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_FILE"
+            keytool -list -keystore "$KEYSTORE_FILE" -storepass "$STORE_PASSWORD" -alias upload >/dev/null
+            echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+            echo "USE_FALLBACK_KEY=false" >> "$GITHUB_ENV"
+          elif [ -f debug.keystore.base64 ]; then
+            echo "::warning::No release signing secrets configured. Falling back to debug.keystore.base64 for this build (suitable for pre-releases/testing only). Add KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD secrets for permanent production releases."
+            DEBUG_KS="$RUNNER_TEMP/debug.keystore"
+            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > "$DEBUG_KS"
+            rm -f "$KEYSTORE_FILE"
+            keytool -importkeystore \
+              -srckeystore "$DEBUG_KS" -srcstorepass android -srcalias androiddebugkey -srckeypass android \
+              -destkeystore "$KEYSTORE_FILE" -deststorepass android -destalias upload -destkeypass android -noprompt >/dev/null
+            echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+            echo "USE_FALLBACK_KEY=true" >> "$GITHUB_ENV"
+          else
+            echo "::error::Missing signing secrets and debug.keystore.base64 was not found. Add KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD in Repository Settings -> Secrets and variables -> Actions."
             exit 1
           fi
-          KEYSTORE_FILE="$RUNNER_TEMP/upload-key.jks"
-          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_FILE"
-          keytool -list -keystore "$KEYSTORE_FILE" -storepass "$STORE_PASSWORD" -alias upload >/dev/null
-          echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
 
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
@@ -55,9 +67,14 @@ jobs:
 
       - name: Assemble signed release APK
         env:
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease --no-daemon
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ "$USE_FALLBACK_KEY" = "true" ]; then
+            STORE_PASSWORD=android KEY_PASSWORD=android ./gradlew :app:assembleRelease --no-daemon
+          else
+            STORE_PASSWORD="$SECRET_STORE_PASSWORD" KEY_PASSWORD="$SECRET_KEY_PASSWORD" ./gradlew :app:assembleRelease --no-daemon
+          fi
 
       - name: Prepare release APK and SHA-256 checksum
         id: package
