@@ -14,18 +14,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeveloperBoard
-import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,6 +47,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.CopyMode
@@ -68,15 +67,18 @@ import com.example.ui.components.ExpressiveLinearMeter
 import com.example.ui.components.LocalCopyMode
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.ProvideHorizontalReorderState
+import com.example.ui.components.ProvideVerticalReorderState
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
 import com.example.ui.components.horizontalReorderContainer
+import com.example.ui.components.verticalReorderContainer
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.util.FormatUtils
 import com.example.util.SensorNameFormatter
 import java.util.Locale
+import com.example.ui.theme.AppIcons
 
 private val HardwareFilterBarShape = RoundedCornerShape(18.dp)
 private val HardwareFilterPillShape = RoundedCornerShape(14.dp)
@@ -150,39 +152,44 @@ fun HardwareScreen(
         }
     }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("hardware_screen_list"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item(key = "filter_bar", contentType = "filter_bar") {
-            val filterScrollState = rememberScrollState()
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val trackMaxWidth = maxWidth
-                ProvideHorizontalReorderState { reorderState ->
-                    Surface(
-                        shape = HardwareFilterBarShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = amoledCardBorder(0.6f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clipToBounds()
-                    ) {
-                        Row(
+    val listState = rememberLazyListState()
+    ProvideVerticalReorderState(listState = listState) { verticalReorderState ->
+        LazyColumn(
+            state = listState,
+            userScrollEnabled = !verticalReorderState.isDragging,
+            modifier = modifier
+                .fillMaxSize()
+                .verticalReorderContainer(verticalReorderState)
+                .testTag("hardware_screen_list"),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item(key = "filter_bar", contentType = "filter_bar") {
+                val filterScrollState = rememberScrollState()
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val trackMaxWidth = maxWidth
+                    ProvideHorizontalReorderState { reorderState ->
+                        Surface(
+                            shape = HardwareFilterBarShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = amoledCardBorder(0.6f),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .horizontalScroll(
-                                    state = filterScrollState,
-                                    enabled = !isEditMode && !reorderState.isDragging
-                                )
-                                .widthIn(min = trackMaxWidth)
-                                .horizontalReorderContainer(reorderState)
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .clipToBounds()
                         ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(
+                                        state = filterScrollState,
+                                        enabled = !reorderState.isDragging
+                                    )
+                                    .widthIn(min = trackMaxWidth)
+                                    .horizontalReorderContainer(reorderState)
+                                    .padding(horizontal = 3.dp, vertical = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                             val selectedBg = MaterialTheme.colorScheme.secondaryContainer
                             val selectedFg = MaterialTheme.colorScheme.onSecondaryContainer
                             val unselectedFg = MaterialTheme.colorScheme.onSurfaceVariant
@@ -203,7 +210,7 @@ fun HardwareScreen(
                                         Box(
                                             modifier = Modifier
                                                 .minimumInteractiveComponentSize()
-                                                .height(48.dp)
+                                                .heightIn(min = 48.dp)
                                                 .clip(HardwareFilterPillShape)
                                                 .clickable(role = Role.Tab) { selectedFilter = filter }
                                                 .semantics {
@@ -224,9 +231,8 @@ fun HardwareScreen(
                                                     ),
                                                     color = if (isSelected) selectedFg else unselectedFg,
                                                     maxLines = 1,
-                                                    softWrap = false,
                                                     overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)
                                                 )
                                             }
                                         }
@@ -356,6 +362,7 @@ fun HardwareScreen(
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
+    }
 }
 
 @Composable
@@ -368,7 +375,7 @@ private fun CpuSectionCard(
         SectionHeader(
             title = "CPU",
             subtitle = cpu.processorModel,
-            icon = Icons.Outlined.DeveloperBoard,
+            icon = AppIcons.Outlined.DeveloperBoard,
             trailing = {
                 StatusPill(text = "${cpu.coreCount} Cores", tone = StatusTone.INFO)
             }
@@ -435,7 +442,8 @@ private fun CpuSectionCard(
                         Column {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = "Core ${core.coreIndex}",
@@ -446,9 +454,12 @@ private fun CpuSectionCard(
                                     text = freqSummary,
                                     style = MonoCaptionStyle,
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
+                                    textAlign = TextAlign.End,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(start = 8.dp)
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(start = 8.dp)
                                 )
                             }
                             Spacer(modifier = Modifier.height(4.dp))
@@ -476,7 +487,7 @@ private fun GpuSectionCard(
         SectionHeader(
             title = "GPU & Graphics",
             subtitle = gpu.renderer,
-            icon = Icons.Outlined.Speed,
+            icon = AppIcons.Outlined.Speed,
             trailing = {
                 StatusPill(
                     text = if (gpu.vulkanSupported) "Vulkan" else "OpenGL ES",
@@ -547,7 +558,7 @@ private fun RamSectionCard(
         SectionHeader(
             title = "Memory (RAM)",
             subtitle = ramSubtitle,
-            icon = Icons.Outlined.Memory,
+            icon = AppIcons.Outlined.Memory,
             trailing = {
                 StatusPill(
                     text = if (ram.lowMemory) "Low Memory" else "${ram.usagePercent}% Used",
@@ -598,7 +609,7 @@ private fun DisplaySectionCard(
         SectionHeader(
             title = "Display",
             subtitle = "${display.resolutionPx} · ${FormatUtils.formatRefreshRate(display.refreshRateHz)}",
-            icon = Icons.Outlined.DisplaySettings,
+            icon = AppIcons.Outlined.DisplaySettings,
             trailing = {
                 StatusPill(
                     text = if (display.hdrSupported) "HDR" else "SDR",

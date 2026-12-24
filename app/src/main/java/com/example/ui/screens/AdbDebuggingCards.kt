@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Adb
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -43,6 +41,7 @@ import com.example.ui.components.StatusPill
 import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.AccessStatusToneMapper
+import com.example.ui.theme.AppIcons
 
 private data class GuideStep(
     val number: Int,
@@ -64,7 +63,7 @@ fun AdbStatusCard(
         SectionHeader(
             title = "ADB & Debugging",
             subtitle = "USB debugging state, authorization & properties",
-            icon = Icons.Outlined.Adb,
+            icon = AppIcons.Outlined.Adb,
             trailing = {
                 StatusPill(
                     text = adb.statusHeadline,
@@ -164,7 +163,7 @@ fun UsbDebuggingGuideCard(
         SectionHeader(
             title = "USB Debugging Guide",
             subtitle = "Wired ADB setup & RSA trust",
-            icon = Icons.Outlined.Usb,
+            icon = AppIcons.Outlined.Usb,
             trailing = { StatusPill(text = pillText, tone = pillTone) }
         )
         Spacer(modifier = Modifier.height(10.dp))

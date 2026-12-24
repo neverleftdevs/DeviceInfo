@@ -12,6 +12,7 @@ import com.example.model.AccessInfo
 import com.example.model.DeviceDiagnosticsSnapshot
 import com.example.model.DiagnosticsUiState
 import com.example.model.HardwareInfo
+import com.example.model.RootStatusInfo
 import com.example.model.ShizukuStatusInfo
 import com.example.report.DeviceReportBuilder
 import com.example.report.DeviceReportNaming
@@ -23,6 +24,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,6 +59,9 @@ class DeviceInfoViewModel(
     @Volatile
     private var isForegroundActive: Boolean = true
 
+    @Volatile
+    private var latestVerifiedRoot: RootStatusInfo? = null
+
     private var liveRefreshJob: Job? = null
     private var refreshJob: Job? = null
 
@@ -72,13 +77,14 @@ class DeviceInfoViewModel(
     private fun observeShizukuChanges() {
         viewModelScope.launch {
             repository.shizukuStatusFlow.collect { latestShizuku ->
-                val current = _uiState.value
-                if (current is DiagnosticsUiState.Ready &&
-                    current.snapshot.access.shizuku != latestShizuku
-                ) {
-                    _uiState.value = DiagnosticsUiState.Ready(
-                        mergeShizuku(current.snapshot, latestShizuku)
-                    )
+                _uiState.update { current ->
+                    if (current is DiagnosticsUiState.Ready &&
+                        current.snapshot.access.shizuku != latestShizuku
+                    ) {
+                        DiagnosticsUiState.Ready(mergeShizuku(current.snapshot, latestShizuku))
+                    } else {
+                        current
+                    }
                 }
             }
         }
@@ -98,6 +104,37 @@ class DeviceInfoViewModel(
             access = updatedAccess,
             lastUpdatedMillis = System.currentTimeMillis()
         )
+    }
+
+    private fun mergeRoot(
+        snapshot: DeviceDiagnosticsSnapshot,
+        updatedRoot: RootStatusInfo
+    ): DeviceDiagnosticsSnapshot {
+        val updatedOverview = snapshot.overview.copy(
+            rootSummary = updatedRoot.headline,
+            rootTone = repository.mapRootTone(updatedRoot)
+        )
+        val updatedAccess = snapshot.access.copy(root = updatedRoot)
+        return snapshot.copy(
+            overview = updatedOverview,
+            access = updatedAccess,
+            lastUpdatedMillis = System.currentTimeMillis()
+        )
+    }
+
+    private fun mergeLatestAccess(snapshot: DeviceDiagnosticsSnapshot): DeviceDiagnosticsSnapshot {
+        val latestShizuku = repository.shizukuStatusFlow.value
+        val verifiedRoot = latestVerifiedRoot
+        val withRoot = if (verifiedRoot != null && snapshot.access.root.rootAccessVerified == null) {
+            mergeRoot(snapshot, verifiedRoot)
+        } else {
+            snapshot
+        }
+        return if (withRoot.access.shizuku != latestShizuku) {
+            mergeShizuku(withRoot, latestShizuku)
+        } else {
+            withRoot
+        }
     }
 
     private fun stabilizeReferences(
@@ -164,16 +201,19 @@ class DeviceInfoViewModel(
                 ) {
                     runCatching { repository.collectSnapshot(forceRefreshStatic = false) }
                         .onSuccess { snapshot ->
-                            val latestShizuku = repository.shizukuStatusFlow.value
-                            val merged = mergeShizuku(snapshot, latestShizuku)
-                            val current = _uiState.value as? DiagnosticsUiState.Ready
-                            if (current == null || !current.snapshot.hasSamePayloadAs(merged)) {
-                                val nextSnapshot = if (current != null) {
-                                    stabilizeReferences(current.snapshot, merged)
+                            _uiState.update { current ->
+                                val merged = mergeLatestAccess(snapshot)
+                                val ready = current as? DiagnosticsUiState.Ready
+                                if (ready == null || !ready.snapshot.hasSamePayloadAs(merged)) {
+                                    val nextSnapshot = if (ready != null) {
+                                        stabilizeReferences(ready.snapshot, merged)
+                                    } else {
+                                        merged
+                                    }
+                                    DiagnosticsUiState.Ready(nextSnapshot)
                                 } else {
-                                    merged
+                                    current
                                 }
-                                _uiState.value = DiagnosticsUiState.Ready(nextSnapshot)
                             }
                         }
                 }
@@ -193,15 +233,18 @@ class DeviceInfoViewModel(
         _isRefreshing.value = true
         try {
             val snapshot = repository.collectSnapshot(forceRefreshStatic = forceRefreshStatic)
-            val latestShizuku = repository.shizukuStatusFlow.value
-            val merged = mergeShizuku(snapshot, latestShizuku)
-            val current = _uiState.value as? DiagnosticsUiState.Ready
-            val nextSnapshot = if (current != null) {
-                stabilizeReferences(current.snapshot, merged)
-            } else {
-                merged
+            _uiState.update { current ->
+                val merged = mergeLatestAccess(snapshot)
+                val ready = current as? DiagnosticsUiState.Ready
+                val nextSnapshot = if (ready != null) {
+                    stabilizeReferences(ready.snapshot, merged)
+                } else {
+                    merged
+                }
+                DiagnosticsUiState.Ready(nextSnapshot)
             }
-            _uiState.value = DiagnosticsUiState.Ready(nextSnapshot)
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
         } catch (t: Throwable) {
             if (_uiState.value !is DiagnosticsUiState.Ready) {
                 _uiState.value = DiagnosticsUiState.Error(
@@ -245,19 +288,16 @@ class DeviceInfoViewModel(
             _isVerifyingRoot.value = true
             try {
                 val updatedRoot = repository.verifyRootAccessExplicitly()
-                val current = _uiState.value
-                if (current is DiagnosticsUiState.Ready) {
-                    val updatedOverview = current.snapshot.overview.copy(
-                        rootSummary = updatedRoot.headline,
-                        rootTone = repository.mapRootTone(updatedRoot)
-                    )
-                    _uiState.value = DiagnosticsUiState.Ready(
-                        current.snapshot.copy(
-                            overview = updatedOverview,
-                            access = current.snapshot.access.copy(root = updatedRoot),
-                            lastUpdatedMillis = System.currentTimeMillis()
+                latestVerifiedRoot = updatedRoot
+                _uiState.update { current ->
+                    if (current is DiagnosticsUiState.Ready) {
+                        val withRoot = mergeRoot(current.snapshot, updatedRoot)
+                        DiagnosticsUiState.Ready(
+                            mergeShizuku(withRoot, repository.shizukuStatusFlow.value)
                         )
-                    )
+                    } else {
+                        current
+                    }
                 }
             } finally {
                 _isVerifyingRoot.value = false
@@ -286,8 +326,16 @@ class DeviceInfoViewModel(
         return try {
             _pdfExportState.value = PdfExportUiState.PreparingSnapshot
             val collected = repository.collectSnapshot(forceRefreshStatic = false)
-            val freshSnapshot = mergeShizuku(collected, repository.shizukuStatusFlow.value)
-            _uiState.value = DiagnosticsUiState.Ready(freshSnapshot)
+            val freshSnapshot = mergeLatestAccess(collected)
+            _uiState.update { current ->
+                val ready = current as? DiagnosticsUiState.Ready
+                val next = if (ready != null) {
+                    stabilizeReferences(ready.snapshot, freshSnapshot)
+                } else {
+                    freshSnapshot
+                }
+                DiagnosticsUiState.Ready(next)
+            }
 
             _pdfExportState.value = PdfExportUiState.WritingPdf
             val generatedAtMillis = freshSnapshot.lastUpdatedMillis
@@ -303,6 +351,9 @@ class DeviceInfoViewModel(
             }
             pendingPdfExport = PreparedPdfExport(fileName = fileName, pdfBytes = pdfBytes)
             Result.success(fileName)
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            pendingPdfExport = null
+            throw ce
         } catch (t: Throwable) {
             pendingPdfExport = null
             Result.failure(t)

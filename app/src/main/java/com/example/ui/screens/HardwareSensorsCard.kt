@@ -8,6 +8,8 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +51,7 @@ import com.example.ui.components.amoledCardBorder
 import com.example.ui.theme.AnimatedExpandChevron
 import com.example.ui.theme.MonoCaptionStyle
 import java.util.Locale
+import com.example.ui.theme.AppIcons
 
 private val SensorSearchShape = RoundedCornerShape(16.dp)
 private val SensorCardShape = RoundedCornerShape(16.dp)
@@ -71,7 +73,7 @@ fun SensorsHeaderCard(
         SectionHeader(
             title = "Sensors",
             subtitle = "$totalCount unique sensors detected",
-            icon = Icons.Outlined.Sensors,
+            icon = AppIcons.Outlined.Sensors,
             trailing = {
                 StatusPill(
                     text = if (sensorQuery.isBlank()) "$totalCount sensors" else "$filteredCount/$totalCount",
@@ -170,9 +172,11 @@ internal fun SensorEntryCard(
                     else -> "Unavailable"
                 }
             }
-            Row(
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 SensorMetaChip(text = "v${sensor.version}")
                 if (showPowerChip) {

@@ -8,6 +8,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,14 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.InstallMobile
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,7 +47,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -82,6 +81,7 @@ import com.example.ui.theme.MonoCaptionStyle
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.FormatUtils
 import java.io.File
+import com.example.ui.theme.AppIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,6 +105,25 @@ fun UpdateScreen(
     LaunchedEffect(isIdle) {
         if (isIdle) {
             onCheckForUpdates()
+        }
+    }
+
+    // Automatically launch Android's package installer once download completes (unless Shizuku is connected so user can choose silent install)
+    var autoLaunchedApkPath by rememberSaveable { mutableStateOf<String?>(null) }
+    val readyState = uiState as? UpdateUiState.ReadyToInstall
+    LaunchedEffect(readyState?.apkPath, readyState?.canRequestInstall, shizukuConnected) {
+        if (!shizukuConnected &&
+            readyState != null &&
+            readyState.canRequestInstall &&
+            autoLaunchedApkPath != readyState.apkPath
+        ) {
+            autoLaunchedApkPath = readyState.apkPath
+            runCatching {
+                val file = File(readyState.apkPath)
+                if (file.exists()) {
+                    context.startActivity(ApkInstaller.buildInstallApkIntent(context, file))
+                }
+            }
         }
     }
 
@@ -193,7 +212,7 @@ fun UpdateScreen(
                     SectionHeader(
                         title = "Installed Version",
                         subtitle = stringResource(R.string.update_source_label),
-                        icon = Icons.Outlined.SystemUpdate
+                        icon = AppIcons.Outlined.SystemUpdate
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     SpecRowItem(
@@ -337,7 +356,7 @@ fun UpdateScreen(
                                         .weight(1f)
                                         .testTag("updates_view_github_button")
                                 ) {
-                                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
+                                    Icon(AppIcons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("GitHub")
                                 }
@@ -356,7 +375,7 @@ fun UpdateScreen(
                                 NoticeBanner(
                                     text = "This GitHub release does not attach an APK asset. View the release on GitHub for details.",
                                     tone = StatusTone.WARNING,
-                                    icon = Icons.Outlined.ErrorOutline
+                                    icon = AppIcons.Outlined.ErrorOutline
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
                             } else {
@@ -366,11 +385,11 @@ fun UpdateScreen(
                                         .fillMaxWidth()
                                         .testTag("updates_download_button")
                                 ) {
-                                    Icon(Icons.Outlined.Download, null, modifier = Modifier.size(18.dp))
+                                    Icon(AppIcons.Outlined.Download, null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         buildString {
-                                            append("Download & Verify APK")
+                                            append("Download & Install APK")
                                             release.apkSizeBytes?.let {
                                                 append(" (${FormatUtils.formatBytesBinary(it)})")
                                             }
@@ -386,7 +405,7 @@ fun UpdateScreen(
                                     .fillMaxWidth()
                                     .testTag("updates_view_release_button")
                             ) {
-                                Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
+                                Icon(AppIcons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("View Release on GitHub")
                             }
@@ -407,7 +426,7 @@ fun UpdateScreen(
                             SectionHeader(
                                 title = "Downloading v${currentState.release.versionName}",
                                 subtitle = currentState.release.apkFileName ?: "Release APK",
-                                icon = Icons.Outlined.Download
+                                icon = AppIcons.Outlined.Download
                             )
                             Spacer(modifier = Modifier.height(14.dp))
                             if (currentState.totalBytes > 0L) {
@@ -459,21 +478,21 @@ fun UpdateScreen(
                     is UpdateUiState.ReadyToInstall -> {
                         ReleaseDetailsCard(
                             release = currentState.release,
-                            badgeText = "Verified",
+                            badgeText = "Ready",
                             badgeTone = StatusTone.POSITIVE
                         ) {
-                            NoticeBanner(
-                                text = "SHA-256 checksum and APK signing certificate both match the installed Bonnet release.",
-                                tone = StatusTone.POSITIVE,
-                                icon = Icons.Outlined.Security
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "SHA-256: ${currentState.verifiedSha256}",
-                                style = MonoCaptionStyle,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(14.dp))
+                            if (currentState.canRequestInstall) {
+                                NoticeBanner(
+                                    text = if (shizukuConnected) {
+                                        "APK downloaded. Choose silent installation via Shizuku or use Android's package installer below."
+                                    } else {
+                                        "APK downloaded. Launching Android package installer directly — tap Install below if the prompt does not appear."
+                                    },
+                                    tone = StatusTone.POSITIVE,
+                                    icon = AppIcons.Outlined.InstallMobile
+                                )
+                                Spacer(modifier = Modifier.height(14.dp))
+                            }
 
                             if (shizukuConnected) {
                                 FilledTonalButton(
@@ -482,7 +501,7 @@ fun UpdateScreen(
                                         .fillMaxWidth()
                                         .testTag("updates_install_shizuku_button")
                                 ) {
-                                    Icon(Icons.Outlined.InstallMobile, null, modifier = Modifier.size(18.dp))
+                                    Icon(AppIcons.Outlined.InstallMobile, null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text("Install Silently via Shizuku")
                                 }
@@ -493,7 +512,7 @@ fun UpdateScreen(
                                 NoticeBanner(
                                     text = stringResource(R.string.update_install_permission_needed),
                                     tone = StatusTone.WARNING,
-                                    icon = Icons.Outlined.InstallMobile
+                                    icon = AppIcons.Outlined.InstallMobile
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Button(
@@ -511,16 +530,20 @@ fun UpdateScreen(
                             } else {
                                 Button(
                                     onClick = {
-                                        runCatching {
-                                            val file = File(currentState.apkPath)
-                                            context.startActivity(ApkInstaller.buildInstallApkIntent(context, file))
+                                        val file = File(currentState.apkPath)
+                                        if (file.exists()) {
+                                            runCatching {
+                                                context.startActivity(ApkInstaller.buildInstallApkIntent(context, file))
+                                            }
+                                        } else {
+                                            onDownloadAndVerify(currentState.release)
                                         }
                                     },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("updates_install_apk_button")
                                 ) {
-                                    Icon(Icons.Outlined.InstallMobile, null, modifier = Modifier.size(18.dp))
+                                    Icon(AppIcons.Outlined.InstallMobile, null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text("Install Update (Android Installer)")
                                 }
@@ -531,7 +554,7 @@ fun UpdateScreen(
                                 onClick = { openUrl(currentState.release.htmlUrl) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
+                                Icon(AppIcons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("View Release on GitHub")
                             }
@@ -583,7 +606,7 @@ fun UpdateScreen(
                             SectionHeader(
                                 title = currentState.title,
                                 subtitle = "Official GitHub Releases",
-                                icon = Icons.Outlined.ErrorOutline,
+                                icon = AppIcons.Outlined.ErrorOutline,
                                 trailing = { StatusPill("Error", StatusTone.WARNING) }
                             )
                             Spacer(modifier = Modifier.height(10.dp))
@@ -613,7 +636,7 @@ fun UpdateScreen(
                                         .weight(1f)
                                         .testTag("updates_error_github_button")
                                 ) {
-                                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
+                                    Icon(AppIcons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("GitHub")
                                 }
@@ -625,13 +648,13 @@ fun UpdateScreen(
                 }
             }
 
-            // Security Guarantee Card
+            // Delivery Notes Card
             item(key = "security_notes", contentType = "update_card") {
                 DiagnosticCard {
                     SectionHeader(
-                        title = "Update Security Guarantees",
-                        subtitle = "Verified before Android installer launches",
-                        icon = Icons.Outlined.Security
+                        title = "Update Delivery & Install",
+                        subtitle = "Direct APK installation from GitHub Releases",
+                        icon = AppIcons.Outlined.InstallMobile
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
@@ -641,10 +664,8 @@ fun UpdateScreen(
                             } else {
                                 append("• Fetches only stable, non-prerelease builds from github.com/neverleftdevs/DeviceInfo.\n")
                             }
-                            append("• Downloads exclusively over HTTPS from official GitHub release hosts.\n")
-                            append("• Validates published SHA-256 checksum before offering installation.\n")
-                            append("• Verifies APK signing certificate matches the installed Bonnet signature.\n")
-                            append("• Never installs updates silently; always requires explicit Android user confirmation.")
+                            append("• Downloads over HTTPS from official GitHub release hosts.\n")
+                            append("• Installs directly via Android's package installer after download without SHA-256 or signature verification (or silently via Shizuku if enabled).")
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -655,6 +676,7 @@ fun UpdateScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReleaseDetailsCard(
     release: ReleaseInfo,
@@ -666,23 +688,22 @@ private fun ReleaseDetailsCard(
         SectionHeader(
             title = release.releaseName,
             subtitle = "v${release.versionName} · Published ${FormatUtils.formatIsoDate(release.publishedAt)}",
-            icon = Icons.Outlined.SystemUpdate,
-            trailing = {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (release.isPrerelease) {
-                        StatusPill(
-                            text = "Pre-release",
-                            tone = StatusTone.WARNING,
-                            modifier = Modifier.testTag("updates_prerelease_badge")
-                        )
-                    }
-                    StatusPill(badgeText, badgeTone)
-                }
-            }
+            icon = AppIcons.Outlined.SystemUpdate
         )
+        Spacer(modifier = Modifier.height(10.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (release.isPrerelease) {
+                StatusPill(
+                    text = "Pre-release",
+                    tone = StatusTone.WARNING,
+                    modifier = Modifier.testTag("updates_prerelease_badge")
+                )
+            }
+            StatusPill(badgeText, badgeTone)
+        }
         Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = "Release Notes",

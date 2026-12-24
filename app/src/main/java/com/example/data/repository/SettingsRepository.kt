@@ -39,6 +39,7 @@ class SettingsRepository(private val context: Context) {
         val HAS_REQUESTED_NOTIFICATION_PERMISSION = booleanPreferencesKey("has_requested_notification_permission")
         val LAST_SEEN_VERSION_CODE = longPreferencesKey("last_seen_version_code")
         val LAST_SEEN_VERSION_NAME = stringPreferencesKey("last_seen_version_name")
+        val HAS_COMPLETED_WELCOME = booleanPreferencesKey("has_completed_welcome")
         val OVERVIEW_SECTION_ORDER = stringPreferencesKey("overview_section_order")
         val OVERVIEW_HIDDEN_SECTIONS = stringPreferencesKey("overview_hidden_sections")
         val OVERVIEW_GAUGE_ORDER = stringPreferencesKey("overview_gauge_order")
@@ -111,6 +112,7 @@ class SettingsRepository(private val context: Context) {
             hasRequestedNotificationPermission = prefs[Keys.HAS_REQUESTED_NOTIFICATION_PERMISSION] ?: false,
             lastSeenVersionCode = prefs[Keys.LAST_SEEN_VERSION_CODE] ?: 0L,
             lastSeenVersionName = prefs[Keys.LAST_SEEN_VERSION_NAME]?.takeIf { it.isNotBlank() },
+            hasCompletedWelcome = prefs[Keys.HAS_COMPLETED_WELCOME] ?: false,
             overviewCustomization = OverviewCustomizationConfig(
                 sectionOrder = parsedOrder,
                 hiddenSections = parsedHidden,
@@ -165,6 +167,21 @@ class SettingsRepository(private val context: Context) {
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.LAST_SEEN_VERSION_CODE] = versionCode
             prefs[Keys.LAST_SEEN_VERSION_NAME] = versionName.trim()
+        }
+    }
+
+    suspend fun setHasCompletedWelcome(completed: Boolean) {
+        context.settingsDataStore.edit { it[Keys.HAS_COMPLETED_WELCOME] = completed }
+    }
+
+    suspend fun completeWelcome(versionCode: Long, versionName: String) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.HAS_COMPLETED_WELCOME] = true
+            val existingCode = prefs[Keys.LAST_SEEN_VERSION_CODE] ?: 0L
+            if (existingCode == 0L) {
+                prefs[Keys.LAST_SEEN_VERSION_CODE] = versionCode
+                prefs[Keys.LAST_SEEN_VERSION_NAME] = versionName.trim()
+            }
         }
     }
 

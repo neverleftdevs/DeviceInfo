@@ -10,11 +10,10 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -33,20 +32,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AdminPanelSettings
-import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.DeveloperBoard
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.outlined.AdminPanelSettings
-import androidx.compose.material.icons.outlined.BatteryChargingFull
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.DeveloperBoard
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -121,6 +108,7 @@ import com.example.R
 import com.example.data.apps.AppAnalyzerRepository
 import com.example.data.shizuku.LiveShizukuPrivilegeBridge
 import com.example.data.shizuku.ShizukuMonitor
+import com.example.data.update.ApkInstaller
 import com.example.data.update.UpdateCheckScheduler
 import com.example.data.update.UpdateNotificationManager
 import com.example.model.BatteryInfo
@@ -136,13 +124,16 @@ import com.example.model.UpdateUiState
 import com.example.report.DeviceReportNaming
 import com.example.report.PdfExportUiState
 import com.example.ui.components.DraggableHorizontalItemBox
+import com.example.ui.components.DraggableVerticalItemBox
 import com.example.ui.components.ExpressiveMorphRefreshButton
 import com.example.ui.components.LocalCopyMode
 import com.example.ui.components.ProvideEditModeWobble
 import com.example.ui.components.ProvideHorizontalReorderState
+import com.example.ui.components.ProvideVerticalReorderState
 import com.example.ui.components.UpiSupportDialog
 import com.example.ui.components.WhatsNewChangelogDialog
 import com.example.ui.components.horizontalReorderContainer
+import com.example.ui.components.verticalReorderContainer
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AccessScreen
 import com.example.ui.screens.AppAnalyzerScreen
@@ -153,6 +144,8 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.SpeedTestScreen
 import com.example.ui.screens.SystemScreen
 import com.example.ui.screens.UpdateScreen
+import com.example.ui.screens.WelcomePermissionsState
+import com.example.ui.screens.WelcomeScreen
 import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.LocalIsAmoledTheme
 import com.example.ui.theme.rememberReducedMotionEnabled
@@ -167,6 +160,7 @@ import com.example.viewmodel.UpdateViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import com.example.ui.theme.AppIcons
 
 object DeviceInfoRoutes {
     const val OVERVIEW = "overview"
@@ -180,6 +174,7 @@ object DeviceInfoRoutes {
     const val ABOUT = "about"
     const val APPS = "apps"
     const val SPEED_TEST = "speed_test"
+    const val WELCOME = "welcome"
 }
 
 data class MainNavDestination(
@@ -195,36 +190,36 @@ val mainDestinations = listOf(
         route = DeviceInfoRoutes.OVERVIEW,
         title = "Bonnet",
         navLabel = "Overview",
-        selectedIcon = Icons.Filled.Dashboard,
-        unselectedIcon = Icons.Outlined.Dashboard
+        selectedIcon = AppIcons.Filled.Dashboard,
+        unselectedIcon = AppIcons.Outlined.Dashboard
     ),
     MainNavDestination(
         route = DeviceInfoRoutes.HARDWARE,
         title = "Hardware",
         navLabel = "Hardware",
-        selectedIcon = Icons.Filled.DeveloperBoard,
-        unselectedIcon = Icons.Outlined.DeveloperBoard
+        selectedIcon = AppIcons.Filled.DeveloperBoard,
+        unselectedIcon = AppIcons.Outlined.DeveloperBoard
     ),
     MainNavDestination(
         route = DeviceInfoRoutes.SYSTEM,
         title = "System",
         navLabel = "System",
-        selectedIcon = Icons.Filled.PhoneAndroid,
-        unselectedIcon = Icons.Outlined.PhoneAndroid
+        selectedIcon = AppIcons.Filled.PhoneAndroid,
+        unselectedIcon = AppIcons.Outlined.PhoneAndroid
     ),
     MainNavDestination(
         route = DeviceInfoRoutes.ACCESS,
         title = "Access",
         navLabel = "Access",
-        selectedIcon = Icons.Filled.AdminPanelSettings,
-        unselectedIcon = Icons.Outlined.AdminPanelSettings
+        selectedIcon = AppIcons.Filled.AdminPanelSettings,
+        unselectedIcon = AppIcons.Outlined.AdminPanelSettings
     ),
     MainNavDestination(
         route = DeviceInfoRoutes.BATTERY_STORAGE,
         title = "Battery & Storage",
         navLabel = "Power & Net",
-        selectedIcon = Icons.Filled.BatteryChargingFull,
-        unselectedIcon = Icons.Outlined.BatteryChargingFull
+        selectedIcon = AppIcons.Filled.BatteryChargingFull,
+        unselectedIcon = AppIcons.Outlined.BatteryChargingFull
     )
 )
 
@@ -411,38 +406,65 @@ fun DeviceInfoApp(
     var hasNotificationPermission by remember {
         mutableStateOf(UpdateNotificationManager.hasNotificationPermission(context))
     }
+    var canInstallPackages by remember {
+        mutableStateOf(ApkInstaller.canRequestPackageInstalls(context))
+    }
     var pendingNotificationEnableFromSettings by rememberSaveable { mutableStateOf(false) }
+    var pendingNotificationFromWelcomeReplay by rememberSaveable { mutableStateOf(false) }
+    var replayPermissionFeedback by rememberSaveable { mutableStateOf<String?>(null) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasNotificationPermission = granted || UpdateNotificationManager.hasNotificationPermission(context)
-        if (pendingNotificationEnableFromSettings) {
-            pendingNotificationEnableFromSettings = false
-            if (hasNotificationPermission) {
-                settingsViewModel.setUpdateNotificationsEnabled(true)
-                UpdateCheckScheduler.syncSchedule(context, true)
-                updateViewModel.checkForUpdates(
-                    silent = true,
-                    autoInstallWithShizuku = autoInstallWithShizuku,
-                    shizukuConnected = shizukuConnected,
-                    channel = updateChannel
-                )
-            } else {
-                settingsViewModel.setUpdateNotificationsEnabled(false)
-                UpdateCheckScheduler.syncSchedule(context, false)
-                scope.launch {
-                    snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar(
-                        context.getString(R.string.settings_update_notifications_perm_denied)
+        when {
+            pendingNotificationEnableFromSettings -> {
+                pendingNotificationEnableFromSettings = false
+                if (hasNotificationPermission) {
+                    settingsViewModel.setUpdateNotificationsEnabled(true)
+                    UpdateCheckScheduler.syncSchedule(context, true)
+                    updateViewModel.checkForUpdates(
+                        silent = true,
+                        autoInstallWithShizuku = autoInstallWithShizuku,
+                        shizukuConnected = shizukuConnected,
+                        channel = updateChannel
                     )
+                } else {
+                    settingsViewModel.setUpdateNotificationsEnabled(false)
+                    UpdateCheckScheduler.syncSchedule(context, false)
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(
+                            context.getString(R.string.settings_update_notifications_perm_denied)
+                        )
+                    }
                 }
             }
-        } else {
-            UpdateCheckScheduler.syncSchedule(
-                context = context,
-                enabled = updateNotificationsEnabled && hasNotificationPermission
-            )
+            pendingNotificationFromWelcomeReplay -> {
+                pendingNotificationFromWelcomeReplay = false
+                if (hasNotificationPermission) {
+                    replayPermissionFeedback = null
+                    settingsViewModel.setUpdateNotificationsEnabled(true)
+                    UpdateCheckScheduler.syncSchedule(context, true)
+                    updateViewModel.checkForUpdates(
+                        silent = true,
+                        autoInstallWithShizuku = autoInstallWithShizuku,
+                        shizukuConnected = shizukuConnected,
+                        channel = updateChannel
+                    )
+                } else {
+                    settingsViewModel.setUpdateNotificationsEnabled(false)
+                    UpdateCheckScheduler.syncSchedule(context, false)
+                    replayPermissionFeedback =
+                        context.getString(R.string.settings_update_notifications_perm_denied)
+                }
+            }
+            else -> {
+                UpdateCheckScheduler.syncSchedule(
+                    context = context,
+                    enabled = updateNotificationsEnabled && hasNotificationPermission
+                )
+            }
         }
     }
 
@@ -455,6 +477,7 @@ fun DeviceInfoApp(
                 Lifecycle.Event.ON_RESUME -> {
                     deviceInfoViewModel.onAppResumed()
                     hasNotificationPermission = UpdateNotificationManager.hasNotificationPermission(context)
+                    canInstallPackages = ApkInstaller.canRequestPackageInstalls(context)
                 }
                 else -> Unit
             }
@@ -517,6 +540,7 @@ fun DeviceInfoApp(
 
     // Emit an Android notification whenever an update matching the selected channel is found.
     LaunchedEffect(
+        enableAutoReleasePopup,
         hasLoadedSettings,
         updateUiState,
         updateChannel,
@@ -526,7 +550,7 @@ fun DeviceInfoApp(
         currentRoute
     ) {
         val available = updateUiState as? UpdateUiState.UpdateAvailable ?: return@LaunchedEffect
-        if (!hasLoadedSettings || !hasNotificationPermission || currentRoute == DeviceInfoRoutes.UPDATES) {
+        if (!enableAutoReleasePopup || !hasLoadedSettings || !hasNotificationPermission || currentRoute == DeviceInfoRoutes.UPDATES) {
             return@LaunchedEffect
         }
         if (UpdateNotificationManager.shouldNotifyForRelease(
@@ -773,13 +797,9 @@ fun DeviceInfoApp(
                                                 label = {
                                                     Text(
                                                         text = dest.navLabel,
-                                                        style = MaterialTheme.typography.labelSmall.copy(
-                                                            fontSize = 10.5.sp,
-                                                            lineHeight = 13.sp
-                                                        ),
+                                                        style = MaterialTheme.typography.labelSmall,
                                                         textAlign = TextAlign.Center,
-                                                        maxLines = 1,
-                                                        softWrap = false,
+                                                        maxLines = 2,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                 },
@@ -801,97 +821,58 @@ fun DeviceInfoApp(
                 .padding(innerPadding)
         ) {
             if (showPrimaryChrome && useNavigationRail) {
-                val haptics = LocalHapticFeedback.current
                 NavigationRail(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxHeight()
                 ) {
                     Spacer(modifier = Modifier.height(12.dp))
-                    orderedDestinations.forEachIndexed { index, dest ->
-                        key(dest.route) {
-                            val selected = currentRoute == dest.route
-                            val latestIdx by rememberUpdatedState(index)
-                            val latestCount by rememberUpdatedState(orderedDestinations.size)
-                            var railHeightPx by remember(dest.route) { mutableIntStateOf(0) }
-                            var railDragY by remember(dest.route) { mutableFloatStateOf(0f) }
-                            var isRailDragging by remember(dest.route) { mutableStateOf(false) }
-                            Box(
-                                modifier = Modifier
-                                    .zIndex(if (isRailDragging) 12f else 0f)
-                                    .onSizeChanged { railHeightPx = it.height }
-                                    .pointerInput(dest.route, isEditMode) {
-                                        if (isEditMode) {
-                                            try {
-                                                detectVerticalDragGestures(
-                                                    onDragStart = {
-                                                        isRailDragging = true
-                                                        railDragY = 0f
-                                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    },
-                                                    onVerticalDrag = { change, amount ->
-                                                        change.consume()
-                                                        val h = (railHeightPx.takeIf { it > 0 } ?: 110).toFloat()
-                                                        val maxDown = ((latestCount - 1 - latestIdx).coerceAtLeast(0) * h) + h * 0.45f
-                                                        val maxUp = -((latestIdx.coerceAtLeast(0) * h) + h * 0.45f)
-                                                        railDragY = (railDragY + amount).coerceIn(maxUp, maxDown)
-                                                        val cur = latestIdx
-                                                        if (railDragY > h * 0.52f && cur < latestCount - 1) {
-                                                            settingsViewModel.updateOverviewCustomization {
-                                                                it.moveBottomNav(cur, cur + 1)
-                                                            }
-                                                            railDragY -= h
-                                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        } else if (railDragY < -h * 0.52f && cur > 0) {
-                                                            settingsViewModel.updateOverviewCustomization {
-                                                                it.moveBottomNav(cur, cur - 1)
-                                                            }
-                                                            railDragY += h
-                                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        }
-                                                    },
-                                                    onDragEnd = {
-                                                        isRailDragging = false
-                                                        railDragY = 0f
-                                                    },
-                                                    onDragCancel = {
-                                                        isRailDragging = false
-                                                        railDragY = 0f
-                                                    }
-                                                )
-                                            } finally {
-                                                isRailDragging = false
-                                                railDragY = 0f
+                    ProvideVerticalReorderState { railReorderState ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalReorderContainer(railReorderState),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            orderedDestinations.forEachIndexed { index, dest ->
+                                key(dest.route) {
+                                    val selected = currentRoute == dest.route
+                                    DraggableVerticalItemBox(
+                                        itemKey = "rail_${dest.route}",
+                                        index = index,
+                                        itemCount = orderedDestinations.size,
+                                        isEditMode = isEditMode,
+                                        onEnterEditMode = onEnterEditMode,
+                                        onMove = { from, to ->
+                                            settingsViewModel.updateOverviewCustomization {
+                                                it.moveBottomNav(from, to)
                                             }
-                                        } else {
-                                            detectDragGesturesAfterLongPress(
-                                                onDragStart = {
-                                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    onEnterEditMode()
-                                                },
-                                                onDrag = { _, _ -> }
-                                            )
-                                        }
+                                        },
+                                        spacingDp = 4.dp,
+                                        wobbleDegrees = 1.2f,
+                                        cornerRadius = 18.dp,
+                                        modifier = Modifier.testTag("rail_drag_slot_${dest.route}")
+                                    ) {
+                                        NavigationRailItem(
+                                            selected = selected,
+                                            onClick = { navigateToMainTab(dest.route) },
+                                            icon = {
+                                                Icon(
+                                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                                    contentDescription = dest.title
+                                                )
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = dest.navLabel.replace("\n", " "),
+                                                    maxLines = 2,
+                                                    textAlign = TextAlign.Center
+                                                )
+                                            },
+                                            modifier = Modifier.testTag("rail_tab_${dest.route}")
+                                        )
                                     }
-                                    .graphicsLayer { translationY = if (isRailDragging) railDragY else 0f }
-                            ) {
-                                NavigationRailItem(
-                                    selected = selected,
-                                    onClick = { navigateToMainTab(dest.route) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                            contentDescription = dest.title
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = dest.navLabel.replace("\n", " "),
-                                            maxLines = 2,
-                                            textAlign = TextAlign.Center
-                                        )
-                                    },
-                                    modifier = Modifier.testTag("rail_tab_${dest.route}")
-                                )
+                                }
                             }
                         }
                     }
@@ -1173,6 +1154,7 @@ fun DeviceInfoApp(
                             onSelectCopyMode = { settingsViewModel.setCopyMode(it) },
                             onSelectUpdateChannel = { newChannel ->
                                 settingsViewModel.setUpdateChannel(newChannel)
+                                updateViewModel.onUpdateChannelChanged(newChannel)
                                 if (autoCheckUpdates ||
                                     updateNotificationsEnabled ||
                                     updateUiState is UpdateUiState.UpdateAvailable
@@ -1202,6 +1184,7 @@ fun DeviceInfoApp(
                                         channel = updateChannel
                                     )
                                 } else {
+                                    pendingNotificationFromWelcomeReplay = false
                                     pendingNotificationEnableFromSettings = true
                                     settingsViewModel.markNotificationPermissionRequested()
                                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -1216,7 +1199,11 @@ fun DeviceInfoApp(
                                     channel = updateChannel
                                 )
                             },
-                            onOpenSupport = { showManualSupportDialog = true }
+                            onOpenSupport = { showManualSupportDialog = true },
+                            onOpenWelcome = {
+                                replayPermissionFeedback = null
+                                navController.navigate(DeviceInfoRoutes.WELCOME)
+                            }
                         )
                     }
 
@@ -1247,6 +1234,7 @@ fun DeviceInfoApp(
                             updateChannel = updateChannel,
                             onSelectUpdateChannel = { newChannel ->
                                 settingsViewModel.setUpdateChannel(newChannel)
+                                updateViewModel.onUpdateChannelChanged(newChannel)
                                 updateViewModel.checkForUpdates(
                                     silent = false,
                                     autoInstallWithShizuku = autoInstallWithShizuku,
@@ -1297,6 +1285,95 @@ fun DeviceInfoApp(
                                 onBack = onNavigateBack
                             )
                         }
+                    }
+
+                    composable(DeviceInfoRoutes.WELCOME) {
+                        val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
+                        val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
+                        val isVerifyingRoot by deviceInfoViewModel.isVerifyingRoot.collectAsStateWithLifecycle()
+
+                        val accessSnapshot = (diagnosticsState as? DiagnosticsUiState.Ready)?.snapshot?.access
+                        val permissionsState = remember(
+                            accessSnapshot,
+                            isVerifyingRoot,
+                            hasNotificationPermission,
+                            canInstallPackages
+                        ) {
+                            WelcomePermissionsState(
+                                shizuku = accessSnapshot?.shizuku,
+                                root = accessSnapshot?.root,
+                                isVerifyingRoot = isVerifyingRoot,
+                                hasNotificationPermission = hasNotificationPermission,
+                                canInstallPackages = canInstallPackages
+                            )
+                        }
+
+                        WelcomeScreen(
+                            themeMode = settings.themeMode,
+                            dynamicColor = settings.dynamicColor,
+                            onSelectTheme = { settingsViewModel.setThemeMode(it) },
+                            onToggleDynamicColor = { settingsViewModel.setDynamicColor(it) },
+                            onFinish = {
+                                replayPermissionFeedback = null
+                                onNavigateBack()
+                            },
+                            isReplay = true,
+                            versionName = currentVersionName,
+                            permissionsState = permissionsState,
+                            onRequestShizukuPermission = {
+                                when (deviceInfoViewModel.requestShizukuPermission()) {
+                                    ShizukuMonitor.PermissionRequestDispatchResult.DISPATCHED,
+                                    ShizukuMonitor.PermissionRequestDispatchResult.ALREADY_GRANTED -> {
+                                        replayPermissionFeedback = null
+                                    }
+                                    ShizukuMonitor.PermissionRequestDispatchResult.RATIONALE_REQUIRED_DISPATCHED -> {
+                                        replayPermissionFeedback = "If no prompt appears, authorize Bonnet in the Shizuku app."
+                                    }
+                                    ShizukuMonitor.PermissionRequestDispatchResult.NOT_RUNNING -> {
+                                        replayPermissionFeedback = "Shizuku service is not running."
+                                    }
+                                    ShizukuMonitor.PermissionRequestDispatchResult.UNSUPPORTED_PRE_V11 -> {
+                                        replayPermissionFeedback = "Installed Shizuku version is older than API v11."
+                                    }
+                                    ShizukuMonitor.PermissionRequestDispatchResult.FAILED -> {
+                                        replayPermissionFeedback = "Failed to request Shizuku permission."
+                                    }
+                                }
+                            },
+                            onReconnectShizuku = {
+                                replayPermissionFeedback = null
+                                deviceInfoViewModel.reconnectShizuku()
+                            },
+                            onOpenShizukuApp = { pkg ->
+                                val launchIntent = context.packageManager.getLaunchIntentForPackage(pkg)
+                                if (launchIntent != null) {
+                                    context.startActivity(launchIntent)
+                                } else {
+                                    replayPermissionFeedback = "Unable to launch Shizuku app."
+                                }
+                            },
+                            onVerifyRootAccess = {
+                                replayPermissionFeedback = null
+                                deviceInfoViewModel.verifyRootAccessExplicitly()
+                            },
+                            onRequestNotificationPermission = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    pendingNotificationEnableFromSettings = false
+                                    pendingNotificationFromWelcomeReplay = true
+                                    settingsViewModel.markNotificationPermissionRequested()
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                            onRequestInstallPermission = {
+                                runCatching {
+                                    context.startActivity(ApkInstaller.buildInstallPermissionIntent(context))
+                                }.onFailure {
+                                    replayPermissionFeedback = context.getString(R.string.update_install_permission_needed)
+                                }
+                            },
+                            permissionFeedbackMessage = replayPermissionFeedback,
+                            onDismissPermissionFeedback = { replayPermissionFeedback = null }
+                        )
                     }
                 }
             }
@@ -1596,7 +1673,7 @@ internal fun DeviceInfoPrimaryTopBar(
                     modifier = Modifier.testTag("topbar_customize_toggle")
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Tune,
+                        imageVector = AppIcons.Outlined.Tune,
                         contentDescription = stringResource(R.string.action_customize)
                     )
                 }
@@ -1647,20 +1724,20 @@ private fun EditModeBanner(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 4.dp),
+                .padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f)
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Tune,
+                    imageVector = AppIcons.Outlined.Tune,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = stringResource(R.string.edit_mode_hint),
                     style = MaterialTheme.typography.labelMedium,
@@ -1671,12 +1748,13 @@ private fun EditModeBanner(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(
                     onClick = onReset,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .testTag("edit_mode_reset_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.RestartAlt,
+                        imageVector = AppIcons.Outlined.RestartAlt,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -1689,6 +1767,7 @@ private fun EditModeBanner(
                 }
                 TextButton(
                     onClick = onDone,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .testTag("edit_mode_done_button")

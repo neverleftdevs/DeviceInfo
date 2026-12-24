@@ -185,7 +185,7 @@ class UpdateChannelFeatureTest {
             assertNotNull(preRelease)
             assertEquals("9.9.0-beta.1", preRelease!!.versionName)
             assertTrue(preRelease.isPrerelease)
-            assertEquals(prereleaseSha, preRelease.expectedSha256)
+            org.junit.Assert.assertNull(preRelease.expectedSha256)
 
             val vm = UpdateViewModel(repo)
             vm.checkForUpdates(channel = UpdateChannel.STABLE)

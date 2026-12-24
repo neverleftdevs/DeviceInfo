@@ -25,17 +25,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.PictureAsPdf
-import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.SystemUpdate
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -86,6 +78,7 @@ import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.util.ExternalLinkOpener
 import com.example.util.InstalledAppVersionReader
+import com.example.ui.theme.AppIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -110,6 +103,7 @@ fun SettingsScreen(
     onToggleUpdateNotifications: (Boolean) -> Unit = {},
     onOpenChangelog: () -> Unit = {},
     onOpenSupport: () -> Unit = {},
+    onOpenWelcome: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -120,7 +114,7 @@ fun SettingsScreen(
     if (showPrivacyDialog) {
         AlertDialog(
             onDismissRequest = { showPrivacyDialog = false },
-            icon = { Icon(Icons.Outlined.PrivacyTip, contentDescription = null) },
+            icon = { Icon(AppIcons.Outlined.PrivacyTip, contentDescription = null) },
             title = { Text(stringResource(R.string.settings_privacy)) },
             text = { Text(stringResource(R.string.privacy_statement_full)) },
             confirmButton = {
@@ -134,7 +128,7 @@ fun SettingsScreen(
     if (showLicensesDialog) {
         AlertDialog(
             onDismissRequest = { showLicensesDialog = false },
-            icon = { Icon(Icons.Outlined.Description, contentDescription = null) },
+            icon = { Icon(AppIcons.Outlined.Description, contentDescription = null) },
             title = { Text(stringResource(R.string.settings_licenses)) },
             text = {
                 Text(
@@ -145,7 +139,7 @@ fun SettingsScreen(
                         "• Kotlin Coroutines (Apache 2.0)\n" +
                         "• Shizuku API & Provider (MIT / Apache 2.0)\n" +
                         "• Retrofit, OkHttp, Moshi (Apache 2.0)\n" +
-                        "• Space Grotesk, Plus Jakarta Sans, JetBrains Mono (SIL OFL 1.1)"
+                        "• Android System Typography (Follows active device font)"
                 )
             },
             confirmButton = {
@@ -201,7 +195,7 @@ fun SettingsScreen(
                     SectionHeader(
                         title = stringResource(R.string.settings_appearance),
                         subtitle = "Material You & theme preference",
-                        icon = Icons.Outlined.Palette
+                        icon = AppIcons.Outlined.Palette
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
@@ -278,7 +272,7 @@ fun SettingsScreen(
                     SectionHeader(
                         title = stringResource(R.string.settings_copy_section),
                         subtitle = stringResource(R.string.settings_copy_subtitle),
-                        icon = Icons.Outlined.ContentCopy
+                        icon = AppIcons.Outlined.ContentCopy
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     val allLabel = stringResource(R.string.settings_copy_all)
@@ -336,7 +330,7 @@ fun SettingsScreen(
                     SectionHeader(
                         title = "Diagnostics & Updates",
                         subtitle = "Data refresh and official GitHub releases",
-                        icon = Icons.Outlined.SystemUpdate
+                        icon = AppIcons.Outlined.SystemUpdate
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -352,7 +346,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                     )
                     SettingsActionRow(
-                        icon = Icons.Outlined.PictureAsPdf,
+                        icon = AppIcons.Outlined.PictureAsPdf,
                         title = stringResource(R.string.export_report_title),
                         subtitle = if (isExportingReport) {
                             stringResource(R.string.export_report_preparing)
@@ -367,7 +361,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                     )
                     SettingsActionRow(
-                        icon = Icons.Outlined.SystemUpdate,
+                        icon = AppIcons.Outlined.SystemUpdate,
                         title = stringResource(R.string.settings_check_updates),
                         subtitle = stringResource(R.string.settings_check_updates_desc),
                         badgeText = if (hasUpdateBadge) "Update" else null,
@@ -555,7 +549,18 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     SettingsActionRow(
-                        icon = Icons.Outlined.AutoAwesome,
+                        icon = AppIcons.Outlined.WavingHand,
+                        title = stringResource(R.string.settings_welcome_row_title),
+                        subtitle = stringResource(R.string.settings_welcome_row_desc),
+                        onClick = onOpenWelcome,
+                        testTag = "settings_welcome_row"
+                    )
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
+                    SettingsActionRow(
+                        icon = AppIcons.Outlined.AutoAwesome,
                         title = stringResource(R.string.changelog_row_title),
                         subtitle = stringResource(R.string.changelog_row_desc),
                         onClick = onOpenChangelog,
@@ -588,7 +593,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                     )
                     SettingsActionRow(
-                        icon = Icons.Outlined.Description,
+                        icon = AppIcons.Outlined.Description,
                         title = stringResource(R.string.settings_licenses),
                         subtitle = stringResource(R.string.settings_licenses_desc),
                         onClick = { showLicensesDialog = true },
@@ -599,7 +604,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                     )
                     SettingsActionRow(
-                        icon = Icons.Outlined.PrivacyTip,
+                        icon = AppIcons.Outlined.PrivacyTip,
                         title = stringResource(R.string.settings_privacy),
                         subtitle = stringResource(R.string.settings_privacy_desc),
                         onClick = { showPrivacyDialog = true },
@@ -785,7 +790,7 @@ private fun SettingsActionRow(
         }
         Spacer(modifier = Modifier.width(4.dp))
         Icon(
-            imageVector = Icons.Rounded.ChevronRight,
+            imageVector = AppIcons.Rounded.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )

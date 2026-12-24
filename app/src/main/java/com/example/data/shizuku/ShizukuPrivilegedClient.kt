@@ -61,39 +61,55 @@ class LiveShizukuPrivilegeBridge(
         if (!apkFile.exists() || apkFile.length() <= 0L) {
             return@withContext Result.failure(IllegalArgumentException("Verified APK file is missing."))
         }
-        val binder = acquireWorkerBinder()
-            ?: return@withContext Result.failure(IllegalStateException("Shizuku privileged service is not connected."))
+        var lastError: Throwable? = null
+        repeat(2) { attempt ->
+            val binder = acquireWorkerBinder()
+                ?: return@withContext Result.failure(IllegalStateException("Shizuku privileged service is not connected."))
 
-        val data = Parcel.obtain()
-        val reply = Parcel.obtain()
-        var pfd: ParcelFileDescriptor? = null
-        try {
-            pfd = ParcelFileDescriptor.open(apkFile, ParcelFileDescriptor.MODE_READ_ONLY)
-            data.writeInterfaceToken(ShizukuUserService.DESCRIPTOR)
-            data.writeParcelable(pfd, 0)
-            data.writeLong(apkFile.length())
-            data.writeString(context.packageName)
-            binder.transact(ShizukuUserService.CODE_INSTALL_APK_FD, data, reply, 0)
-            reply.readException()
-            val exitCode = reply.readInt()
-            val stdout = reply.readString().orEmpty()
-            val stderr = reply.readString().orEmpty()
-            if (exitCode == 0 && !stdout.contains("Failure", ignoreCase = true)) {
-                Result.success(stdout.ifBlank { "Update installed via Shizuku." })
-            } else {
-                val reason = listOf(stderr, stdout).firstOrNull { it.isNotBlank() } ?: "Exit code $exitCode"
-                Result.failure(IllegalStateException("Shizuku install failed: $reason"))
+            val data = Parcel.obtain()
+            val reply = Parcel.obtain()
+            var pfd: ParcelFileDescriptor? = null
+            try {
+                pfd = ParcelFileDescriptor.open(apkFile, ParcelFileDescriptor.MODE_READ_ONLY)
+                data.writeInterfaceToken(ShizukuUserService.DESCRIPTOR)
+                data.writeParcelable(pfd, 0)
+                data.writeLong(apkFile.length())
+                data.writeString(context.packageName)
+                binder.transact(ShizukuUserService.CODE_INSTALL_APK_FD, data, reply, 0)
+                reply.readException()
+                val exitCode = reply.readInt()
+                val stdout = reply.readString().orEmpty()
+                val stderr = reply.readString().orEmpty()
+                val failedOutput = stdout.contains("Failure", ignoreCase = true) ||
+                    stderr.contains("Failure", ignoreCase = true)
+                return@withContext if (exitCode == 0 && !failedOutput) {
+                    Result.success(stdout.ifBlank { "Update installed via Shizuku." })
+                } else {
+                    val reason = listOf(stderr, stdout).firstOrNull { it.isNotBlank() } ?: "Exit code $exitCode"
+                    Result.failure(IllegalStateException("Shizuku install failed: $reason"))
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (dead: android.os.DeadObjectException) {
+                workerBinder = null
+                lastError = dead
+                if (attempt == 1) {
+                    return@withContext Result.failure(
+                        IllegalStateException(dead.message ?: "Shizuku Binder connection dropped.", dead)
+                    )
+                }
+            } catch (t: Throwable) {
+                workerBinder = null
+                return@withContext Result.failure(
+                    IllegalStateException(t.message ?: "Shizuku Binder transaction failed.", t)
+                )
+            } finally {
+                runCatching { pfd?.close() }
+                data.recycle()
+                reply.recycle()
             }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            workerBinder = null
-            Result.failure(IllegalStateException(t.message ?: "Shizuku Binder transaction failed.", t))
-        } finally {
-            runCatching { pfd?.close() }
-            data.recycle()
-            reply.recycle()
         }
+        Result.failure(IllegalStateException(lastError?.message ?: "Shizuku Binder transaction failed.", lastError))
     }
 
     override suspend fun grantPermission(packageName: String, permission: String): Result<Unit> {
@@ -200,19 +216,26 @@ class LiveShizukuPrivilegeBridge(
             suspendCancellableCoroutine { cont ->
                 val connection = object : ServiceConnection {
                     override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                        if (!cont.isActive) {
+                            runCatching { Shizuku.unbindUserService(userServiceArgs, this, false) }
+                            return
+                        }
                         if (service != null) {
                             runCatching {
                                 service.linkToDeath({ workerBinder = null }, 0)
                             }
                             workerBinder = service
                         }
-                        if (cont.isActive) cont.resume(service)
+                        cont.resume(service)
                     }
 
                     override fun onServiceDisconnected(name: ComponentName?) {
                         workerBinder = null
                         if (cont.isActive) cont.resume(null)
                     }
+                }
+                cont.invokeOnCancellation {
+                    runCatching { Shizuku.unbindUserService(userServiceArgs, connection, false) }
                 }
                 try {
                     Shizuku.bindUserService(userServiceArgs, connection)

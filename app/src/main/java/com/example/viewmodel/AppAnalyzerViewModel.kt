@@ -363,6 +363,9 @@ class AppAnalyzerViewModel(
             onRequireAppInfoFallback()
             return
         }
+        if (_busyPermissionName.value != null) {
+            return
+        }
         viewModelScope.launch {
             _busyPermissionName.value = permissionName
             try {
@@ -375,11 +378,12 @@ class AppAnalyzerViewModel(
                     onSuccess = {
                         val action = if (targetGranted) "Granted" else "Revoked"
                         onResultMessage("$action ${permissionName.substringAfterLast('.')}")
-                        // Refresh live permission state only if this app's detail sheet is still open
+                        // Refresh live permission state only if this installed app's detail sheet is still open
                         val currentDetail = _selectedInspection.value
                         if (currentDetail != null && !currentDetail.isExternalApk && currentDetail.summary.packageName == packageName) {
                             repository.inspectInstalledApp(packageName, currentDetail.summary.sourceApkPath).onSuccess { refreshed ->
-                                if (_selectedInspection.value?.summary?.packageName == packageName) {
+                                val latest = _selectedInspection.value
+                                if (latest != null && !latest.isExternalApk && latest.summary.packageName == packageName) {
                                     _selectedInspection.value = refreshed
                                 }
                             }

@@ -6,28 +6,24 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.NetworkCheck
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.Stop
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,6 +59,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -91,6 +88,7 @@ import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.sin
+import com.example.ui.theme.AppIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -171,7 +169,7 @@ fun SpeedTestScreen(
                         } else {
                             "Offline · No active internet connection"
                         },
-                        icon = Icons.Outlined.Speed,
+                        icon = AppIcons.Outlined.Speed,
                         trailing = { StatusPill(text = phasePill.first, tone = phasePill.second) }
                     )
 
@@ -203,7 +201,7 @@ fun SpeedTestScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(210.dp),
+                            .heightIn(min = 210.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         SpeedometerArcGauge(
@@ -217,7 +215,9 @@ fun SpeedTestScreen(
 
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(top = 12.dp)
+                            modifier = Modifier
+                                .widthIn(max = 152.dp)
+                                .padding(top = 12.dp, start = 4.dp, end = 4.dp)
                         ) {
                             Text(
                                 text = mainNumberText,
@@ -225,13 +225,19 @@ fun SpeedTestScreen(
                                     fontFeatureSettings = "tnum",
                                     fontWeight = FontWeight.Bold
                                 ),
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = unitLabel,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = gaugeAccent,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
@@ -244,7 +250,10 @@ fun SpeedTestScreen(
                                     SpeedTestPhase.ERROR -> "Test failed"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -264,7 +273,7 @@ fun SpeedTestScreen(
                         NoticeBanner(
                             text = err,
                             tone = StatusTone.WARNING,
-                            icon = Icons.Outlined.NetworkCheck
+                            icon = AppIcons.Outlined.NetworkCheck
                         )
                     }
 
@@ -280,7 +289,7 @@ fun SpeedTestScreen(
                                 .fillMaxWidth()
                                 .testTag("speed_test_action_button")
                         ) {
-                            Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Stop Speed Test")
                         }
@@ -316,7 +325,7 @@ fun SpeedTestScreen(
                             label = "Ping",
                             value = state.pingMs?.let { "${formatDecimal(it, 1)} ms" } ?: "—",
                             subLabel = "Median RTT",
-                            icon = Icons.Outlined.Timer,
+                            icon = AppIcons.Outlined.Timer,
                             accent = MaterialTheme.colorScheme.primary,
                             onClick = {
                                 state.pingMs?.let { onCopy("Ping", "${formatDecimal(it, 1)} ms") }
@@ -329,7 +338,7 @@ fun SpeedTestScreen(
                             label = "Jitter",
                             value = state.jitterMs?.let { "${formatDecimal(it, 1)} ms" } ?: "—",
                             subLabel = "RTT Variance",
-                            icon = Icons.Outlined.Timeline,
+                            icon = AppIcons.Outlined.Timeline,
                             accent = MaterialTheme.colorScheme.secondary,
                             onClick = {
                                 state.jitterMs?.let { onCopy("Jitter", "${formatDecimal(it, 1)} ms") }
@@ -347,7 +356,7 @@ fun SpeedTestScreen(
                             label = "Download",
                             value = state.downloadMbps?.let { "${formatSpeedNumber(it)} Mbps" } ?: "—",
                             subLabel = state.peakDownloadMbps?.let { "Peak ${formatSpeedNumber(it)} Mbps" } ?: "Sustained",
-                            icon = Icons.Outlined.ArrowDownward,
+                            icon = AppIcons.Outlined.ArrowDownward,
                             accent = MaterialTheme.colorScheme.primary,
                             onClick = {
                                 state.downloadMbps?.let { onCopy("Download Speed", "${formatSpeedNumber(it)} Mbps") }
@@ -360,7 +369,7 @@ fun SpeedTestScreen(
                             label = "Upload",
                             value = state.uploadMbps?.let { "${formatSpeedNumber(it)} Mbps" } ?: "—",
                             subLabel = state.peakUploadMbps?.let { "Peak ${formatSpeedNumber(it)} Mbps" } ?: "Sustained",
-                            icon = Icons.Outlined.ArrowUpward,
+                            icon = AppIcons.Outlined.ArrowUpward,
                             accent = MaterialTheme.colorScheme.tertiary,
                             onClick = {
                                 state.uploadMbps?.let { onCopy("Upload Speed", "${formatSpeedNumber(it)} Mbps") }
@@ -379,7 +388,7 @@ fun SpeedTestScreen(
                     SectionHeader(
                         title = "Throughput Timeline",
                         subtitle = "Live Download & Upload waveform",
-                        icon = Icons.Outlined.Timeline
+                        icon = AppIcons.Outlined.Timeline
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     SpeedSparklineChart(
@@ -399,7 +408,7 @@ fun SpeedTestScreen(
                     SectionHeader(
                         title = "Test Session Details",
                         subtitle = if (copyMode == CopyMode.ALL) "Tap any value to copy" else "Session details",
-                        icon = Icons.Outlined.Public
+                        icon = AppIcons.Outlined.Public
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     val rows = remember(state, connectivity) {
@@ -680,9 +689,11 @@ private fun SpeedSparklineChart(
                     }
                 }
         )
-        Row(
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(

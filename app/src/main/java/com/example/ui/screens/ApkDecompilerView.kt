@@ -26,16 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Clear
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.FileOpen
-import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -89,6 +81,7 @@ import com.example.ui.components.amoledCardBorder
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.ui.theme.MonoValueStyle
 import com.example.util.FormatUtils
+import com.example.ui.theme.AppIcons
 
 @Composable
 fun DecompileApksSectionCard(
@@ -105,12 +98,12 @@ fun DecompileApksSectionCard(
         SectionHeader(
             title = stringResource(R.string.decompile_apks_title),
             subtitle = stringResource(R.string.decompile_apks_subtitle),
-            icon = Icons.Outlined.Code,
+            icon = AppIcons.Outlined.Code,
             trailing = {
                 StatusPill(
                     text = if (isDecompiling) "Decompiling…" else "Fast Engine",
                     tone = if (isDecompiling) StatusTone.INFO else StatusTone.POSITIVE,
-                    icon = Icons.Outlined.Bolt
+                    icon = AppIcons.Outlined.Bolt
                 )
             }
         )
@@ -151,7 +144,7 @@ fun DecompileApksSectionCard(
                     .weight(1f)
                     .testTag("decompile_pick_apk_button")
             ) {
-                Icon(Icons.Outlined.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(AppIcons.Outlined.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Select .apk", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -162,7 +155,7 @@ fun DecompileApksSectionCard(
                     .weight(1f)
                     .testTag("decompile_pick_installed_button")
             ) {
-                Icon(Icons.Outlined.Apps, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(AppIcons.Outlined.Apps, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Installed App", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -190,7 +183,7 @@ fun InstalledAppDecompilePickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.Code, contentDescription = null) },
+        icon = { Icon(AppIcons.Outlined.Code, contentDescription = null) },
         title = { Text("Select App to Decompile") },
         text = {
             Column(
@@ -247,7 +240,7 @@ fun InstalledAppDecompilePickerDialog(
                                     )
                                 }
                                 Icon(
-                                    imageVector = Icons.Rounded.ChevronRight,
+                                    imageVector = AppIcons.Rounded.ChevronRight,
                                     contentDescription = "Decompile ${app.appName}",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -407,7 +400,7 @@ fun DecompiledApkWorkspaceView(
                     StatusPill(
                         text = "${result.elapsedMillis} ms",
                         tone = StatusTone.POSITIVE,
-                        icon = Icons.Outlined.Bolt
+                        icon = AppIcons.Outlined.Bolt
                     )
                 }
 
@@ -438,7 +431,7 @@ fun DecompiledApkWorkspaceView(
                     if (isExportingZip) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                     } else {
-                        Icon(Icons.Outlined.FolderZip, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(AppIcons.Outlined.FolderZip, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(if (isExportingZip) "Exporting Decompiled .zip..." else "Export Decompiled Files (.zip)")
@@ -536,13 +529,18 @@ private fun ManifestTabContent(
                     Text(
                         text = "Decoded AndroidManifest.xml",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
                     )
                     FilledTonalButton(
                         onClick = { onCopy("AndroidManifest.xml", result.manifestXml) },
                         modifier = Modifier.testTag("copy_manifest_xml_button")
                     ) {
-                        Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(AppIcons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Copy XML")
                     }
@@ -638,15 +636,22 @@ private fun ClassesTabContent(
                     .fillMaxWidth()
                     .testTag("decompiler_class_search")
             )
-            Row(
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 FilterChip(
                     selected = appClassesOnly,
                     onClick = onToggleAppOnly,
-                    label = { Text("App pkg ($appPkgPrefix.*)") },
+                    label = {
+                        Text(
+                            text = "App pkg ($appPkgPrefix.*)",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     modifier = Modifier.testTag("decompiler_filter_app_classes")
                 )
                 Text(
@@ -706,7 +711,7 @@ private fun ClassesTabContent(
                         StatusPill(text = cls.dexFileName, tone = StatusTone.NEUTRAL, icon = null)
                         Spacer(modifier = Modifier.width(4.dp))
                         Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
+                            imageVector = AppIcons.Rounded.ChevronRight,
                             contentDescription = "Decompile ${cls.simpleName}",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -811,7 +816,7 @@ private fun FilesTabContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Description,
+                            imageVector = AppIcons.Outlined.Description,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
@@ -832,7 +837,7 @@ private fun FilesTabContent(
                             )
                         }
                         Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
+                            imageVector = AppIcons.Rounded.ChevronRight,
                             contentDescription = "Inspect ${entry.path}",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -923,7 +928,7 @@ private fun StringsTabContent(
                             overflow = TextOverflow.Ellipsis
                         )
                         Icon(
-                            imageVector = Icons.Outlined.ContentCopy,
+                            imageVector = AppIcons.Outlined.ContentCopy,
                             contentDescription = "Copy string",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             modifier = Modifier.size(16.dp)
@@ -982,11 +987,15 @@ private fun DecompiledClassViewer(
                 onClick = { onCopy(source.summary.simpleName, codeText) },
                 modifier = Modifier.testTag("copy_decompiled_class_button")
             ) {
-                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy class source")
+                Icon(AppIcons.Outlined.ContentCopy, contentDescription = "Copy class source")
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             FilterChip(
                 selected = !showSmali,
                 onClick = { showSmali = false },
@@ -1060,12 +1069,16 @@ private fun DecompiledEntryPreviewViewer(
                 onClick = { onCopy(preview.path, preview.content) },
                 modifier = Modifier.testTag("copy_entry_preview_button")
             ) {
-                Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy file content")
+                Icon(AppIcons.Outlined.ContentCopy, contentDescription = "Copy file content")
             }
         }
 
         if (preview.isDecodedXml || preview.truncated) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 if (preview.isDecodedXml) {
                     StatusPill(text = "Decoded Binary XML", tone = StatusTone.POSITIVE, icon = null)
                 }

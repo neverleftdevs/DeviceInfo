@@ -20,6 +20,7 @@ import com.example.data.shizuku.ShizukuMonitor
 import com.example.data.storage.StorageInfoCollector
 import com.example.data.system.SystemInfoCollector
 import com.example.data.update.UpdateCheckScheduler
+import com.example.data.update.UpdateNotificationManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -65,7 +66,8 @@ class DeviceInfoApplication : Application() {
         appScope.launch {
             runCatching {
                 val enabled = container.settingsRepository.settingsFlow.first().updateNotificationsEnabled
-                UpdateCheckScheduler.syncSchedule(this@DeviceInfoApplication, enabled)
+                val permitted = UpdateNotificationManager.hasNotificationPermission(this@DeviceInfoApplication)
+                UpdateCheckScheduler.syncSchedule(this@DeviceInfoApplication, enabled && permitted)
             }
         }
     }

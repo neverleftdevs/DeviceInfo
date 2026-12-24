@@ -92,9 +92,20 @@ class SettingsViewModel(
         viewModelScope.launch { repository.markVersionSeen(versionCode, versionName) }
     }
 
+    fun setHasCompletedWelcome(completed: Boolean) {
+        viewModelScope.launch { repository.setHasCompletedWelcome(completed) }
+    }
+
+    fun completeWelcome(versionCode: Long, versionName: String) {
+        viewModelScope.launch { repository.completeWelcome(versionCode, versionName) }
+    }
+
+    private fun currentEffectiveCustomization(): OverviewCustomizationConfig =
+        (pendingCustomization.value ?: settings.value.overviewCustomization).normalized()
+
     fun setOverviewCustomization(config: OverviewCustomizationConfig) {
         val normalized = config.normalized()
-        if (normalized == settings.value.overviewCustomization.normalized() && pendingCustomization.value != null) {
+        if (normalized == currentEffectiveCustomization() && pendingCustomization.value != null) {
             return
         }
         pendingCustomization.value = normalized
@@ -104,7 +115,7 @@ class SettingsViewModel(
     fun updateOverviewCustomization(
         transform: (OverviewCustomizationConfig) -> OverviewCustomizationConfig
     ) {
-        val current = settings.value.overviewCustomization.normalized()
+        val current = currentEffectiveCustomization()
         val updated = transform(current).normalized()
         if (updated == current) return
         pendingCustomization.value = updated

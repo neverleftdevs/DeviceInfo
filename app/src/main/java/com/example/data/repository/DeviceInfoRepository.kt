@@ -85,12 +85,12 @@ class DeviceInfoRepository(
                 val connectivityDeferred = async { connectivityCollector.collect() }
 
                 val cpu = cpuDeferred.await()
-                val gpu = cachedGpu ?: gpuDeferred!!.await()
+                val gpu = cachedGpu ?: gpuDeferred?.await() ?: gpuCollector.collect(forceRefresh = forceRefreshStatic)
                 val ram = ramDeferred.await()
                 val display = displayDeferred.await()
-                val sensors = cachedSensors ?: sensorsDeferred!!.await()
-                val system = cachedSystem ?: systemDeferred!!.await()
-                val deviceName = cachedDeviceName ?: deviceNameDeferred!!.await()
+                val sensors = cachedSensors ?: sensorsDeferred?.await() ?: sensorCollector.collect(forceRefresh = forceRefreshStatic)
+                val system = cachedSystem ?: systemDeferred?.await() ?: systemCollector.collect(forceRefresh = forceRefreshStatic)
+                val deviceName = cachedDeviceName ?: deviceNameDeferred?.await() ?: systemCollector.readDeviceName(forceRefresh = forceRefreshStatic)
                 val root = rootDeferred.await()
                 val shizuku = shizukuDeferred.await()
                 val adb = adbDeferred.await()

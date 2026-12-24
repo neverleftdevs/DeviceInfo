@@ -18,20 +18,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.outlined.PrivacyTip
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -84,6 +72,7 @@ import com.example.util.InstalledAppVersionReader
 import com.example.util.UpiSupportHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.example.ui.theme.AppIcons
 
 object NeverleftLinks {
     const val ORGANIZATION_URL = "https://github.com/neverleftdevs"
@@ -333,7 +322,7 @@ fun AboutScreen(
                                         .testTag("about_open_upi_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.AccountBalanceWallet,
+                                        imageVector = AppIcons.Rounded.AccountBalanceWallet,
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -352,7 +341,7 @@ fun AboutScreen(
                                         .testTag("about_show_qr_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.QrCode2,
+                                        imageVector = AppIcons.Rounded.QrCode2,
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -376,7 +365,7 @@ fun AboutScreen(
                                     .testTag("about_copy_upi_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.ContentCopy,
+                                    imageVector = AppIcons.Rounded.ContentCopy,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -407,7 +396,7 @@ fun AboutScreen(
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.AutoAwesome,
+                                imageVector = AppIcons.Outlined.AutoAwesome,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
@@ -427,7 +416,7 @@ fun AboutScreen(
                             }
                         }
                         Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
+                            imageVector = AppIcons.Rounded.ChevronRight,
                             contentDescription = "Open changelog",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
@@ -442,7 +431,7 @@ fun AboutScreen(
                     SectionHeader(
                         title = "About Bonnet",
                         subtitle = "Open-source native Android diagnostics",
-                        icon = Icons.Outlined.Code
+                        icon = AppIcons.Outlined.Code
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
@@ -465,7 +454,7 @@ fun AboutScreen(
                     SectionHeader(
                         title = "Project & Social Links",
                         subtitle = "Never Left · neverleftdevs",
-                        icon = Icons.Outlined.Groups
+                        icon = AppIcons.Outlined.Groups
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -488,7 +477,7 @@ fun AboutScreen(
                                 testTag = "about_link_instagram"
                             ),
                             AboutLinkEntry(
-                                icon = Icons.Outlined.Groups,
+                                icon = AppIcons.Outlined.Groups,
                                 title = "neverleftdevs GitHub Organization",
                                 subtitle = NeverleftLinks.ORGANIZATION_URL.removePrefix("https://"),
                                 url = NeverleftLinks.ORGANIZATION_URL,
@@ -496,7 +485,7 @@ fun AboutScreen(
                                 testTag = "about_link_org"
                             ),
                             AboutLinkEntry(
-                                icon = Icons.Outlined.BugReport,
+                                icon = AppIcons.Outlined.BugReport,
                                 title = "Report an Issue",
                                 subtitle = NeverleftLinks.ISSUES_URL.removePrefix("https://"),
                                 url = NeverleftLinks.ISSUES_URL,
@@ -504,7 +493,7 @@ fun AboutScreen(
                                 testTag = "about_link_issues"
                             ),
                             AboutLinkEntry(
-                                icon = Icons.Outlined.Lightbulb,
+                                icon = AppIcons.Outlined.Lightbulb,
                                 title = "Request a Feature",
                                 subtitle = NeverleftLinks.FEATURE_REQUESTS_URL.removePrefix("https://"),
                                 url = NeverleftLinks.FEATURE_REQUESTS_URL,
@@ -512,7 +501,7 @@ fun AboutScreen(
                                 testTag = "about_link_features"
                             ),
                             AboutLinkEntry(
-                                icon = Icons.Outlined.Description,
+                                icon = AppIcons.Outlined.Description,
                                 title = "Apache License 2.0",
                                 subtitle = NeverleftLinks.LICENSE_URL.removePrefix("https://"),
                                 url = NeverleftLinks.LICENSE_URL,
@@ -548,7 +537,7 @@ fun AboutScreen(
                     SectionHeader(
                         title = "Privacy Statement",
                         subtitle = "Local-first diagnostics",
-                        icon = Icons.Outlined.PrivacyTip
+                        icon = AppIcons.Outlined.PrivacyTip
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
@@ -565,7 +554,7 @@ fun AboutScreen(
                     SectionHeader(
                         title = "Third-Party Acknowledgements",
                         subtitle = "Libraries & open-source components",
-                        icon = Icons.Outlined.Description
+                        icon = AppIcons.Outlined.Description
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     val libs = remember {
@@ -575,7 +564,7 @@ fun AboutScreen(
                             "Kotlin & Coroutines" to "Language runtime & structured concurrency (Apache 2.0)",
                             "Shizuku API (RikkaApps)" to "Official Shizuku binder integration (MIT / Apache 2.0)",
                             "Retrofit, OkHttp & Moshi" to "GitHub Releases networking & JSON parsing (Apache 2.0)",
-                            "Space Grotesk, Plus Jakarta Sans & JetBrains Mono" to "Typography families (SIL OFL 1.1)"
+                            "Android System Typography" to "Adapts automatically to your device font & text scaling"
                         )
                     }
                     libs.forEachIndexed { idx, (name, desc) ->
@@ -671,7 +660,7 @@ private fun ExternalLinkRow(
             }
         }
         Icon(
-            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+            imageVector = AppIcons.AutoMirrored.Rounded.OpenInNew,
             contentDescription = "Open $title",
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(18.dp)

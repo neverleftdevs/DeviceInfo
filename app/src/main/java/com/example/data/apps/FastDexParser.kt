@@ -46,24 +46,32 @@ class ParsedDexArchive(
         val endianTag = buf.getInt(40)
         require(endianTag == 0x12345678) { "Unsupported DEX endianness in $fileName" }
 
-        stringCount = buf.getInt(56).coerceAtLeast(0)
         stringIdsOff = buf.getInt(60)
-        typeCount = buf.getInt(64).coerceAtLeast(0)
+        stringCount = boundedTableCount(buf.getInt(56), stringIdsOff, 4)
         typeIdsOff = buf.getInt(68)
-        protoCount = buf.getInt(72).coerceAtLeast(0)
+        typeCount = boundedTableCount(buf.getInt(64), typeIdsOff, 4)
         protoIdsOff = buf.getInt(76)
-        fieldCount = buf.getInt(80).coerceAtLeast(0)
+        protoCount = boundedTableCount(buf.getInt(72), protoIdsOff, 12)
         fieldIdsOff = buf.getInt(84)
-        methodCount = buf.getInt(88).coerceAtLeast(0)
+        fieldCount = boundedTableCount(buf.getInt(80), fieldIdsOff, 8)
         methodIdsOff = buf.getInt(92)
-        classDefCount = buf.getInt(96).coerceAtLeast(0)
+        methodCount = boundedTableCount(buf.getInt(88), methodIdsOff, 8)
         classDefsOff = buf.getInt(100)
+        classDefCount = boundedTableCount(buf.getInt(96), classDefsOff, 32)
 
         stringCache = arrayOfNulls(stringCount)
         typeDescriptorIdx = IntArray(typeCount) { idx ->
             val offLong = typeIdsOff.toLong() + idx.toLong() * 4L
             if (offLong >= 0L && offLong + 4L <= bytes.size.toLong()) buf.getInt(offLong.toInt()) else -1
         }
+    }
+
+    private fun boundedTableCount(rawCount: Int, tableOffset: Int, entrySizeBytes: Int): Int {
+        if (rawCount <= 0 || tableOffset < 0 || tableOffset >= bytes.size) return 0
+        val maxEntries = ((bytes.size - tableOffset).toLong() / entrySizeBytes.toLong())
+            .coerceIn(0L, Int.MAX_VALUE.toLong())
+            .toInt()
+        return minOf(rawCount, maxEntries)
     }
 
     fun summaryInfo(): DexSummaryInfo = DexSummaryInfo(

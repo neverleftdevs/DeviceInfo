@@ -13,12 +13,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,12 +44,15 @@ import com.example.model.StatusTone
 import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.DraggableVerticalCardSlot
 import com.example.ui.components.NoticeBanner
+import com.example.ui.components.ProvideVerticalReorderState
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
+import com.example.ui.components.verticalReorderContainer
 import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.AccessStatusToneMapper
+import com.example.ui.theme.AppIcons
 
 @Composable
 fun AccessScreen(
@@ -81,7 +81,7 @@ fun AccessScreen(
     if (showRootConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showRootConfirmDialog = false },
-            icon = { Icon(Icons.Outlined.AdminPanelSettings, contentDescription = null) },
+            icon = { Icon(AppIcons.Outlined.AdminPanelSettings, contentDescription = null) },
             title = { Text("Verify Root Access?") },
             text = {
                 Text(
@@ -107,13 +107,18 @@ fun AccessScreen(
         )
     }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("access_screen_list"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    val listState = rememberLazyListState()
+    ProvideVerticalReorderState(listState = listState) { verticalReorderState ->
+        LazyColumn(
+            state = listState,
+            userScrollEnabled = !verticalReorderState.isDragging,
+            modifier = modifier
+                .fillMaxSize()
+                .verticalReorderContainer(verticalReorderState)
+                .testTag("access_screen_list"),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         itemsIndexed(
             items = orderedCards,
             key = { _, id -> id },
@@ -161,7 +166,8 @@ fun AccessScreen(
             }
         }
 
-        item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }
+            item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }
+        }
     }
 }
 
@@ -186,7 +192,7 @@ private fun RootStatusCard(
         SectionHeader(
             title = "Root Status",
             subtitle = "Passive detection & explicit verification",
-            icon = Icons.Outlined.AdminPanelSettings,
+            icon = AppIcons.Outlined.AdminPanelSettings,
             trailing = { StatusPill(text = rootAccessLabel, tone = rootAccessTone) }
         )
         Spacer(modifier = Modifier.height(10.dp))
@@ -277,7 +283,7 @@ private fun RootStatusCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Checking Root Access...")
                 } else {
-                    Icon(Icons.Outlined.Security, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.Outlined.Security, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Verify Root Access (Explicit)")
                 }
@@ -304,7 +310,7 @@ private fun ShizukuStatusCard(
         SectionHeader(
             title = "Shizuku Integration",
             subtitle = "Official dev.rikka.shizuku API",
-            icon = Icons.Outlined.Terminal,
+            icon = AppIcons.Outlined.Terminal,
             trailing = { StatusPill(text = shizuku.headline, tone = tone) }
         )
         Spacer(modifier = Modifier.height(10.dp))
@@ -409,7 +415,7 @@ private fun ShizukuStatusCard(
                                 .fillMaxWidth()
                                 .testTag("request_shizuku_permission_button")
                         ) {
-                            Icon(Icons.Outlined.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.Outlined.Key, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Request Shizuku Permission")
                         }

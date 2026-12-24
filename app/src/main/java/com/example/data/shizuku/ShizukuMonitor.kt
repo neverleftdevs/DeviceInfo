@@ -110,28 +110,36 @@ class ShizukuMonitor(
     val statusFlow: StateFlow<ShizukuStatusInfo> = _statusFlow.asStateFlow()
 
     private val binderReceivedListener = Shizuku.OnBinderReceivedListener {
-        isConnecting = false
-        connectionError = null
-        refresh()
+        synchronized(lock) {
+            isConnecting = false
+            connectionError = null
+            refresh()
+        }
     }
 
     private val binderDeadListener = Shizuku.OnBinderDeadListener {
-        isConnecting = false
-        refresh()
+        synchronized(lock) {
+            isConnecting = false
+            refresh()
+        }
     }
 
     private val permissionResultListener =
         Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
             if (requestCode == REQUEST_CODE_SHIZUKU) {
-                isConnecting = false
-                lastPermissionDenied = grantResult != PackageManager.PERMISSION_GRANTED
-                connectionError = null
-                refresh()
+                synchronized(lock) {
+                    isConnecting = false
+                    lastPermissionDenied = grantResult != PackageManager.PERMISSION_GRANTED
+                    connectionError = null
+                    refresh()
+                }
             }
         }
 
     fun invalidateInstalledManagerCache() {
-        installedManagerQueried = false
+        synchronized(lock) {
+            installedManagerQueried = false
+        }
     }
 
     fun startListening() {
@@ -149,8 +157,8 @@ class ShizukuMonitor(
             } catch (t: Throwable) {
                 connectionError = t.message
             }
+            refresh(forceManagerRescan = true)
         }
-        refresh(forceManagerRescan = true)
     }
 
     fun stopListening() {
@@ -171,7 +179,7 @@ class ShizukuMonitor(
     fun refresh(
         clearConnecting: Boolean = false,
         forceManagerRescan: Boolean = false
-    ): ShizukuStatusInfo {
+    ): ShizukuStatusInfo = synchronized(lock) {
         if (clearConnecting) {
             isConnecting = false
         }
@@ -179,14 +187,14 @@ class ShizukuMonitor(
         if (_statusFlow.value != next) {
             _statusFlow.value = next
         }
-        return next
+        next
     }
 
     /**
      * Re-checks Sui/Shizuku binder connectivity and permission state cleanly on user action
      * without launching or modifying Shizuku automatically.
      */
-    fun reconnect(): ShizukuStatusInfo {
+    fun reconnect(): ShizukuStatusInfo = synchronized(lock) {
         isConnecting = true
         connectionError = null
         _statusFlow.value = collectSnapshot(forceManagerRescan = true)
@@ -200,30 +208,30 @@ class ShizukuMonitor(
         } finally {
             isConnecting = false
         }
-        return refresh(forceManagerRescan = true)
+        refresh(forceManagerRescan = true)
     }
 
     /**
      * Explicit user-initiated Shizuku permission request using official Shizuku API.
      */
-    fun requestPermission(): PermissionRequestDispatchResult {
-        return try {
+    fun requestPermission(): PermissionRequestDispatchResult = synchronized(lock) {
+        try {
             if (!backend.pingBinder()) {
                 isConnecting = false
                 refresh()
-                return PermissionRequestDispatchResult.NOT_RUNNING
+                return@synchronized PermissionRequestDispatchResult.NOT_RUNNING
             }
             if (backend.isPreV11()) {
                 isConnecting = false
                 refresh()
-                return PermissionRequestDispatchResult.UNSUPPORTED_PRE_V11
+                return@synchronized PermissionRequestDispatchResult.UNSUPPORTED_PRE_V11
             }
             if (backend.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
                 isConnecting = false
                 lastPermissionDenied = false
                 connectionError = null
                 refresh()
-                return PermissionRequestDispatchResult.ALREADY_GRANTED
+                return@synchronized PermissionRequestDispatchResult.ALREADY_GRANTED
             }
 
             val rationale = runCatching {

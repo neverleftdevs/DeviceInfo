@@ -12,8 +12,8 @@ android {
     applicationId = "dev.neverleft.deviceinfo"
     minSdk = 26
     targetSdk = 36
-    versionCode = 5
-    versionName = "1.2.1"
+    versionCode = 6
+    versionName = "1.2.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -65,13 +65,27 @@ android {
     includeInApk = false
     includeInBundle = true
   }
+  androidResources {
+    localeFilters += listOf("en")
+  }
+  packaging {
+    resources {
+      excludes += setOf(
+        "/META-INF/{AL2.0,LGPL2.1}",
+        "/META-INF/*.version",
+        "/META-INF/versions/**",
+        "DebugProbesKt.bin"
+      )
+    }
+  }
 }
 
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.compose.material.icons.core)
-  implementation(libs.androidx.compose.material.icons.extended)
+  // Replaced by lightweight inline AppIcons vectors (~32 KB vs ~40 MB DEX) to keep APK size minimal.
+  // implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.material3.window.size)
   implementation(libs.androidx.compose.ui)

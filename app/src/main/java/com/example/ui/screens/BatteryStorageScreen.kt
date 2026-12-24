@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,24 +19,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import android.os.Build
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BatteryChargingFull
-import androidx.compose.material.icons.outlined.BatteryStd
-import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.SdStorage
-import androidx.compose.material.icons.outlined.SettingsEthernet
-import androidx.compose.material.icons.outlined.SignalCellularAlt
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.VpnLock
-import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -51,10 +37,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,11 +61,13 @@ import com.example.ui.components.ProvideHorizontalReorderState
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
+import com.example.ui.components.amoledCardBorder
 import com.example.ui.components.horizontalReorderContainer
 import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.FormatUtils
 import java.util.Locale
+import com.example.ui.theme.AppIcons
 
 private enum class PowerIoTab(val label: String) {
     BATTERY("Battery"),
@@ -85,7 +75,6 @@ private enum class PowerIoTab(val label: String) {
     CONNECTIVITY("Network")
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BatteryStorageScreen(
     battery: BatteryInfo,
@@ -100,7 +89,6 @@ fun BatteryStorageScreen(
     modifier: Modifier = Modifier
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
-    val haptics = LocalHapticFeedback.current
     var selectedTab by rememberSaveable { mutableStateOf(PowerIoTab.BATTERY) }
 
     val orderedTabs = remember(powerTabOrder) {
@@ -121,15 +109,24 @@ fun BatteryStorageScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item(key = "segmented_switcher", contentType = "segmented_switcher") {
-            if (isEditMode) {
-                ProvideHorizontalReorderState { reorderState ->
+            ProvideHorizontalReorderState { reorderState ->
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = amoledCardBorder(0.6f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalReorderContainer(reorderState)
-                            .padding(horizontal = 2.dp, vertical = 3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(horizontal = 4.dp, vertical = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val selectedBg = MaterialTheme.colorScheme.secondaryContainer
+                        val selectedFg = MaterialTheme.colorScheme.onSecondaryContainer
+                        val unselectedFg = MaterialTheme.colorScheme.onSurfaceVariant
                         orderedTabs.forEachIndexed { index, tab ->
                             key(tab.name) {
                                 val isSelected = selectedTab == tab
@@ -137,30 +134,33 @@ fun BatteryStorageScreen(
                                     itemKey = "power_tab_${tab.name}",
                                     index = index,
                                     itemCount = orderedTabs.size,
-                                    isEditMode = true,
+                                    isEditMode = isEditMode,
                                     onEnterEditMode = onEnterEditMode,
                                     onMove = onReorderPowerTab,
-                                    spacingDp = 8.dp,
+                                    spacingDp = 6.dp,
                                     wobbleDegrees = 1.2f,
                                     cornerRadius = 18.dp,
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(18.dp),
-                                        color = if (isSelected) {
-                                            MaterialTheme.colorScheme.secondaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceContainerLow
-                                        },
+                                        color = if (isSelected) selectedBg else Color.Transparent,
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(18.dp))
                                             .minimumInteractiveComponentSize()
-                                            .clickable { selectedTab = tab }
+                                            .clickable(role = Role.Tab) { selectedTab = tab }
+                                            .semantics {
+                                                selected = isSelected
+                                                role = Role.Tab
+                                            }
                                             .testTag("power_tab_${tab.name.lowercase()}")
                                     ) {
                                         Box(
-                                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 10.dp, horizontal = 8.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
@@ -168,53 +168,13 @@ fun BatteryStorageScreen(
                                                 style = MaterialTheme.typography.labelLarge,
                                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                                 maxLines = 1,
-                                                softWrap = false,
                                                 overflow = TextOverflow.Ellipsis,
-                                                color = if (isSelected) {
-                                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurface
-                                                }
+                                                color = if (isSelected) selectedFg else unselectedFg
                                             )
                                         }
                                     }
                                 }
                             }
-                        }
-                    }
-                }
-            } else {
-                SingleChoiceSegmentedButtonRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .pointerInput(Unit) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onEnterEditMode()
-                                },
-                                onDrag = { _, _ -> }
-                            )
-                        }
-                ) {
-                    orderedTabs.forEachIndexed { index, tab ->
-                        SegmentedButton(
-                            selected = selectedTab == tab,
-                            onClick = { selectedTab = tab },
-                            shape = SegmentedButtonDefaults.itemShape(
-                                index = index,
-                                count = orderedTabs.size
-                            ),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("power_tab_${tab.name.lowercase()}")
-                        ) {
-                            Text(
-                                text = tab.label,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
                     }
                 }
@@ -266,7 +226,7 @@ private fun BatterySectionCard(
         SectionHeader(
             title = "Battery Diagnostics",
             subtitle = battery.chargingSource,
-            icon = if (battery.isCharging) Icons.Outlined.BatteryChargingFull else Icons.Outlined.BatteryStd,
+            icon = if (battery.isCharging) AppIcons.Outlined.BatteryChargingFull else AppIcons.Outlined.BatteryStd,
             trailing = { StatusPill(text = battery.chargingStatus, tone = tone) }
         )
         Spacer(modifier = Modifier.height(16.dp))
@@ -384,7 +344,7 @@ private fun StorageSectionCard(
             SectionHeader(
                 title = "Internal Storage",
                 subtitle = "${FormatUtils.formatStorageDecimal(storage.internalUsedBytes)} / ${FormatUtils.formatStorageDecimal(storage.internalTotalBytes)}",
-                icon = Icons.Outlined.Storage,
+                icon = AppIcons.Outlined.Storage,
                 trailing = {
                     StatusPill(
                         text = "${storage.internalUsagePercent}% Used",
@@ -437,7 +397,7 @@ private fun StorageSectionCard(
                 title = "External & Removable Storage",
                 subtitle = if (storage.externalVolumes.isEmpty()) "No external volumes mounted"
                 else "${storage.externalVolumes.size} volume(s) detected",
-                icon = Icons.Outlined.SdStorage
+                icon = AppIcons.Outlined.SdStorage
             )
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -459,7 +419,12 @@ private fun StorageSectionCard(
                                 Text(
                                     text = vol.name,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp)
                                 )
                                 StatusPill(text = vol.state, tone = StatusTone.INFO)
                             }
@@ -502,16 +467,16 @@ private fun ConnectivitySectionCard(
     val transportIcon = remember(connectivity.activeTransport, connectivity.isConnected) {
         when {
             !connectivity.isConnected || connectivity.activeTransport.equals("Offline", ignoreCase = true) ->
-                Icons.Outlined.CloudOff
+                AppIcons.Outlined.CloudOff
             connectivity.activeTransport.equals("Wi-Fi", ignoreCase = true) ->
-                Icons.Outlined.Wifi
+                AppIcons.Outlined.Wifi
             connectivity.activeTransport.equals("Mobile Data", ignoreCase = true) ->
-                Icons.Outlined.SignalCellularAlt
+                AppIcons.Outlined.SignalCellularAlt
             connectivity.activeTransport.equals("Ethernet", ignoreCase = true) ->
-                Icons.Outlined.SettingsEthernet
+                AppIcons.Outlined.SettingsEthernet
             connectivity.activeTransport.equals("VPN", ignoreCase = true) ->
-                Icons.Outlined.VpnLock
-            else -> Icons.Outlined.Wifi
+                AppIcons.Outlined.VpnLock
+            else -> AppIcons.Outlined.Wifi
         }
     }
 
@@ -529,7 +494,7 @@ private fun ConnectivitySectionCard(
                 .fillMaxWidth()
                 .testTag("network_speed_test_button")
         ) {
-            Icon(Icons.Outlined.Speed, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(AppIcons.Outlined.Speed, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
             Text("Run Internet Speed Test")
         }

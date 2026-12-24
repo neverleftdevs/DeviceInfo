@@ -39,6 +39,7 @@ class UpdateViewModel(
     private var hasAutoInstalledTag: String? = null
     private var checkJob: Job? = null
     private var downloadJob: Job? = null
+    private var installJob: Job? = null
     private var changelogJob: Job? = null
 
     fun checkOnStartupIfEnabled(
@@ -74,12 +75,12 @@ class UpdateViewModel(
         autoInstallWithShizuku: Boolean,
         shizukuConnected: Boolean
     ) {
-        if (!autoInstallWithShizuku || !shizukuConnected) return
+        if (!autoInstallWithShizuku || !shizukuConnected || shizukuBridge?.isReady() != true) return
+        if (downloadJob?.isActive == true || installJob?.isActive == true) return
         val current = _uiState.value
         if (current is UpdateUiState.UpdateAvailable &&
             hasAutoInstalledTag != current.release.tagName &&
-            current.release.apkDownloadUrl != null &&
-            current.release.expectedSha256 != null
+            current.release.apkDownloadUrl != null
         ) {
             hasAutoInstalledTag = current.release.tagName
             downloadAndVerify(current.release, installWithShizukuWhenVerified = true)
@@ -93,6 +94,16 @@ class UpdateViewModel(
         is UpdateUiState.InstallingViaShizuku,
         is UpdateUiState.InstalledViaShizuku -> true
         else -> false
+    }
+
+    fun onUpdateChannelChanged(newChannel: UpdateChannel) {
+        if (newChannel == UpdateChannel.STABLE) {
+            val current = _uiState.value
+            if (current is UpdateUiState.UpdateAvailable && current.release.isPrerelease) {
+                _hasUpdateBadge.value = false
+                _uiState.value = UpdateUiState.Idle
+            }
+        }
     }
 
     fun checkForUpdates(
@@ -131,9 +142,10 @@ class UpdateViewModel(
                         if (autoInstallWithShizuku &&
                             shizukuConnected &&
                             shizukuBridge?.isReady() == true &&
+                            downloadJob?.isActive != true &&
+                            installJob?.isActive != true &&
                             hasAutoInstalledTag != release.tagName &&
-                            release.apkDownloadUrl != null &&
-                            release.expectedSha256 != null
+                            release.apkDownloadUrl != null
                         ) {
                             hasAutoInstalledTag = release.tagName
                             downloadAndVerify(release, installWithShizukuWhenVerified = true)
@@ -185,9 +197,7 @@ class UpdateViewModel(
                         progress = fraction
                     )
                 },
-                onStage = { stage ->
-                    _uiState.value = UpdateUiState.Verifying(release = release, stage = stage)
-                }
+                onStage = { /* Direct install skips SHA-256 and signature checks */ }
             )
 
             result.fold(
@@ -207,8 +217,8 @@ class UpdateViewModel(
                 },
                 onFailure = { error ->
                     _uiState.value = UpdateUiState.Error(
-                        title = "Download or Verification Failed",
-                        message = error.message ?: "The APK could not be downloaded or verified.",
+                        title = "Download Failed",
+                        message = error.message ?: "The APK could not be downloaded.",
                         releaseUrl = release.htmlUrl
                     )
                 }
@@ -217,7 +227,8 @@ class UpdateViewModel(
     }
 
     fun installVerifiedApkViaShizuku(release: ReleaseInfo, apkPath: String) {
-        viewModelScope.launch {
+        if (installJob?.isActive == true) return
+        installJob = viewModelScope.launch {
             performShizukuInstall(release, File(apkPath))
         }
     }
@@ -234,7 +245,7 @@ class UpdateViewModel(
         }
         _uiState.value = UpdateUiState.InstallingViaShizuku(
             release = release,
-            stage = "Installing verified v${release.versionName} APK via Shizuku..."
+            stage = "Installing v${release.versionName} APK via Shizuku..."
         )
         val installResult = bridge.installApk(apkFile)
         installResult.fold(

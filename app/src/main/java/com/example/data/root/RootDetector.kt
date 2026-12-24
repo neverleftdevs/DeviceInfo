@@ -23,11 +23,13 @@ import java.util.concurrent.TimeUnit
  */
 class RootDetector(private val context: Context) {
 
-    @Volatile
-    private var lastVerifiedRootAccess: Boolean? = null
+    private data class VerifiedRootState(
+        val granted: Boolean,
+        val suVersionOutput: String?
+    )
 
     @Volatile
-    private var lastSuVersionOutput: String? = null
+    private var verifiedRootState: VerifiedRootState? = null
 
     @Volatile
     private var cachedPassiveEnv: PassiveRootEnvironment? = null
@@ -80,9 +82,10 @@ class RootDetector(private val context: Context) {
     }
 
     fun detectPassive(forceRefresh: Boolean = false): RootStatusInfo {
+        val state = verifiedRootState
         return evaluateStatus(
-            verifiedRootAccess = lastVerifiedRootAccess,
-            suVersionOutput = lastSuVersionOutput,
+            verifiedRootAccess = state?.granted,
+            suVersionOutput = state?.suVersionOutput,
             forceRefresh = forceRefresh
         )
     }
@@ -109,8 +112,7 @@ class RootDetector(private val context: Context) {
             false
         }
         val suVersion = if (granted) querySuVersion() else null
-        lastVerifiedRootAccess = granted
-        lastSuVersionOutput = suVersion
+        verifiedRootState = VerifiedRootState(granted = granted, suVersionOutput = suVersion)
         evaluateStatus(
             verifiedRootAccess = granted,
             suVersionOutput = suVersion,

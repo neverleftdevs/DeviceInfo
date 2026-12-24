@@ -16,6 +16,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,19 +34,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.Android
-import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Clear
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.VerifiedUser
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -114,6 +107,7 @@ import com.example.util.FormatUtils
 import com.example.viewmodel.AppAnalyzerViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.example.ui.theme.AppIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -244,7 +238,7 @@ fun AppAnalyzerScreen(
     shizukuPromptPerm?.let { (pkgName, entry) ->
         AlertDialog(
             onDismissRequest = { shizukuPromptPerm = null },
-            icon = { Icon(Icons.Outlined.Security, contentDescription = null) },
+            icon = { Icon(AppIcons.Outlined.Security, contentDescription = null) },
             title = { Text("Revoke or Manage Permission") },
             text = {
                 Text(
@@ -278,7 +272,7 @@ fun AppAnalyzerScreen(
     confirmDeletePkg?.let { appSummary ->
         AlertDialog(
             onDismissRequest = { confirmDeletePkg = null },
-            icon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
+            icon = { Icon(AppIcons.Outlined.DeleteOutline, contentDescription = null) },
             title = { Text("Delete ${appSummary.appName}?") },
             text = {
                 Text(
@@ -381,7 +375,7 @@ fun AppAnalyzerScreen(
                             modifier = Modifier.testTag("apps_pick_apk_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.FileOpen,
+                                imageVector = AppIcons.Outlined.FileOpen,
                                 contentDescription = "Analyze external APK file"
                             )
                         }
@@ -626,7 +620,7 @@ private fun AppAnalyzerListContent(
                         "Showing launcher apps. Connect Shizuku in Access to unlock all system packages & one-tap permission revoke toggles, or pick an APK file."
                     },
                     tone = if (shizukuConnected) StatusTone.POSITIVE else StatusTone.INFO,
-                    icon = Icons.Outlined.Apps
+                    icon = AppIcons.Outlined.Apps
                 )
 
                 OutlinedTextField(
@@ -683,7 +677,7 @@ private fun AppAnalyzerListContent(
                         .fillMaxWidth()
                         .testTag("apps_pick_external_apk_cta")
                 ) {
-                    Icon(Icons.Outlined.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.Outlined.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Inspect .apk File Certificate & Permissions")
                 }
@@ -749,9 +743,10 @@ private fun InstalledAppRowCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Row(
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
                         text = "v${app.versionName}",
@@ -777,7 +772,7 @@ private fun InstalledAppRowCard(
                 }
             }
             Icon(
-                imageVector = Icons.Rounded.ChevronRight,
+                imageVector = AppIcons.Rounded.ChevronRight,
                 contentDescription = "Inspect ${app.appName}",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -838,7 +833,7 @@ private fun AppDetailInspectionView(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Android,
+                                    imageVector = AppIcons.Outlined.Android,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(28.dp)
@@ -859,7 +854,11 @@ private fun AppDetailInspectionView(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             StatusPill(
                                 text = if (detail.isExternalApk) {
                                     "External APK"
@@ -886,7 +885,7 @@ private fun AppDetailInspectionView(
                         .fillMaxWidth()
                         .testTag("app_detail_decompile_button")
                 ) {
-                    Icon(Icons.Outlined.Code, null, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.Outlined.Code, null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(if (isDecompilingApk) "Decompiling APK..." else "Decompile APK (DEX, Manifest & Resources)")
                 }
@@ -914,7 +913,7 @@ private fun AppDetailInspectionView(
                                 .weight(1f)
                                 .testTag("app_detail_extract_apk_button")
                         ) {
-                            Icon(Icons.Outlined.Download, null, modifier = Modifier.size(16.dp))
+                            Icon(AppIcons.Outlined.Download, null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 if (isExtractingApk) "Saving..." else "Extract APK",
@@ -934,7 +933,7 @@ private fun AppDetailInspectionView(
                             .fillMaxWidth()
                             .testTag("app_detail_delete_button")
                     ) {
-                        Icon(Icons.Outlined.DeleteOutline, null, modifier = Modifier.size(18.dp))
+                        Icon(AppIcons.Outlined.DeleteOutline, null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(if (isSelfPackage) "Cannot Uninstall Bonnet" else "Uninstall / Delete App")
                     }
@@ -983,7 +982,7 @@ private fun AppDetailInspectionView(
                         detail.hasSigningHistory -> "Rotated signing history (${detail.certificates.size})"
                         else -> "Single X.509 signing certificate"
                     },
-                    icon = Icons.Outlined.VerifiedUser,
+                    icon = AppIcons.Outlined.VerifiedUser,
                     trailing = {
                         StatusPill(
                             text = if (detail.certificates.isNotEmpty()) "Signed" else "Unsigned",
@@ -1026,7 +1025,7 @@ private fun AppDetailInspectionView(
                 SectionHeader(
                     title = "Permissions Used",
                     subtitle = "${detail.summary.grantedPermissionsCount} granted of ${detail.summary.totalPermissionsCount} requested",
-                    icon = Icons.Outlined.Security
+                    icon = AppIcons.Outlined.Security
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(
@@ -1178,7 +1177,11 @@ private fun PermissionRowItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 StatusPill(
                     text = permission.category.label,
                     tone = when (permission.category) {
@@ -1255,7 +1258,7 @@ private fun AppPackageIcon(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = Icons.Outlined.Apps,
+                    imageVector = AppIcons.Outlined.Apps,
                     contentDescription = contentDescription,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(22.dp)

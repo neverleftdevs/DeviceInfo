@@ -17,14 +17,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Warning
@@ -54,8 +52,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -69,6 +69,7 @@ import com.example.ui.theme.LocalStatusColors
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.ui.theme.MonoValueStyle
 import com.example.ui.theme.rememberReducedMotionEnabled
+import com.example.ui.theme.AppIcons
 
 private val IconContainerShape12 = RoundedCornerShape(12.dp)
 private val IconContainerShape14 = RoundedCornerShape(14.dp)
@@ -173,9 +174,9 @@ fun SectionHeader(
 fun semanticIconForTone(tone: StatusTone): ImageVector = when (tone) {
     StatusTone.POSITIVE -> Icons.Rounded.CheckCircle
     StatusTone.WARNING -> Icons.Rounded.Warning
-    StatusTone.CRITICAL -> Icons.Rounded.Cancel
+    StatusTone.CRITICAL -> AppIcons.Rounded.Cancel
     StatusTone.INFO -> Icons.Rounded.Info
-    StatusTone.NEUTRAL -> Icons.AutoMirrored.Rounded.HelpOutline
+    StatusTone.NEUTRAL -> AppIcons.AutoMirrored.Rounded.HelpOutline
 }
 
 @Composable
@@ -353,7 +354,7 @@ fun SpecRowItem(
             }
             if (effectiveOnCopy != null) {
                 Icon(
-                    imageVector = Icons.Outlined.ContentCopy,
+                    imageVector = AppIcons.Outlined.ContentCopy,
                     contentDescription = "Copy ${row.label}",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                     modifier = Modifier.size(16.dp)
@@ -470,7 +471,7 @@ fun ExpandableDiagnosticCard(
 fun CircularMetricGauge(
     progress: Float,
     centerLabel: String,
-    centerSubLabel: String,
+    centerSubLabel: String? = null,
     accentColor: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
     size: Dp = 88.dp,
@@ -483,6 +484,7 @@ fun CircularMetricGauge(
         animationSpec = if (reducedMotion) tween(0) else DeviceInfoMotion.meterSpring(),
         label = "metric_gauge"
     )
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
 
     Box(
         modifier = modifier.size(size),
@@ -519,38 +521,55 @@ fun CircularMetricGauge(
                     }
                 }
         )
+        val hasSubLabel = !centerSubLabel.isNullOrBlank()
+        val innerOpeningWidth = (size - (strokeWidth * 2) - 10.dp).coerceAtLeast(32.dp)
         val compactGauge = size <= 84.dp
-        val centerValueStyle = (if (compactGauge) {
-            MaterialTheme.typography.titleSmall
-        } else {
-            MaterialTheme.typography.titleMedium
-        }).copy(
+        val baseValueSp = when {
+            compactGauge && hasSubLabel -> 13f
+            compactGauge -> 14.5f
+            else -> 16f
+        }
+        val lengthFactor = if (centerLabel.length >= 6) 0.86f else 1f
+        val scaleCompensation = (1.12f / fontScale).coerceIn(0.74f, 1f)
+        val effectiveValueSp = (baseValueSp * lengthFactor * scaleCompensation).coerceIn(10.5f, 16f)
+
+        val centerValueStyle = MaterialTheme.typography.titleMedium.copy(
+            fontSize = effectiveValueSp.sp,
+            lineHeight = (effectiveValueSp + 3f).sp,
             fontFeatureSettings = "tnum",
             fontWeight = FontWeight.Bold
         )
-        val centerSubStyle = if (compactGauge) {
-            MonoCaptionStyle.copy(fontSize = 11.sp, lineHeight = 14.sp)
-        } else {
-            MonoCaptionStyle
-        }
+        val subBaseSp = if (compactGauge) 10.5f else 11.5f
+        val effectiveSubSp = (subBaseSp * scaleCompensation).coerceIn(9.5f, 12f)
+        val centerSubStyle = MonoCaptionStyle.copy(
+            fontSize = effectiveSubSp.sp,
+            lineHeight = (effectiveSubSp + 2.5f).sp
+        )
         Column(
-            modifier = Modifier.padding(horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier
+                .widthIn(max = innerOpeningWidth)
+                .padding(horizontal = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Text(
                 text = centerLabel,
                 style = centerValueStyle,
                 color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = centerSubLabel,
-                style = centerSubStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            if (hasSubLabel) {
+                Text(
+                    text = centerSubLabel.orEmpty(),
+                    style = centerSubStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -643,7 +662,11 @@ fun DiagnosticActionCard(
                     }
                 }
                 Spacer(modifier = Modifier.width(14.dp))
-                Column(modifier = Modifier.padding(end = 8.dp)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                ) {
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
@@ -692,7 +715,8 @@ fun NoticeBanner(
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodySmall,
-                color = onContainer
+                color = onContainer,
+                modifier = Modifier.weight(1f)
             )
         }
     }

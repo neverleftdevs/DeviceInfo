@@ -51,8 +51,8 @@
     <string name="settings_update_channel_stable_desc">Only verified production GitHub releases (recommended)</string>
     <string name="settings_update_channel_prerelease_desc">Includes beta, RC, and pre-release GitHub builds along with stable releases</string>
     <string name="settings_auto_install_shizuku">Auto-install updates via Shizuku</string>
-    <string name="settings_auto_install_shizuku_desc">Automatically download, verify SHA-256 &amp; certificate, and install Bonnet updates when Shizuku is connected</string>
-    <string name="settings_auto_install_shizuku_inactive">Requires Shizuku connected (verified SHA-256 &amp; signature before install)</string>
+    <string name="settings_auto_install_shizuku_desc">Automatically download and install Bonnet updates when Shizuku is connected</string>
+    <string name="settings_auto_install_shizuku_inactive">Requires Shizuku connected for silent installation</string>
     <string name="settings_update_notifications">Update notifications</string>
     <string name="settings_update_notifications_desc_stable">Notify when a new stable release is available</string>
     <string name="settings_update_notifications_desc_prerelease">Notify when a new pre-release or stable update is available</string>
@@ -78,7 +78,7 @@
 
     <!-- Updates -->
     <string name="update_source_label">Official GitHub Releases (neverleftdevs/DeviceInfo)</string>
-    <string name="update_install_permission_needed">Allow installing updates from Bonnet in Android settings to proceed with system-verified installation.</string>
+    <string name="update_install_permission_needed">Allow installing updates from Bonnet in Android settings to launch the installer.</string>
     <string name="notification_channel_updates_name">App Updates</string>
     <string name="notification_channel_updates_desc">Notifies you when a new Bonnet update is released on your selected update channel</string>
     <string name="notification_update_title_stable">Bonnet v%1$s is available</string>
@@ -130,4 +130,53 @@
     <string name="decompile_apks_title">Decompile APKs</string>
     <string name="decompile_apks_subtitle">Instant DEX, binary XML &amp; resource unpacker</string>
     <string name="decompile_apks_description">Pick any .apk file or installed app to decompile AndroidManifest.xml, classes.dex (Java pseudocode &amp; Smali), resources, and strings at maximum speed.</string>
+
+    <!-- Welcome Screen -->
+    <string name="welcome_skip">Skip</string>
+    <string name="welcome_next">Next</string>
+    <string name="welcome_back">Back</string>
+    <string name="welcome_get_started">Get Started</string>
+    <string name="welcome_done">Done</string>
+    <string name="welcome_badge_version">v%1$s</string>
+    <string name="welcome_page1_eyebrow">PRECISION DIAGNOSTICS</string>
+    <string name="welcome_page1_title">Every detail under the hood</string>
+    <string name="welcome_page1_body">Inspect CPU, GPU, memory, display, thermals, battery health, and grouped hardware sensors in real time with zero background bloat.</string>
+    <string name="welcome_page1_pill_telemetry">Live Hardware</string>
+    <string name="welcome_page1_pill_sensors">Sensor Engine</string>
+    <string name="welcome_page1_pill_pdf">PDF Reports</string>
+    <string name="welcome_page2_eyebrow">POWER TOOLS &amp; ACCESS</string>
+    <string name="welcome_page2_title">Built for deeper inspection</string>
+    <string name="welcome_page2_body">Check passive root and Shizuku privileges, decompile APKs locally, inspect app permissions, and run masked HTTPS speed tests.</string>
+    <string name="welcome_page2_feat1_title">Root &amp; Shizuku Bridge</string>
+    <string name="welcome_page2_feat1_desc">Non-intrusive privilege detection and deeper system telemetry</string>
+    <string name="welcome_page2_feat2_title">APK &amp; App Analyzer</string>
+    <string name="welcome_page2_feat2_desc">Inspect manifests, DEX code, signatures, and permissions</string>
+    <string name="welcome_page2_feat3_title">Speed Test &amp; Layout Control</string>
+    <string name="welcome_page2_feat3_desc">Drag-and-drop tabs, tiles, and cards to organize your workspace</string>
+    <string name="welcome_page3_eyebrow">PRIVACY-FIRST &amp; YOURS</string>
+    <string name="welcome_page3_title">Zero trackers. Purely local.</string>
+    <string name="welcome_page3_body">No ads, no analytics, and no cloud telemetry. Choose your preferred look now—you can change it anytime in Settings.</string>
+    <string name="welcome_theme_label">Choose your theme</string>
+    <string name="welcome_dynamic_color_label">Material You dynamic color</string>
+    <string name="welcome_dynamic_color_desc">Adapt accents to your wallpaper</string>
+    <string name="welcome_perm_eyebrow">PERMISSIONS &amp; ELEVATED ACCESS</string>
+    <string name="welcome_perm_title">Optional access, explained</string>
+    <string name="welcome_perm_body">Grant only what you need. Core diagnostics work right away without extra permissions.</string>
+    <string name="welcome_perm_shizuku_title">Shizuku / Sui</string>
+    <string name="welcome_perm_shizuku_desc">Unlocks deeper system telemetry, per-app storage sizes, and silent APK updates without full root.</string>
+    <string name="welcome_perm_root_title">Root Access (su)</string>
+    <string name="welcome_perm_root_desc">Optional read-only check (su -c id) to confirm root manager status and restricted kernel properties.</string>
+    <string name="welcome_perm_notif_title">Update Notifications</string>
+    <string name="welcome_perm_notif_desc">Alerts you when a new Stable or Pre-release Bonnet update is published on GitHub Releases.</string>
+    <string name="welcome_perm_install_title">Install App Updates</string>
+    <string name="welcome_perm_install_desc">Allows Bonnet to hand off verified release APKs directly to Android\'s package installer.</string>
+    <string name="welcome_perm_footer_note">All permissions above are optional and processed locally—you can change them anytime in Settings or Access.</string>
+    <string name="welcome_perm_allow">Allow</string>
+    <string name="welcome_perm_authorize">Authorize</string>
+    <string name="welcome_perm_reconnect">Check</string>
+    <string name="welcome_perm_open_app">Open App</string>
+    <string name="welcome_perm_verify">Verify</string>
+    <string name="welcome_perm_verifying">Checking…</string>
+    <string name="settings_welcome_row_title">Welcome Guide</string>
+    <string name="settings_welcome_row_desc">Revisit the Bonnet introduction and theme setup</string>
 </resources>

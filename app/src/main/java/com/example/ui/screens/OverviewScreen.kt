@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,20 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.AdminPanelSettings
-import androidx.compose.material.icons.outlined.Android
-import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.PictureAsPdf
-import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,11 +36,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.CopyMode
 import com.example.model.CpuInfo
@@ -67,13 +62,16 @@ import com.example.ui.components.DraggableHorizontalItemBox
 import com.example.ui.components.DraggableVerticalCardSlot
 import com.example.ui.components.LocalCopyMode
 import com.example.ui.components.ProvideHorizontalReorderState
+import com.example.ui.components.ProvideVerticalReorderState
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
 import com.example.ui.components.horizontalReorderContainer
+import com.example.ui.components.verticalReorderContainer
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.util.FormatUtils
+import com.example.ui.theme.AppIcons
 
 @Composable
 fun OverviewScreen(
@@ -107,13 +105,18 @@ fun OverviewScreen(
         OverviewSectionId.entries.size - normalizedConfig.hiddenSections.size
     }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("overview_screen_list"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    val listState = rememberLazyListState()
+    ProvideVerticalReorderState(listState = listState) { verticalReorderState ->
+        LazyColumn(
+            state = listState,
+            userScrollEnabled = !verticalReorderState.isDragging,
+            modifier = modifier
+                .fillMaxSize()
+                .verticalReorderContainer(verticalReorderState)
+                .testTag("overview_screen_list"),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         itemsIndexed(
             items = displayedSections,
             key = { _, section -> section.name },
@@ -175,7 +178,8 @@ fun OverviewScreen(
             }
         }
 
-        item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }
+            item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }
+        }
     }
 }
 
@@ -228,7 +232,7 @@ private fun OverviewHeroCard(overview: OverviewInfo) {
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Outlined.PhoneAndroid,
+                            imageVector = AppIcons.Outlined.PhoneAndroid,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(26.dp)
@@ -244,13 +248,13 @@ private fun OverviewHeroCard(overview: OverviewInfo) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 HeroTagChip(
-                    icon = Icons.Outlined.Android,
+                    icon = AppIcons.Outlined.Android,
                     label = "Android ${overview.androidVersion}",
                     subLabel = "API ${overview.apiLevel}",
                     modifier = Modifier.weight(1f)
                 )
                 HeroTagChip(
-                    icon = Icons.Outlined.Security,
+                    icon = AppIcons.Outlined.Security,
                     label = "Security Patch",
                     subLabel = overview.securityPatchLevel,
                     modifier = Modifier.weight(1f)
@@ -290,132 +294,198 @@ private fun OverviewTelemetryCard(
             }
         )
         Spacer(modifier = Modifier.height(14.dp))
-        ProvideHorizontalReorderState { reorderState ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalReorderContainer(reorderState)
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-            displayedGauges.forEachIndexed { index, gauge ->
-                key(gauge.name) {
-                    val isVisible = gauge in config.visibleGauges
-                    val onGaugeClick: () -> Unit = remember(
-                        isEditMode,
-                        gauge,
-                        onToggleGauge,
-                        onNavigateToHardware,
-                        onNavigateToBatteryStorage
-                    ) {
-                        if (isEditMode) {
-                            { onToggleGauge(gauge) }
-                        } else {
-                            when (gauge) {
-                                OverviewGaugeId.RAM, OverviewGaugeId.CPU -> onNavigateToHardware
-                                OverviewGaugeId.STORAGE, OverviewGaugeId.BATTERY -> onNavigateToBatteryStorage
+        val fontScale = LocalDensity.current.fontScale
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val useTwoColumnGrid = !isEditMode && displayedGauges.size > 2 &&
+                (maxWidth < 270.dp || fontScale >= 1.35f)
+
+            val renderTile: @Composable (OverviewGaugeId, Dp, () -> Unit) -> Unit =
+                { gauge, ringSize, onGaugeClick ->
+                    val ringStroke = if (ringSize < 68.dp) 6.5.dp else 7.5.dp
+                    when (gauge) {
+                        OverviewGaugeId.RAM -> GaugeTile(
+                            title = "RAM",
+                            progress = overview.ramUsagePercent / 100f,
+                            centerLabel = "${overview.ramUsagePercent}%",
+                            detailLabel = FormatUtils.formatBytesBinary(overview.totalRamBytes),
+                            accentColor = MaterialTheme.colorScheme.primary,
+                            gaugeSize = ringSize,
+                            strokeWidth = ringStroke,
+                            onClick = onGaugeClick,
+                            testTag = "overview_ram_gauge"
+                        )
+                        OverviewGaugeId.STORAGE -> GaugeTile(
+                            title = "Storage",
+                            progress = overview.internalStoragePercent / 100f,
+                            centerLabel = "${overview.internalStoragePercent}%",
+                            detailLabel = FormatUtils.formatStorageDecimal(overview.internalStorageTotalBytes),
+                            accentColor = MaterialTheme.colorScheme.secondary,
+                            gaugeSize = ringSize,
+                            strokeWidth = ringStroke,
+                            onClick = onGaugeClick,
+                            testTag = "overview_storage_gauge"
+                        )
+                        OverviewGaugeId.BATTERY -> {
+                            val batterySubLabel = when {
+                                overview.batteryTempCelsius != null ->
+                                    FormatUtils.formatTemperatureCelsiusShort(overview.batteryTempCelsius)
+                                overview.batteryCapacityMah != null ->
+                                    String.format(Locale.US, "%.0f mAh", overview.batteryCapacityMah)
+                                overview.isCharging -> "Charging"
+                                else -> "Health"
+                            }
+                            GaugeTile(
+                                title = "Battery",
+                                progress = (overview.batteryPercent ?: 0) / 100f,
+                                centerLabel = overview.batteryPercent?.let { "$it%" } ?: "N/A",
+                                detailLabel = batterySubLabel,
+                                accentColor = MaterialTheme.colorScheme.tertiary,
+                                gaugeSize = ringSize,
+                                strokeWidth = ringStroke,
+                                onClick = onGaugeClick,
+                                testTag = "overview_battery_gauge"
+                            )
+                        }
+                        OverviewGaugeId.CPU -> {
+                            val (peakCurrent, peakMax) = remember(cpu.coreFrequencies) {
+                                var maxCur: Long? = null
+                                var maxCap: Long? = null
+                                for (core in cpu.coreFrequencies) {
+                                    val cur = core.currentKHz
+                                    if (cur != null && (maxCur == null || cur > maxCur)) maxCur = cur
+                                    val cap = core.maxKHz
+                                    if (cap != null && (maxCap == null || cap > maxCap)) maxCap = cap
+                                }
+                                maxCur to maxCap
+                            }
+                            val ratio = if (peakCurrent != null && peakMax != null && peakMax > 0L) {
+                                (peakCurrent.toFloat() / peakMax.toFloat()).coerceIn(0f, 1f)
+                            } else {
+                                0f
+                            }
+                            val freqText = peakCurrent?.let { FormatUtils.formatFrequencyKHz(it) }
+                            val ringCenterText = if (peakCurrent != null && peakMax != null && peakMax > 0L) {
+                                "${(ratio * 100f).toInt()}%"
+                            } else {
+                                "${cpu.coreCount}C"
+                            }
+                            val cpuDetailText = if (freqText != null) {
+                                "$freqText · ${cpu.coreCount}C"
+                            } else {
+                                "${cpu.coreCount} Cores"
+                            }
+                            GaugeTile(
+                                title = "CPU",
+                                progress = ratio,
+                                centerLabel = ringCenterText,
+                                detailLabel = cpuDetailText,
+                                accentColor = MaterialTheme.colorScheme.primary,
+                                gaugeSize = ringSize,
+                                strokeWidth = ringStroke,
+                                onClick = onGaugeClick,
+                                testTag = "overview_cpu_gauge"
+                            )
+                        }
+                    }
+                }
+
+            if (useTwoColumnGrid) {
+                val ringSize = ((maxWidth / 2f) - 24.dp).coerceIn(66.dp, 80.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    displayedGauges.chunked(2).forEach { rowGauges ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowGauges.forEach { gauge ->
+                                val onGaugeClick = when (gauge) {
+                                    OverviewGaugeId.RAM, OverviewGaugeId.CPU -> onNavigateToHardware
+                                    OverviewGaugeId.STORAGE, OverviewGaugeId.BATTERY -> onNavigateToBatteryStorage
+                                }
+                                Box(
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.TopCenter
+                                ) {
+                                    renderTile(gauge, ringSize, onGaugeClick)
+                                }
+                            }
+                            if (rowGauges.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
-                    DraggableHorizontalItemBox(
-                        itemKey = "gauge_${gauge.name}",
-                        index = index,
-                        itemCount = displayedGauges.size,
-                        isEditMode = isEditMode,
-                        onEnterEditMode = onEnterEditMode,
-                        onMove = onMoveGauge,
-                        spacingDp = 4.dp,
-                        wobbleDegrees = 1.2f,
-                        cornerRadius = 16.dp,
+                }
+            } else {
+                val tileWidth = (maxWidth - 12.dp) / displayedGauges.size.coerceAtLeast(1)
+                val ringSize = (tileWidth - 8.dp).coerceIn(60.dp, 76.dp)
+                ProvideHorizontalReorderState { reorderState ->
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .alpha(if (isEditMode && !isVisible) 0.45f else 1f)
+                            .fillMaxWidth()
+                            .horizontalReorderContainer(reorderState)
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                            when (gauge) {
-                            OverviewGaugeId.RAM -> GaugeTile(
-                                title = "RAM",
-                                progress = overview.ramUsagePercent / 100f,
-                                centerLabel = "${overview.ramUsagePercent}%",
-                                centerSubLabel = FormatUtils.formatBytesBinary(overview.totalRamBytes),
-                                accentColor = MaterialTheme.colorScheme.primary,
-                                onClick = onGaugeClick,
-                                testTag = "overview_ram_gauge"
-                            )
-                            OverviewGaugeId.STORAGE -> GaugeTile(
-                                title = "Storage",
-                                progress = overview.internalStoragePercent / 100f,
-                                centerLabel = "${overview.internalStoragePercent}%",
-                                centerSubLabel = FormatUtils.formatStorageDecimal(overview.internalStorageTotalBytes),
-                                accentColor = MaterialTheme.colorScheme.secondary,
-                                onClick = onGaugeClick,
-                                testTag = "overview_storage_gauge"
-                            )
-                            OverviewGaugeId.BATTERY -> {
-                                val batterySubLabel = when {
-                                    overview.batteryTempCelsius != null ->
-                                        FormatUtils.formatTemperatureCelsiusShort(overview.batteryTempCelsius)
-                                    overview.batteryCapacityMah != null ->
-                                        String.format(Locale.US, "%.0f mAh", overview.batteryCapacityMah)
-                                    overview.isCharging -> "Charging"
-                                    else -> "Health"
-                                }
-                                GaugeTile(
-                                    title = "Battery",
-                                    progress = (overview.batteryPercent ?: 0) / 100f,
-                                    centerLabel = overview.batteryPercent?.let { "$it%" } ?: "N/A",
-                                    centerSubLabel = batterySubLabel,
-                                    accentColor = MaterialTheme.colorScheme.tertiary,
-                                    onClick = onGaugeClick,
-                                    testTag = "overview_battery_gauge"
-                                )
-                            }
-                            OverviewGaugeId.CPU -> {
-                                val (peakCurrent, peakMax) = remember(cpu.coreFrequencies) {
-                                    var maxCur: Long? = null
-                                    var maxCap: Long? = null
-                                    for (core in cpu.coreFrequencies) {
-                                        val cur = core.currentKHz
-                                        if (cur != null && (maxCur == null || cur > maxCur)) maxCur = cur
-                                        val cap = core.maxKHz
-                                        if (cap != null && (maxCap == null || cap > maxCap)) maxCap = cap
+                        displayedGauges.forEachIndexed { index, gauge ->
+                            key(gauge.name) {
+                                val isVisible = gauge in config.visibleGauges
+                                val onGaugeClick: () -> Unit = remember(
+                                    isEditMode,
+                                    gauge,
+                                    onToggleGauge,
+                                    onNavigateToHardware,
+                                    onNavigateToBatteryStorage
+                                ) {
+                                    if (isEditMode) {
+                                        { onToggleGauge(gauge) }
+                                    } else {
+                                        when (gauge) {
+                                            OverviewGaugeId.RAM, OverviewGaugeId.CPU -> onNavigateToHardware
+                                            OverviewGaugeId.STORAGE, OverviewGaugeId.BATTERY -> onNavigateToBatteryStorage
+                                        }
                                     }
-                                    maxCur to maxCap
                                 }
-                                val ratio = if (peakCurrent != null && peakMax != null && peakMax > 0L) {
-                                    (peakCurrent.toFloat() / peakMax.toFloat()).coerceIn(0f, 1f)
-                                } else {
-                                    0f
+                                DraggableHorizontalItemBox(
+                                    itemKey = "gauge_${gauge.name}",
+                                    index = index,
+                                    itemCount = displayedGauges.size,
+                                    isEditMode = isEditMode,
+                                    onEnterEditMode = onEnterEditMode,
+                                    onMove = onMoveGauge,
+                                    spacingDp = 4.dp,
+                                    wobbleDegrees = 1.2f,
+                                    cornerRadius = 16.dp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .alpha(if (isEditMode && !isVisible) 0.45f else 1f)
+                                ) {
+                                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                                        renderTile(gauge, ringSize, onGaugeClick)
+                                        if (isEditMode) {
+                                            Icon(
+                                                imageVector = if (isVisible) Icons.Filled.CheckCircle else AppIcons.Filled.AddCircleOutline,
+                                                contentDescription = if (isVisible) "Hide ${gauge.label}" else "Show ${gauge.label}",
+                                                tint = if (isVisible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .padding(4.dp)
+                                                    .size(18.dp)
+                                                    .testTag("customize_gauge_${gauge.name.lowercase()}")
+                                            )
+                                        }
+                                    }
                                 }
-                                GaugeTile(
-                                    title = "CPU",
-                                    progress = ratio,
-                                    centerLabel = peakCurrent?.let { FormatUtils.formatFrequencyKHz(it) } ?: "N/A",
-                                    centerSubLabel = "${cpu.coreCount} Cores",
-                                    accentColor = MaterialTheme.colorScheme.primary,
-                                    onClick = onGaugeClick,
-                                    testTag = "overview_cpu_gauge"
-                                )
                             }
-                        }
-                        if (isEditMode) {
-                            Icon(
-                                imageVector = if (isVisible) Icons.Filled.CheckCircle else Icons.Filled.AddCircleOutline,
-                                contentDescription = if (isVisible) "Hide ${gauge.label}" else "Show ${gauge.label}",
-                                tint = if (isVisible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(4.dp)
-                                    .size(18.dp)
-                                    .testTag("customize_gauge_${gauge.name.lowercase()}")
-                            )
-                        }
                         }
                     }
                 }
             }
         }
-    }
     }
 }
 
@@ -445,7 +515,7 @@ private fun OverviewAccessAndExportSection(
                 title = "Root Status",
                 statusText = if (rootSummary == "Root Not Detected") "Not Detected" else rootSummary,
                 tone = rootTone,
-                icon = Icons.Outlined.AdminPanelSettings,
+                icon = AppIcons.Outlined.AdminPanelSettings,
                 onClick = onNavigateToAccess,
                 modifier = Modifier
                     .weight(1f)
@@ -455,7 +525,7 @@ private fun OverviewAccessAndExportSection(
                 title = "Shizuku",
                 statusText = shizukuSummary,
                 tone = shizukuTone,
-                icon = Icons.Outlined.Terminal,
+                icon = AppIcons.Outlined.Terminal,
                 onClick = onNavigateToAccess,
                 modifier = Modifier
                     .weight(1f)
@@ -467,12 +537,12 @@ private fun OverviewAccessAndExportSection(
         DiagnosticActionCard(
             title = appsTitle,
             subtitle = "Inspect APK certificates, permissions, extract & decompile APKs",
-            icon = Icons.Outlined.Apps,
+            icon = AppIcons.Outlined.Apps,
             onClick = onNavigateToApps,
             testTag = "overview_apps_analyzer_card",
             trailing = {
                 Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
+                    imageVector = AppIcons.Rounded.ChevronRight,
                     contentDescription = appsTitle,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -483,12 +553,12 @@ private fun OverviewAccessAndExportSection(
         DiagnosticActionCard(
             title = speedTestTitle,
             subtitle = "Measure live download, upload, ping & jitter throughput",
-            icon = Icons.Outlined.Speed,
+            icon = AppIcons.Outlined.Speed,
             onClick = onNavigateToSpeedTest,
             testTag = "overview_speed_test_card",
             trailing = {
                 Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
+                    imageVector = AppIcons.Rounded.ChevronRight,
                     contentDescription = speedTestTitle,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -503,7 +573,7 @@ private fun OverviewAccessAndExportSection(
             } else {
                 stringResource(R.string.export_report_desc)
             },
-            icon = Icons.Outlined.PictureAsPdf,
+            icon = AppIcons.Outlined.PictureAsPdf,
             onClick = onExportReportPdf,
             enabled = !isExportingReport,
             testTag = "overview_export_pdf_card",
@@ -515,7 +585,7 @@ private fun OverviewAccessAndExportSection(
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
+                        imageVector = AppIcons.Rounded.ChevronRight,
                         contentDescription = exportTitle,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -581,7 +651,7 @@ private fun OverviewSummaryCard(
                 CopyMode.IMPORTANT -> "Key specs only are copyable"
                 CopyMode.NONE -> "Read-only (copying disabled)"
             },
-            icon = Icons.Outlined.Memory
+            icon = AppIcons.Outlined.Memory
         )
         Spacer(modifier = Modifier.height(8.dp))
         rows.forEachIndexed { index, row ->
@@ -619,19 +689,19 @@ private fun HeroTagChip(
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subLabel,
                     style = MonoCaptionStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -644,34 +714,50 @@ private fun GaugeTile(
     title: String,
     progress: Float,
     centerLabel: String,
-    centerSubLabel: String,
+    detailLabel: String,
     accentColor: androidx.compose.ui.graphics.Color,
+    gaugeSize: Dp = 70.dp,
+    strokeWidth: Dp = 7.dp,
     onClick: () -> Unit,
     testTag: String
 ) {
     Column(
         modifier = Modifier
+            .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .minimumInteractiveComponentSize()
             .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 4.dp)
+            .padding(horizontal = 2.dp, vertical = 4.dp)
             .testTag(testTag),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         CircularMetricGauge(
             progress = progress,
             centerLabel = centerLabel,
-            centerSubLabel = centerSubLabel,
+            centerSubLabel = null,
             accentColor = accentColor,
-            size = 78.dp,
-            strokeWidth = 8.dp
+            size = gaugeSize,
+            strokeWidth = strokeWidth
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = detailLabel,
+            style = MonoCaptionStyle.copy(
+                fontSize = 11.sp,
+                lineHeight = 14.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }

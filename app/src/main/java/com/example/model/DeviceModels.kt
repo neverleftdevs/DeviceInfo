@@ -213,6 +213,7 @@ data class AppSettings(
     val hasRequestedNotificationPermission: Boolean = false,
     val lastSeenVersionCode: Long = 0L,
     val lastSeenVersionName: String? = null,
+    val hasCompletedWelcome: Boolean = false,
     val overviewCustomization: OverviewCustomizationConfig = OverviewCustomizationConfig()
 )
 
@@ -581,7 +582,7 @@ data class ReleaseInfo(
     val apkDownloadUrl: String?,
     val apkFileName: String?,
     val apkSizeBytes: Long?,
-    val expectedSha256: String?,
+    val expectedSha256: String? = null,
     val isPrerelease: Boolean,
     val sha256Source: Sha256Source = Sha256Source.NONE,
     val checksumResolutionError: String? = null
@@ -612,9 +613,9 @@ sealed interface UpdateUiState {
     data class ReadyToInstall(
         val release: ReleaseInfo,
         val apkPath: String,
-        val verifiedSha256: String,
-        val checksumMatched: Boolean,
-        val signatureMatched: Boolean,
+        val verifiedSha256: String = "",
+        val checksumMatched: Boolean = false,
+        val signatureMatched: Boolean = false,
         val canRequestInstall: Boolean
     ) : UpdateUiState
     data class InstallingViaShizuku(

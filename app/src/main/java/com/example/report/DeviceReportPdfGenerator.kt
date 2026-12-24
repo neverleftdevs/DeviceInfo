@@ -216,10 +216,9 @@ object DeviceReportPdfGenerator {
         }
 
         fun valuePaint(isMonospace: Boolean, tone: StatusTone?): TextPaint {
-            if (tone == null && !isMonospace) return body
-            if (tone == null && isMonospace) return mono
+            if (tone == null) return if (isMonospace) mono else body
             return TextPaint(if (isMonospace) mono else bodyBold).apply {
-                color = toneColor(tone!!)
+                color = toneColor(tone)
                 fontFeatureSettings = "liga 0"
             }
         }

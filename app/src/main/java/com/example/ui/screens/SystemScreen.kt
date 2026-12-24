@@ -7,13 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Android
-import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Build
-import androidx.compose.material.icons.outlined.CloudQueue
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -30,7 +26,10 @@ import com.example.model.SystemInfo
 import com.example.ui.components.DiagnosticActionCard
 import com.example.ui.components.DraggableVerticalCardSlot
 import com.example.ui.components.ExpandableDiagnosticCard
+import com.example.ui.components.ProvideVerticalReorderState
 import com.example.ui.components.SpecRowItem
+import com.example.ui.components.verticalReorderContainer
+import com.example.ui.theme.AppIcons
 
 @Composable
 fun SystemScreen(
@@ -54,13 +53,18 @@ fun SystemScreen(
         merged
     }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("system_screen_list"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    val listState = rememberLazyListState()
+    ProvideVerticalReorderState(listState = listState) { verticalReorderState ->
+        LazyColumn(
+            state = listState,
+            userScrollEnabled = !verticalReorderState.isDragging,
+            modifier = modifier
+                .fillMaxSize()
+                .verticalReorderContainer(verticalReorderState)
+                .testTag("system_screen_list"),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
         itemsIndexed(
             items = orderedKeys,
             key = { _, key -> key },
@@ -94,12 +98,12 @@ fun SystemScreen(
                     DiagnosticActionCard(
                         title = appsTitle,
                         subtitle = "Permissions, revoke toggles, APK certificates & decompiler",
-                        icon = Icons.Outlined.Apps,
+                        icon = AppIcons.Outlined.Apps,
                         onClick = onOpenAppsAnalyzer,
                         testTag = "system_apps_analyzer_card",
                         trailing = {
                             Icon(
-                                imageVector = Icons.Rounded.ChevronRight,
+                                imageVector = AppIcons.Rounded.ChevronRight,
                                 contentDescription = appsTitle,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -139,14 +143,15 @@ fun SystemScreen(
             }
         }
 
-        item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }
+            item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }
+        }
     }
 }
 
 private fun iconForSystemCategory(id: String): ImageVector = when (id) {
-    "os_build" -> Icons.Outlined.Android
-    "device_identity" -> Icons.Outlined.Devices
+    "os_build" -> AppIcons.Outlined.Android
+    "device_identity" -> AppIcons.Outlined.Devices
     "kernel_boot" -> Icons.Outlined.Build
-    "google_services" -> Icons.Outlined.CloudQueue
-    else -> Icons.Outlined.Android
+    "google_services" -> AppIcons.Outlined.CloudQueue
+    else -> AppIcons.Outlined.Android
 }

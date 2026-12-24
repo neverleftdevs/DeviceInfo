@@ -118,27 +118,27 @@ class ShizukuUserService : Binder() {
         }
     }
 
+    internal fun buildInstallCommand(totalBytes: Long): List<String> = listOf(
+        "pm",
+        "install",
+        "-r",
+        "-S",
+        totalBytes.toString()
+    )
+
     private fun installFromPfd(
         pfd: ParcelFileDescriptor?,
         totalBytes: Long,
-        installerPackage: String?
+        @Suppress("UNUSED_PARAMETER") installerPackage: String?
     ): ExecOutput {
         if (pfd == null || totalBytes <= 0L) {
             runCatching { pfd?.close() }
             return ExecOutput(-1, "", "Invalid APK descriptor or size")
         }
         return try {
-            val cmd = buildList {
-                add("pm")
-                add("install")
-                add("-r")
-                if (!installerPackage.isNullOrBlank()) {
-                    add("-i")
-                    add(installerPackage)
-                }
-                add("-S")
-                add(totalBytes.toString())
-            }
+            // Do not pass `-i <appPackage>`: under ADB/Wireless Debugging Shizuku (uid=2000),
+            // PackageInstallerService rejects third-party installer packages via AppOps checkPackage.
+            val cmd = buildInstallCommand(totalBytes)
             val process = ProcessBuilder(cmd).start()
             val stdoutRef = AtomicReference("")
             val stderrRef = AtomicReference("")
@@ -158,10 +158,22 @@ class ShizukuUserService : Binder() {
                     }
                 }
             } catch (e: IOException) {
-                process.destroyForcibly()
+                val exitedEarly = runCatching { process.waitFor(2, TimeUnit.SECONDS) }.getOrDefault(false)
+                if (!exitedEarly) {
+                    process.destroyForcibly()
+                }
                 stdoutThread.join(1_000)
                 stderrThread.join(1_000)
-                return ExecOutput(-1, stdoutRef.get().trim(), e.message ?: "Failed to stream APK into package installer")
+                val outText = stdoutRef.get().trim()
+                val errText = stderrRef.get().trim()
+                val code = if (exitedEarly) process.exitValue() else -1
+                return ExecOutput(
+                    exitCode = code,
+                    stdout = outText,
+                    stderr = errText.ifBlank {
+                        outText.ifBlank { e.message ?: "Failed to stream APK into package installer" }
+                    }
+                )
             }
 
             val finished = process.waitFor(120, TimeUnit.SECONDS)

@@ -23,8 +23,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -40,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.AppIcons
 
 /**
  * Centralized Material 3 motion specifications for DeviceInfo.
@@ -268,7 +267,7 @@ fun AnimatedExpandChevron(
         label = "expand_chevron_rotation"
     )
     Icon(
-        imageVector = Icons.Rounded.ExpandMore,
+        imageVector = AppIcons.Rounded.ExpandMore,
         contentDescription = contentDescription,
         tint = tint,
         modifier = modifier

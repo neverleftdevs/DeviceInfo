@@ -25,6 +25,10 @@ import com.example.model.ReleaseInfo
 import com.example.model.Sha256Source
 import com.example.ui.screens.DecompiledApkWorkspaceView
 import com.example.ui.theme.DeviceInfoTheme
+import com.example.viewmodel.DeviceInfoViewModel
+import com.example.viewmodel.UpdateViewModel
+import com.example.model.DiagnosticsUiState
+import com.example.model.UpdateUiState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -381,6 +385,229 @@ class BugFixRegressionTest {
         )
         assertTrue(dlResult.isFailure)
         assertTrue(dlResult.exceptionOrNull() is SecurityException)
+    }
+
+    @Test
+    fun `ParsedDexArchive bounds malformed huge header counts without OutOfMemoryError`() {
+        val dex = ByteBuffer.allocate(128).order(ByteOrder.LITTLE_ENDIAN)
+        dex.put("dex\n035\u0000".toByteArray(Charsets.US_ASCII))
+        dex.position(40)
+        dex.putInt(0x12345678)
+        dex.position(56)
+        dex.putInt(Int.MAX_VALUE); dex.putInt(112) // huge stringCount at offset 112
+        dex.putInt(Int.MAX_VALUE); dex.putInt(112) // huge typeCount
+        dex.putInt(Int.MAX_VALUE); dex.putInt(112) // huge protoCount
+        dex.putInt(Int.MAX_VALUE); dex.putInt(112) // huge fieldCount
+        dex.putInt(Int.MAX_VALUE); dex.putInt(112) // huge methodCount
+        dex.putInt(Int.MAX_VALUE); dex.putInt(112) // huge classDefCount
+
+        val archive = ParsedDexArchive("huge.dex", dex.array())
+        assertTrue(archive.stringCount <= 4)
+        assertTrue(archive.typeCount <= 4)
+        assertEquals(0, archive.classDefCount)
+        assertTrue(archive.readAllClassSummaries().isEmpty())
+    }
+
+    @Test
+    fun `UpdateViewModel tryAutoInstallIfAvailable waits until Shizuku bridge is ready`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val apkBytes = "fake-apk-payload-bytes-for-test".toByteArray()
+        val expectedSha = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(apkBytes)
+            .joinToString("") { "%02x".format(it) }
+
+        val interceptor = Interceptor { chain ->
+            val url = chain.request().url.toString()
+            when {
+                url.endsWith("/releases") -> Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(
+                        """
+                        [
+                          {
+                            "tag_name": "v9.9.9",
+                            "name": "v9.9.9",
+                            "body": "Notes",
+                            "html_url": "https://github.com/neverleftdevs/DeviceInfo/releases/tag/v9.9.9",
+                            "draft": false,
+                            "prerelease": false,
+                            "published_at": "2026-12-20T00:00:00Z",
+                            "assets": [
+                              {
+                                "name": "DeviceInfo-v9.9.9.apk",
+                                "browser_download_url": "https://github.com/neverleftdevs/DeviceInfo/releases/download/v9.9.9/DeviceInfo-v9.9.9.apk",
+                                "size": ${apkBytes.size},
+                                "digest": "sha256:$expectedSha",
+                                "content_type": "application/vnd.android.package-archive"
+                              }
+                            ]
+                          }
+                        ]
+                        """.trimIndent().toResponseBody("application/json".toMediaType())
+                    )
+                    .build()
+
+                else -> Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(apkBytes.toResponseBody("application/vnd.android.package-archive".toMediaType()))
+                    .build()
+            }
+        }
+
+        val repo = UpdateRepository(
+            context = context,
+            baseApiUrl = "https://api.github.com/",
+            extraInterceptor = interceptor,
+            signatureVerifier = { _, _ -> true },
+            installPermissionChecker = { true }
+        )
+        var bridgeReady = false
+        val bridge = object : ShizukuPrivilegeBridge {
+            override fun isReady(): Boolean = bridgeReady
+            override suspend fun installApk(apkFile: File): Result<String> = Result.success("Installed")
+            override suspend fun grantPermission(packageName: String, permission: String) = Result.success(Unit)
+            override suspend fun revokePermission(packageName: String, permission: String) = Result.success(Unit)
+            override suspend fun uninstallPackage(packageName: String) = Result.success(Unit)
+            override suspend fun listPackagesWithPaths() = Result.success(emptyList<Pair<String, String>>())
+        }
+        val vm = UpdateViewModel(repo, bridge)
+        vm.checkForUpdates(silent = false)
+
+        waitForCondition(timeoutMillis = 5_000) {
+            vm.uiState.value is UpdateUiState.UpdateAvailable
+        }
+
+        // Calling tryAutoInstallIfAvailable while bridge is not ready must NOT consume auto-install tag
+        vm.tryAutoInstallIfAvailable(autoInstallWithShizuku = true, shizukuConnected = true)
+        assertTrue(vm.uiState.value is UpdateUiState.UpdateAvailable)
+
+        // Once bridge reports ready, auto-install proceeds cleanly
+        bridgeReady = true
+        vm.tryAutoInstallIfAvailable(autoInstallWithShizuku = true, shizukuConnected = true)
+        waitForCondition(timeoutMillis = 5_000) {
+            vm.uiState.value is UpdateUiState.InstalledViaShizuku || vm.uiState.value is UpdateUiState.Error
+        }
+        assertTrue(vm.uiState.value is UpdateUiState.InstalledViaShizuku)
+    }
+
+    @Test
+    fun `DeviceInfoViewModel preserves verified root status across subsequent refreshes`() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val container = DeviceInfoContainer(app)
+        val vm = DeviceInfoViewModel(container.deviceInfoRepository)
+
+        waitForCondition(timeoutMillis = 10_000) {
+            vm.isInitialLoadComplete.value && vm.uiState.value is DiagnosticsUiState.Ready
+        }
+
+        vm.verifyRootAccessExplicitly()
+        waitForCondition(timeoutMillis = 10_000) {
+            val state = vm.uiState.value as? DiagnosticsUiState.Ready
+            state?.snapshot?.access?.root?.rootAccessVerified != null && !vm.isVerifyingRoot.value
+        }
+        val verifiedAfterCheck = (vm.uiState.value as DiagnosticsUiState.Ready).snapshot.access.root.rootAccessVerified
+
+        vm.refresh(forceRefreshStatic = true)
+        waitForCondition(timeoutMillis = 10_000) {
+            !vm.isRefreshing.value
+        }
+        val verifiedAfterRefresh = (vm.uiState.value as DiagnosticsUiState.Ready).snapshot.access.root.rootAccessVerified
+        assertEquals(verifiedAfterCheck, verifiedAfterRefresh)
+    }
+
+    @Test
+    fun `ShizukuUserService buildInstallCommand omits -i installer flag for ADB shell compatibility`() {
+        val service = com.example.data.shizuku.ShizukuUserService()
+        val cmd = service.buildInstallCommand(123456L)
+        assertEquals(listOf("pm", "install", "-r", "-S", "123456"), cmd)
+        assertFalse(cmd.contains("-i"))
+    }
+
+    @Test
+    fun `UpdateScreen does not auto-launch system installer when Shizuku is connected`() {
+        val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+        val apkFile = File(updatesDir, "Bonnet-v9.9.1.apk").apply {
+            writeBytes("apk-payload".toByteArray())
+        }
+        val release = ReleaseInfo(
+            tagName = "v9.9.1",
+            versionName = "9.9.1",
+            releaseName = "Bonnet v9.9.1",
+            publishedAt = "2026-12-24T00:00:00Z",
+            body = "Test release",
+            htmlUrl = "https://github.com/neverleftdevs/DeviceInfo/releases/tag/v9.9.1",
+            apkDownloadUrl = "https://github.com/neverleftdevs/DeviceInfo/releases/download/v9.9.1/Bonnet-v9.9.1.apk",
+            apkFileName = "Bonnet-v9.9.1.apk",
+            apkSizeBytes = apkFile.length(),
+            isPrerelease = false
+        )
+
+        val shadowApp = org.robolectric.Shadows.shadowOf(context)
+        shadowApp.clearNextStartedActivities()
+
+        composeRule.setContent {
+            DeviceInfoTheme {
+                com.example.ui.screens.UpdateScreen(
+                    uiState = UpdateUiState.ReadyToInstall(
+                        release = release,
+                        apkPath = apkFile.absolutePath,
+                        canRequestInstall = true
+                    ),
+                    onCheckForUpdates = {},
+                    onDownloadAndVerify = {},
+                    onRefreshInstallPermission = {},
+                    onBack = {},
+                    shizukuConnected = true
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        assertEquals(null, shadowApp.nextStartedActivity)
+        composeRule.onNodeWithTag("updates_install_shizuku_button").assertIsDisplayed()
+    }
+
+    @Test
+    fun `AppIcons builds all inline Material vectors cleanly`() {
+        val groups = listOf(
+            com.example.ui.theme.AppIcons.Filled,
+            com.example.ui.theme.AppIcons.Outlined,
+            com.example.ui.theme.AppIcons.Rounded,
+            com.example.ui.theme.AppIcons.AutoMirrored.Rounded
+        )
+        var count = 0
+        for (group in groups) {
+            for (method in group::class.java.declaredMethods) {
+                if (java.lang.reflect.Modifier.isPublic(method.modifiers) &&
+                    method.name.startsWith("get") &&
+                    method.parameterCount == 0 &&
+                    method.returnType == androidx.compose.ui.graphics.vector.ImageVector::class.java
+                ) {
+                    val vector = method.invoke(group) as androidx.compose.ui.graphics.vector.ImageVector
+                    assertTrue("${method.name} should have positive viewport", vector.viewportWidth > 0f)
+                    assertTrue("${method.name} should have vector nodes", vector.root.size > 0)
+                    count++
+                }
+            }
+        }
+        assertEquals(77, count)
+    }
+
+    private fun waitForCondition(timeoutMillis: Long = 10_000L, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (System.currentTimeMillis() < deadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            if (condition()) return
+            Thread.sleep(20)
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertTrue("Timed out after ${timeoutMillis}ms waiting for condition", condition())
     }
 
     /**

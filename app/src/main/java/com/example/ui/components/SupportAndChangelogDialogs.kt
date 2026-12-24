@@ -32,11 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
@@ -88,6 +84,7 @@ import com.example.util.ExternalLinkOpener
 import com.example.util.FormatUtils
 import com.example.util.UpiSupportHelper
 import kotlinx.coroutines.delay
+import com.example.ui.theme.AppIcons
 
 @Composable
 fun WhatsNewChangelogDialog(
@@ -162,7 +159,7 @@ fun WhatsNewChangelogDialog(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
+                                imageVector = AppIcons.Rounded.AutoAwesome,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(26.dp)
@@ -257,10 +254,11 @@ fun WhatsNewChangelogDialog(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
-                    Row(
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         TextButton(
                             onClick = {
@@ -278,7 +276,7 @@ fun WhatsNewChangelogDialog(
                                 .testTag("changelog_github_button")
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                imageVector = AppIcons.AutoMirrored.Rounded.OpenInNew,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -333,7 +331,7 @@ private fun ChangelogEntryCard(entry: ChangelogEntry) {
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (entry.publishedAt.isNotBlank()) {
@@ -577,7 +575,7 @@ fun UpiSupportDialog(
                                 modifier = Modifier.testTag("upi_copy_button")
                             ) {
                                 Icon(
-                                    imageVector = if (justCopied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                                    imageVector = if (justCopied) Icons.Rounded.Check else AppIcons.Rounded.ContentCopy,
                                     contentDescription = stringResource(R.string.support_copy_upi),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
@@ -703,7 +701,7 @@ fun UpiSupportDialog(
                             .testTag("upi_open_app_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.AccountBalanceWallet,
+                            imageVector = AppIcons.Rounded.AccountBalanceWallet,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )

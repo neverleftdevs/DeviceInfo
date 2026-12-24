@@ -3,8 +3,6 @@ package com.example
 import android.content.Context
 import android.hardware.Sensor
 import android.provider.Settings
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +55,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import com.example.ui.theme.AppIcons
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h915dp")
@@ -72,7 +71,7 @@ class MotionAndNavigationTest {
                 ExpandableDiagnosticCard(
                     title = "Runtime Details",
                     subtitle = "ABI & VM diagnostics",
-                    icon = Icons.Outlined.Memory,
+                    icon = AppIcons.Outlined.Memory,
                     initiallyExpanded = false,
                     testTag = "test_expandable_card"
                 ) {
