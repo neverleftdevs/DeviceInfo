@@ -33,6 +33,7 @@
 
 <br />
 
+
 <a href="https://rookieenough.github.io/Orion-Data/app/?id=deviceinfo">
   <img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png" alt="Get it on Orion Store" height="60" />
 </a>
@@ -40,7 +41,9 @@
 <a href="https://github.com/neverleftdevs/DeviceInfo/releases/latest">
   <img src="https://img.shields.io/badge/Download_APK-GitHub_Releases-0d1117?style=for-the-badge&logo=github&logoColor=white" alt="Download from GitHub Releases" />
 </a>
-
+<a href="https://github.com/irtizah07">
+  <img src="https://img.shields.io/badge/Collaborator%20%26%20Tester-@irtizah07-181717?style=for-the-badge&logo=github&logoColor=white" alt="Collaborator & Tester - irtizah07"/>
+</a>
 </div>
 
 <br />
@@ -164,9 +167,7 @@ The release APK will be generated at `app/build/outputs/apk/release/`.
 </details>
 
 ---
-<a href="https://github.com/irtizah07">
-  <img src="https://img.shields.io/badge/Collaborator%20%26%20Tester-@irtizah07-181717?style=for-the-badge&logo=github&logoColor=white" alt="Collaborator & Tester - irtizah07"/>
-</a>
+
 
 ## Support
 
