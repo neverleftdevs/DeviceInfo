@@ -28,7 +28,7 @@ class StorageInfoCollector(private val context: Context) {
 
             for (volume in volumes) {
                 if (volume.isPrimary) continue
-                val description = volume.getDescription(context).ifBlank {
+                val description = volume.getDescription(context).orEmpty().ifBlank {
                     if (volume.isRemovable) "Removable Storage" else "Secondary Volume"
                 }
                 val dir: File? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

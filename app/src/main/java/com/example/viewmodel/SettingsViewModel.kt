@@ -9,6 +9,7 @@ import com.example.model.CopyMode
 import com.example.model.OverviewCustomizationConfig
 import com.example.model.ThemeMode
 import com.example.model.UpdateChannel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,7 +33,13 @@ class SettingsViewModel(
     init {
         viewModelScope.launch {
             for (config in customizationWrites) {
-                repository.setOverviewCustomization(config)
+                try {
+                    repository.setOverviewCustomization(config)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    // Keep the writer loop alive after transient DataStore I/O errors.
+                }
             }
         }
     }

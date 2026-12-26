@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
 
 class DeviceInfoViewModel(
     private val repository: DeviceInfoRepository
@@ -64,6 +65,7 @@ class DeviceInfoViewModel(
 
     private var liveRefreshJob: Job? = null
     private var refreshJob: Job? = null
+    private val refreshSequence = AtomicInteger(0)
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
@@ -224,12 +226,13 @@ class DeviceInfoViewModel(
     fun refresh(forceRefreshStatic: Boolean = false) {
         if (!forceRefreshStatic && refreshJob?.isActive == true) return
         if (forceRefreshStatic) refreshJob?.cancel()
+        val seq = refreshSequence.incrementAndGet()
         refreshJob = viewModelScope.launch {
-            collectAndPublishSnapshot(forceRefreshStatic = forceRefreshStatic)
+            collectAndPublishSnapshot(forceRefreshStatic = forceRefreshStatic, seq = seq)
         }
     }
 
-    private suspend fun collectAndPublishSnapshot(forceRefreshStatic: Boolean) {
+    private suspend fun collectAndPublishSnapshot(forceRefreshStatic: Boolean, seq: Int) {
         _isRefreshing.value = true
         try {
             val snapshot = repository.collectSnapshot(forceRefreshStatic = forceRefreshStatic)
@@ -252,7 +255,9 @@ class DeviceInfoViewModel(
                 )
             }
         } finally {
-            _isRefreshing.value = false
+            if (refreshSequence.get() == seq) {
+                _isRefreshing.value = false
+            }
             _isInitialLoadComplete.value = true
         }
     }

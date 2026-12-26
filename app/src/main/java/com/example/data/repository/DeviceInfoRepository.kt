@@ -20,6 +20,7 @@ import com.example.model.RootStatusInfo
 import com.example.model.ShizukuConnectionState
 import com.example.model.ShizukuStatusInfo
 import com.example.model.StatusTone
+import com.example.model.SystemInfo
 import com.example.util.AccessStatusToneMapper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -89,8 +90,9 @@ class DeviceInfoRepository(
                 val ram = ramDeferred.await()
                 val display = displayDeferred.await()
                 val sensors = cachedSensors ?: sensorsDeferred?.await() ?: sensorCollector.collect(forceRefresh = forceRefreshStatic)
-                val system = cachedSystem ?: systemDeferred?.await() ?: systemCollector.collect(forceRefresh = forceRefreshStatic)
+                val rawSystem = cachedSystem ?: systemDeferred?.await() ?: systemCollector.collect(forceRefresh = forceRefreshStatic)
                 val deviceName = cachedDeviceName ?: deviceNameDeferred?.await() ?: systemCollector.readDeviceName(forceRefresh = forceRefreshStatic)
+                val system = syncSystemDeviceName(rawSystem, deviceName)
                 val root = rootDeferred.await()
                 val shizuku = shizukuDeferred.await()
                 val adb = adbDeferred.await()
@@ -161,4 +163,19 @@ class DeviceInfoRepository(
 
     fun mapShizukuTone(state: ShizukuConnectionState): StatusTone =
         AccessStatusToneMapper.mapShizukuTone(state)
+
+    private fun syncSystemDeviceName(system: SystemInfo, deviceName: String): SystemInfo {
+        val categoryIndex = system.categories.indexOfFirst { it.id == "device_identity" }
+        if (categoryIndex < 0) return system
+        val category = system.categories[categoryIndex]
+        val rowIndex = category.items.indexOfFirst { it.label == "Device Name" }
+        if (rowIndex < 0 || category.items[rowIndex].value == deviceName) return system
+        val updatedItems = category.items.toMutableList().apply {
+            set(rowIndex, category.items[rowIndex].copy(value = deviceName))
+        }
+        val updatedCategories = system.categories.toMutableList().apply {
+            set(categoryIndex, category.copy(items = updatedItems))
+        }
+        return system.copy(categories = updatedCategories)
+    }
 }

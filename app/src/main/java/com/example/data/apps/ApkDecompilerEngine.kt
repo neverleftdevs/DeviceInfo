@@ -327,8 +327,9 @@ class ApkDecompilerEngine(
 
                     val isTextLike = isReadableTextEntry(entryPath, raw)
                     val displaySize = if (entry.size >= 0L) entry.size else raw.size.toLong()
-                    val content = if (isTextLike) {
-                        raw.toString(Charsets.UTF_8).take(MAX_PREVIEW_CHARS)
+                    val rawText = if (isTextLike) raw.toString(Charsets.UTF_8) else null
+                    val content = if (rawText != null) {
+                        rawText.take(MAX_PREVIEW_CHARS)
                     } else {
                         buildHexPreview(entryPath, displaySize, raw)
                     }
@@ -337,7 +338,7 @@ class ApkDecompilerEngine(
                             path = entryPath,
                             content = content,
                             isDecodedXml = false,
-                            truncated = truncated || content.length >= MAX_PREVIEW_CHARS
+                            truncated = truncated || (rawText != null && rawText.length > MAX_PREVIEW_CHARS)
                         )
                     )
                 }

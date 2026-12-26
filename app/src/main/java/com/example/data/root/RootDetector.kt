@@ -102,6 +102,7 @@ class RootDetector(private val context: Context) {
                 .start()
             val finished = process.waitFor(4, TimeUnit.SECONDS)
             if (!finished) {
+                runCatching { process.inputStream.close() }
                 process.destroyForcibly()
                 false
             } else {
@@ -126,6 +127,7 @@ class RootDetector(private val context: Context) {
             .start()
         val finished = process.waitFor(2, TimeUnit.SECONDS)
         if (!finished) {
+            runCatching { process.inputStream.close() }
             process.destroyForcibly()
             null
         } else {

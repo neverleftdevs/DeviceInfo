@@ -25,6 +25,7 @@ import okio.BufferedSink
 import java.io.IOException
 import java.util.Collections
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -290,6 +291,7 @@ class InternetSpeedTester(
         val phaseBytes = AtomicLong(0L)
         val firstDataNs = AtomicLong(0L)
         val firstError = Collections.synchronizedList(mutableListOf<Throwable>())
+        val phaseStopping = AtomicBoolean(false)
         val startNs = System.nanoTime()
         val durationNs = downloadDurationMs * 1_000_000L
         val warmupNs = minOf(350_000_000L, durationNs / 4L)
@@ -338,6 +340,7 @@ class InternetSpeedTester(
                         }
                     } catch (t: Throwable) {
                         if (t is CancellationException) throw t
+                        if (phaseStopping.get()) break
                         if (phaseBytes.get() == 0L) {
                             firstError.add(t)
                             if (idx + 1 < candidates.size) {
@@ -356,6 +359,7 @@ class InternetSpeedTester(
         // Cancel remaining active streaming calls cleanly right after deadline if blocked on read
         val watchdog = launch(ioDispatcher) {
             delay(downloadDurationMs + 250L)
+            phaseStopping.set(true)
             cancelAllCalls(activeCalls)
         }
 
@@ -407,6 +411,7 @@ class InternetSpeedTester(
         }
 
         watchdog.cancel()
+        phaseStopping.set(true)
         cancelAllCalls(activeCalls)
         workers.awaitAll()
 
@@ -456,6 +461,7 @@ class InternetSpeedTester(
         val phaseBytes = AtomicLong(0L)
         val succeededUploads = AtomicInteger(0)
         val firstError = Collections.synchronizedList(mutableListOf<Throwable>())
+        val phaseStopping = AtomicBoolean(false)
         val startNs = System.nanoTime()
         val durationNs = uploadDurationMs * 1_000_000L
         val warmupNs = minOf(350_000_000L, durationNs / 4L)
@@ -506,12 +512,16 @@ class InternetSpeedTester(
                             succeededUploads.incrementAndGet()
                         }
                     } catch (t: Throwable) {
-                        val written = attemptBytes.getAndSet(0L)
-                        if (written > 0L) {
-                            phaseBytes.addAndGet(-written)
-                            totalTransferred.addAndGet(-written)
+                        val stoppedByDeadline = phaseStopping.get()
+                        if (!stoppedByDeadline) {
+                            val written = attemptBytes.getAndSet(0L)
+                            if (written > 0L) {
+                                phaseBytes.addAndGet(-written)
+                                totalTransferred.addAndGet(-written)
+                            }
                         }
                         if (t is CancellationException) throw t
+                        if (stoppedByDeadline) break
                         if (succeededUploads.get() == 0) {
                             firstError.add(t)
                             if (idx + 1 < uploadCandidates.size) {
@@ -533,6 +543,7 @@ class InternetSpeedTester(
 
         val watchdog = launch(ioDispatcher) {
             delay(uploadDurationMs + 350L)
+            phaseStopping.set(true)
             cancelAllCalls(activeCalls)
         }
 
@@ -571,6 +582,7 @@ class InternetSpeedTester(
         }
 
         watchdog.cancel()
+        phaseStopping.set(true)
         cancelAllCalls(activeCalls)
         workers.awaitAll()
 

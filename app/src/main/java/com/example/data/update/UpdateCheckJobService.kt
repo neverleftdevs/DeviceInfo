@@ -16,6 +16,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 object UpdateCheckScheduler {
     const val JOB_ID = 4201
@@ -43,14 +45,18 @@ class UpdateCheckJobService : JobService() {
 
     private var jobScope: CoroutineScope? = null
     private var activeJob: Job? = null
+    private val runCounter = AtomicInteger(0)
     @Volatile
-    private var stoppedBySystem = false
+    private var activeStoppedFlag: AtomicBoolean? = null
 
     override fun onStartJob(params: JobParameters?): Boolean {
         val app = application as? DeviceInfoApplication ?: return false
+        val runId = runCounter.incrementAndGet()
+        val thisStopped = AtomicBoolean(false)
+        activeStoppedFlag?.set(true)
         activeJob?.cancel()
         jobScope?.cancel()
-        stoppedBySystem = false
+        activeStoppedFlag = thisStopped
 
         val container = app.container
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -83,7 +89,10 @@ class UpdateCheckJobService : JobService() {
                     }
                 }
             } finally {
-                if (!stoppedBySystem) {
+                if (!thisStopped.get() && runCounter.get() == runId) {
+                    activeJob = null
+                    jobScope = null
+                    activeStoppedFlag = null
                     jobFinished(params, false)
                 }
             }
@@ -92,11 +101,12 @@ class UpdateCheckJobService : JobService() {
     }
 
     override fun onStopJob(params: JobParameters?): Boolean {
-        stoppedBySystem = true
+        activeStoppedFlag?.set(true)
         activeJob?.cancel()
         jobScope?.cancel()
         activeJob = null
         jobScope = null
+        activeStoppedFlag = null
         return true
     }
 }

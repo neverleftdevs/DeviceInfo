@@ -147,6 +147,12 @@ object FormatUtils {
         if (trimmed.contains(':')) {
             val rawZoneStripped = trimmed.substringBefore('%')
             val hextets = rawZoneStripped.split(':').filter { it.isNotEmpty() }
+            if (hextets.any { it.contains('.') }) {
+                val maskedHextets = hextets.map { segment ->
+                    if (segment.contains('.')) maskIpAddress(segment) else segment
+                }
+                return maskedHextets.joinToString(":")
+            }
             return when {
                 hextets.size >= 2 -> "${hextets[0]}:${hextets[1]}:****"
                 hextets.size == 1 -> "${hextets[0]}:****"

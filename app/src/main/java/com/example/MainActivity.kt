@@ -231,7 +231,11 @@ class MainActivity : ComponentActivity() {
                             onOpenShizukuApp = { pkg ->
                                 val launchIntent = packageManager.getLaunchIntentForPackage(pkg)
                                 if (launchIntent != null) {
-                                    startActivity(launchIntent)
+                                    runCatching {
+                                        startActivity(launchIntent)
+                                    }.onFailure {
+                                        welcomeFeedbackMessage = "Unable to launch Shizuku app."
+                                    }
                                 } else {
                                     welcomeFeedbackMessage = "Unable to launch Shizuku app."
                                 }

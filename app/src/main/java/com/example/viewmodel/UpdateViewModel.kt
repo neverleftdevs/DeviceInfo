@@ -177,7 +177,7 @@ class UpdateViewModel(
         release: ReleaseInfo,
         installWithShizukuWhenVerified: Boolean = false
     ) {
-        if (downloadJob?.isActive == true) return
+        if (downloadJob?.isActive == true || installJob?.isActive == true) return
         checkJob?.cancel()
         downloadJob = viewModelScope.launch {
             _uiState.value = UpdateUiState.Downloading(

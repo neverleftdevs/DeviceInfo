@@ -599,6 +599,85 @@ class BugFixRegressionTest {
         assertEquals(77, count)
     }
 
+    @Test
+    fun `FormatUtils maskIpAddress masks embedded IPv4 addresses in IPv6 notation`() {
+        assertEquals("ffff:192.168.*.*", com.example.util.FormatUtils.maskIpAddress("::ffff:192.168.1.42"))
+        assertEquals("192.0.*.*", com.example.util.FormatUtils.maskIpAddress("::192.0.2.128"))
+        assertEquals("2001:db8:192.168.*.*", com.example.util.FormatUtils.maskIpAddress("2001:db8::192.168.1.42"))
+        assertEquals("fe80:1ff:****", com.example.util.FormatUtils.maskIpAddress("fe80::1ff:fe23:4567:890a%wlan0"))
+        assertEquals("192.168.*.*", com.example.util.FormatUtils.maskIpAddress("192.168.1.42"))
+        assertEquals("ffff:***", com.example.util.FormatUtils.maskIpAddress("::ffff:999.999.999.999"))
+    }
+
+    @Test
+    fun `UpdateViewModel downloadAndVerify ignores requests while Shizuku install is active`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+        val apkFile = File(updatesDir, "Bonnet-v9.9.2.apk").apply {
+            writeBytes("apk-payload".toByteArray())
+        }
+        val installStarted = java.util.concurrent.CountDownLatch(1)
+        val allowInstallFinish = java.util.concurrent.CountDownLatch(1)
+        val downloadRequested = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        val repo = UpdateRepository(
+            context = context,
+            baseApiUrl = "https://api.github.com/",
+            extraInterceptor = Interceptor { chain ->
+                downloadRequested.set(true)
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(500)
+                    .message("Error")
+                    .body("".toResponseBody("text/plain".toMediaType()))
+                    .build()
+            }
+        )
+        val bridge = object : ShizukuPrivilegeBridge {
+            override fun isReady(): Boolean = true
+            override suspend fun installApk(apkFile: File): Result<String> {
+                installStarted.countDown()
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    allowInstallFinish.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                }
+                return Result.success("Installed")
+            }
+            override suspend fun grantPermission(packageName: String, permission: String) = Result.success(Unit)
+            override suspend fun revokePermission(packageName: String, permission: String) = Result.success(Unit)
+            override suspend fun uninstallPackage(packageName: String) = Result.success(Unit)
+            override suspend fun listPackagesWithPaths() = Result.success(emptyList<Pair<String, String>>())
+        }
+        val release = ReleaseInfo(
+            tagName = "v9.9.2",
+            versionName = "9.9.2",
+            releaseName = "Bonnet 9.9.2",
+            publishedAt = "",
+            body = "",
+            htmlUrl = "https://github.com/neverleftdevs/DeviceInfo/releases/tag/v9.9.2",
+            apkDownloadUrl = "https://github.com/neverleftdevs/DeviceInfo/releases/download/v9.9.2/Bonnet.apk",
+            apkFileName = "Bonnet.apk",
+            apkSizeBytes = apkFile.length(),
+            isPrerelease = false
+        )
+        val vm = UpdateViewModel(repo, bridge)
+        vm.installVerifiedApkViaShizuku(release, apkFile.absolutePath)
+        waitForCondition(timeoutMillis = 5_000) {
+            installStarted.count == 0L
+        }
+
+        // Must be ignored while installJob is active
+        vm.downloadAndVerify(release)
+        assertFalse(downloadRequested.get())
+        assertTrue(apkFile.exists())
+        assertTrue(vm.uiState.value is UpdateUiState.InstallingViaShizuku)
+
+        allowInstallFinish.countDown()
+        waitForCondition(timeoutMillis = 5_000) {
+            vm.uiState.value is UpdateUiState.InstalledViaShizuku
+        }
+    }
+
     private fun waitForCondition(timeoutMillis: Long = 10_000L, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (System.currentTimeMillis() < deadline) {

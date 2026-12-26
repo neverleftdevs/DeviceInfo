@@ -1066,7 +1066,13 @@ fun DeviceInfoApp(
                                 onOpenShizukuApp = { pkg ->
                                     val launchIntent = context.packageManager.getLaunchIntentForPackage(pkg)
                                     if (launchIntent != null) {
-                                        context.startActivity(launchIntent)
+                                        runCatching {
+                                            context.startActivity(launchIntent)
+                                        }.onFailure {
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("Unable to launch Shizuku app.")
+                                            }
+                                        }
                                     } else {
                                         scope.launch {
                                             snackbarHostState.showSnackbar("Unable to launch Shizuku app.")
@@ -1347,7 +1353,11 @@ fun DeviceInfoApp(
                             onOpenShizukuApp = { pkg ->
                                 val launchIntent = context.packageManager.getLaunchIntentForPackage(pkg)
                                 if (launchIntent != null) {
-                                    context.startActivity(launchIntent)
+                                    runCatching {
+                                        context.startActivity(launchIntent)
+                                    }.onFailure {
+                                        replayPermissionFeedback = "Unable to launch Shizuku app."
+                                    }
                                 } else {
                                     replayPermissionFeedback = "Unable to launch Shizuku app."
                                 }
