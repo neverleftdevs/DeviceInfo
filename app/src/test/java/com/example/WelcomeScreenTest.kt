@@ -141,7 +141,12 @@ class WelcomeScreenTest {
         composeTestRule.onNodeWithTag("welcome_next_button").performClick()
         composeTestRule.waitForIdle()
 
-        // Page 2: Permissions & Elevated Access
+        // Page 2: ATLAS AI Highlight
+        composeTestRule.onNodeWithText("Meet ATLAS AI").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("welcome_next_button").performClick()
+        composeTestRule.waitForIdle()
+
+        // Page 3: Permissions & Elevated Access
         composeTestRule.onNodeWithTag("welcome_permissions_page").assertIsDisplayed()
         composeTestRule.onNodeWithText("Optional access, explained").assertIsDisplayed()
         composeTestRule.onNodeWithText("Shizuku / Sui").assertIsDisplayed()
@@ -165,7 +170,7 @@ class WelcomeScreenTest {
         composeTestRule.onNodeWithTag("welcome_next_button").performClick()
         composeTestRule.waitForIdle()
 
-        // Page 3: Privacy & Theme setup
+        // Page 4: Privacy & Theme setup
         composeTestRule.onNodeWithText("Zero trackers. Purely local.").assertIsDisplayed()
         composeTestRule.onNodeWithTag("welcome_theme_option_amoled").performClick()
         composeTestRule.waitForIdle()
@@ -203,7 +208,7 @@ class WelcomeScreenTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("welcome_page_indicator_2").performClick()
+        composeTestRule.onNodeWithTag("welcome_page_indicator_3").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Sui Connected").assertIsDisplayed()
@@ -232,8 +237,8 @@ class WelcomeScreenTest {
         composeTestRule.onNodeWithTag("welcome_skip_button").performClick()
         assertEquals(1, finishedCount)
 
-        // Jump directly to final page (index 3) via indicator
-        composeTestRule.onNodeWithTag("welcome_page_indicator_3").performClick()
+        // Jump directly to final page (index 4) via indicator
+        composeTestRule.onNodeWithTag("welcome_page_indicator_4").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Done").assertIsDisplayed()
         composeTestRule.onNodeWithTag("welcome_get_started_button").performClick()

@@ -135,15 +135,8 @@ class GeminiApiClient(
             )
         }
 
-        val available = fetchAvailableModels(cleanedKey, forceRefresh = true)
-        if (available.isNotEmpty()) {
-            val chosen = available.firstOrNull { it.apiId == model.apiId } ?: available.first()
-            return@withContext AtlasKeyValidationResult.Valid(
-                "${chosen.displayName} (${available.size} chat models ready)"
-            )
-        }
-
         var lastMessage: String? = null
+        var lastError: Throwable? = null
         for (version in listOf("v1beta", "v1")) {
             val pingUrl = "https://generativelanguage.googleapis.com/$version/models?pageSize=100"
             val request = Request.Builder()
@@ -153,19 +146,42 @@ class GeminiApiClient(
                 .header("Accept", "application/json")
                 .build()
 
-            val res = runCatching { executeSuspend(request) }.getOrNull()
+            val res = runCatching { executeSuspend(request) }
+                .onFailure { err ->
+                    if (err is kotlinx.coroutines.CancellationException) throw err
+                    lastError = err
+                }
+                .getOrNull()
+
             if (res != null) {
                 if (res.code in 200..299) {
+                    val parsed = parseModelsJson(res.body, version)
+                        .distinctBy { it.apiId }
+                        .sortedByDescending { modelPriorityScore(it.apiId) }
+                    if (parsed.isNotEmpty()) {
+                        cachedKeyHash = sha256(cleanedKey)
+                        cachedDiscoveredModels = parsed
+                        val chosen = parsed.firstOrNull { it.apiId == model.apiId } ?: parsed.first()
+                        return@withContext AtlasKeyValidationResult.Valid(
+                            "${chosen.displayName} (${parsed.size} chat models ready)"
+                        )
+                    }
                     return@withContext AtlasKeyValidationResult.Valid("Google Gemini API")
                 } else {
                     lastMessage = parseApiErrorMessage(res.code, res.body, cleanedKey)
-                    return@withContext AtlasKeyValidationResult.Invalid(lastMessage)
+                    if (res.code in listOf(400, 401, 403)) {
+                        return@withContext AtlasKeyValidationResult.Invalid(lastMessage)
+                    }
                 }
             }
         }
 
+        val networkDetail = lastError?.let {
+            val safeMsg = it.message.orEmpty().replace(cleanedKey, "[REDACTED]")
+            "[${it.javaClass.simpleName}]: ${safeMsg.ifBlank { "Connection failed" }}"
+        }
         AtlasKeyValidationResult.Invalid(
-            lastMessage ?: "Unable to reach Google Gemini API. Please check your internet connection."
+            lastMessage ?: networkDetail ?: "Unable to reach Google Gemini API. Please check your internet connection."
         )
     }
 
@@ -236,7 +252,13 @@ class GeminiApiClient(
         // Build fallback chain: selected model first, followed by gemini-3.5-flash-lite and flash-lite-latest
         val candidateEndpoints = mutableListOf<String>()
         candidateEndpoints.add(model.apiId)
-        val defaultFallbacks = listOf("gemini-3.5-flash-lite", "flash-lite-latest", "gemini-helium", "gemini-hydrogen")
+        val defaultFallbacks = listOf(
+            "gemini-3.5-flash-lite",
+            "flash-lite-latest",
+            "gemini-3.5-flash-latest",
+            "gemini-helium",
+            "gemini-hydrogen"
+        )
         for (fb in defaultFallbacks) {
             if (fb !in candidateEndpoints) {
                 candidateEndpoints.add(fb)
@@ -327,9 +349,8 @@ class GeminiApiClient(
         return false
     }
 
-    private fun isTextChatModel(apiId: String, displayName: String): Boolean {
+    private fun isTextChatModel(apiId: String, @Suppress("UNUSED_PARAMETER") displayName: String): Boolean {
         val id = apiId.lowercase()
-        val name = displayName.lowercase()
         if (!id.startsWith("gemini-") && !id.startsWith("flash-")) return false
 
         val excludedIdTokens = listOf(
@@ -370,9 +391,15 @@ class GeminiApiClient(
 
                 override fun onResponse(call: Call, response: Response) {
                     response.use { res ->
-                        val bodyText = runCatching { res.body?.string().orEmpty() }.getOrDefault("")
-                        if (continuation.isActive) {
-                            continuation.resume(RawHttpResponse(res.code, bodyText))
+                        try {
+                            val bodyText = res.body?.string().orEmpty()
+                            if (continuation.isActive) {
+                                continuation.resume(RawHttpResponse(res.code, bodyText))
+                            }
+                        } catch (e: IOException) {
+                            if (continuation.isActive) {
+                                continuation.resumeWith(Result.failure(e))
+                            }
                         }
                     }
                 }

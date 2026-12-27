@@ -20,6 +20,10 @@ class CpuInfoCollector {
         val scalingMinFile: File,
         val cpuInfoMaxFile: File,
         val scalingMaxFile: File,
+        @Volatile var curReadable: Boolean = true,
+        @Volatile var cpuInfoCurReadable: Boolean = true,
+        @Volatile var minAttempted: Boolean = false,
+        @Volatile var maxAttempted: Boolean = false,
         @Volatile var minKHz: Long?,
         @Volatile var maxKHz: Long?
     )
@@ -33,7 +37,8 @@ class CpuInfoCollector {
         val socManufacturer: String?,
         val socModel: String?,
         val coreFiles: Array<CoreFreqFiles>,
-        val governorFile: File
+        val governorFile: File,
+        @Volatile var governorReadable: Boolean = true
     )
 
     fun collect(): CpuInfo {
@@ -43,16 +48,31 @@ class CpuInfoCollector {
         var anyFrequencyReadable = false
 
         for (core in staticInfo.coreFiles) {
-            val cur = readLongFile(core.curFile, scratch)
-                ?: readLongFile(core.cpuInfoCurFile, scratch)
-            val min = core.minKHz ?: (
-                readLongFile(core.cpuInfoMinFile, scratch)
+            var cur: Long? = null
+            if (core.curReadable) {
+                cur = readLongFile(core.curFile, scratch)
+                if (cur == null) core.curReadable = false
+            }
+            if (cur == null && core.cpuInfoCurReadable) {
+                cur = readLongFile(core.cpuInfoCurFile, scratch)
+                if (cur == null) core.cpuInfoCurReadable = false
+            }
+            val min = if (core.minKHz != null || core.minAttempted) {
+                core.minKHz
+            } else {
+                core.minAttempted = true
+                (readLongFile(core.cpuInfoMinFile, scratch)
                     ?: readLongFile(core.scalingMinFile, scratch)
-                )?.also { core.minKHz = it }
-            val max = core.maxKHz ?: (
-                readLongFile(core.cpuInfoMaxFile, scratch)
+                    )?.also { core.minKHz = it }
+            }
+            val max = if (core.maxKHz != null || core.maxAttempted) {
+                core.maxKHz
+            } else {
+                core.maxAttempted = true
+                (readLongFile(core.cpuInfoMaxFile, scratch)
                     ?: readLongFile(core.scalingMaxFile, scratch)
-                )?.also { core.maxKHz = it }
+                    )?.also { core.maxKHz = it }
+            }
             if (cur != null || min != null || max != null) {
                 anyFrequencyReadable = true
             }
@@ -66,7 +86,13 @@ class CpuInfoCollector {
             )
         }
 
-        val governor = readSmallTrimmed(staticInfo.governorFile, scratch)
+        val governor = if (staticInfo.governorReadable) {
+            readSmallTrimmed(staticInfo.governorFile, scratch).also {
+                if (it == null) staticInfo.governorReadable = false
+            }
+        } else {
+            null
+        }
 
         return CpuInfo(
             architecture = staticInfo.architecture,

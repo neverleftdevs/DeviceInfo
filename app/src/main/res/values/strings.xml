@@ -59,7 +59,6 @@
     <string name="settings_update_notifications_desc_off">Off · Check manually or enable startup checks</string>
     <string name="settings_update_notifications_perm_needed">Notification permission required to alert you when an update is released</string>
     <string name="settings_update_notifications_perm_denied">Allow notifications in Android settings to receive Bonnet update alerts.</string>
-    <string name="settings_info_section">Information &amp; Privacy</string>
     <string name="settings_group_interaction">Data &amp; Interaction</string>
     <string name="settings_group_diagnostics">Diagnostics &amp; Tools</string>
     <string name="settings_group_updates">Updates &amp; Automation</string>
@@ -73,8 +72,6 @@
     <string name="settings_theme_preview_amoled_desc">Pure black (#000000) background with deep outlined surfaces for OLED displays</string>
     <string name="settings_about">About Bonnet</string>
     <string name="settings_about_desc">Developer identity, installed version, GitHub &amp; Instagram links</string>
-    <string name="settings_licenses">Open-source licenses</string>
-    <string name="settings_licenses_desc">Apache License 2.0 and third-party notices</string>
     <string name="settings_privacy">Privacy commitment</string>
     <string name="settings_privacy_desc">100% local diagnostics with zero analytics or telemetry</string>
     <string name="social_github">GitHub</string>
@@ -225,11 +222,6 @@
     <string name="atlas_clear_chat">Clear chat</string>
     <string name="atlas_thinking">ATLAS is analyzing telemetry…</string>
     <string name="atlas_overview_desc">Ask AI to inspect live specs, battery health &amp; Bonnet tools</string>
-    <string name="atlas_settings_section">ATLAS AI</string>
-    <string name="atlas_settings_open_title">Open ATLAS AI</string>
-    <string name="atlas_settings_open_desc">Chat with your on-device diagnostics assistant</string>
-    <string name="atlas_settings_key_title">Gemini API key</string>
-    <string name="atlas_settings_key_unset">Not configured · Tap to add your key</string>
     <string name="atlas_status_ready">Ready</string>
     <string name="atlas_status_verified">Verified</string>
     <string name="atlas_status_invalid">Invalid key</string>

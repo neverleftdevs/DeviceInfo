@@ -61,6 +61,9 @@ class DeviceInfoViewModel(
     private var isForegroundActive: Boolean = true
 
     @Volatile
+    private var isTelemetryScreenActive: Boolean = true
+
+    @Volatile
     private var latestVerifiedRoot: RootStatusInfo? = null
 
     private var liveRefreshJob: Job? = null
@@ -190,7 +193,15 @@ class DeviceInfoViewModel(
     fun setForegroundActive(active: Boolean) {
         val wasInactive = !isForegroundActive
         isForegroundActive = active
-        if (active && wasInactive && _uiState.value is DiagnosticsUiState.Ready) {
+        if (active && wasInactive && isTelemetryScreenActive && _uiState.value is DiagnosticsUiState.Ready) {
+            startPeriodicDynamicRefresh(immediateTick = true)
+        }
+    }
+
+    fun setTelemetryScreenActive(active: Boolean) {
+        val wasInactive = !isTelemetryScreenActive
+        isTelemetryScreenActive = active
+        if (active && wasInactive && isForegroundActive && _uiState.value is DiagnosticsUiState.Ready) {
             startPeriodicDynamicRefresh(immediateTick = true)
         }
     }
@@ -205,6 +216,7 @@ class DeviceInfoViewModel(
                 }
                 val currentState = _uiState.value
                 if (isForegroundActive &&
+                    isTelemetryScreenActive &&
                     currentState is DiagnosticsUiState.Ready &&
                     !_isRefreshing.value &&
                     _pdfExportState.value == PdfExportUiState.Idle

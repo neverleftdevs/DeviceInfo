@@ -12,12 +12,44 @@ import java.io.File
 
 class StorageInfoCollector(private val context: Context) {
 
-    fun collect(): StorageInfo {
+    private data class CachedExternalVolumes(
+        val volumes: List<StorageVolumeDetail>,
+        val restrictionNote: String?,
+        val collectedAtMillis: Long
+    )
+
+    @Volatile
+    private var cachedExternal: CachedExternalVolumes? = null
+
+    fun collect(refreshExternal: Boolean = true): StorageInfo {
         val dataDir = Environment.getDataDirectory()
         val (totalInternal, availInternal) = statPath(dataDir)
         val usedInternal = (totalInternal - availInternal).coerceAtLeast(0L)
         val percentInternal = FormatUtils.calculatePercentage(usedInternal, totalInternal)
 
+        val now = System.currentTimeMillis()
+        val currentCache = cachedExternal
+        val shouldRefreshExternal = refreshExternal ||
+            currentCache == null ||
+            (now - currentCache.collectedAtMillis) >= EXTERNAL_CACHE_TTL_MS
+
+        val externalSnapshot = if (shouldRefreshExternal) {
+            enumerateExternalVolumes(now).also { cachedExternal = it }
+        } else {
+            currentCache
+        }
+
+        return StorageInfo(
+            internalTotalBytes = totalInternal,
+            internalUsedBytes = usedInternal,
+            internalAvailableBytes = availInternal,
+            internalUsagePercent = percentInternal,
+            externalVolumes = externalSnapshot.volumes,
+            restrictionNote = externalSnapshot.restrictionNote
+        )
+    }
+
+    private fun enumerateExternalVolumes(nowMillis: Long): CachedExternalVolumes {
         val externalVolumes = mutableListOf<StorageVolumeDetail>()
         var restrictionNote: String? = null
 
@@ -76,14 +108,15 @@ class StorageInfoCollector(private val context: Context) {
             restrictionNote = "External volume enumeration is restricted by Android storage policies."
         }
 
-        return StorageInfo(
-            internalTotalBytes = totalInternal,
-            internalUsedBytes = usedInternal,
-            internalAvailableBytes = availInternal,
-            internalUsagePercent = percentInternal,
-            externalVolumes = externalVolumes,
-            restrictionNote = restrictionNote
+        return CachedExternalVolumes(
+            volumes = externalVolumes,
+            restrictionNote = restrictionNote,
+            collectedAtMillis = nowMillis
         )
+    }
+
+    private companion object {
+        private const val EXTERNAL_CACHE_TTL_MS = 15_000L
     }
 
     private fun statPath(path: File): Pair<Long, Long> {

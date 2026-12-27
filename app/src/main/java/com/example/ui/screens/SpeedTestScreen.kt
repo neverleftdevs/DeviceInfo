@@ -68,7 +68,6 @@ import com.example.model.ConnectivityInfo
 import com.example.model.CopyMode
 import com.example.model.SpecRow
 import com.example.model.SpeedTestPhase
-import com.example.model.SpeedTestState
 import com.example.model.StatusTone
 import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.LocalCopyMode

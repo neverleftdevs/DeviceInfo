@@ -159,7 +159,7 @@ class DeviceInfoRepository(
             coroutineScope {
                 val cpuDeferred = async { cpuCollector.collect() }
                 val ramDeferred = async { ramCollector.collect() }
-                val storageDeferred = async { storageCollector.collect() }
+                val storageDeferred = async { storageCollector.collect(refreshExternal = false) }
                 val batteryDeferred = async { batteryCollector.collect() }
 
                 val cpu = cpuDeferred.await()

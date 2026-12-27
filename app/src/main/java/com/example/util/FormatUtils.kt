@@ -147,7 +147,7 @@ object FormatUtils {
         val normalizedMa = currentNowMicroAmps?.let { normalizeCurrentMa(it, isCharging) } ?: return "Unavailable"
         val watts = (mv.toDouble() * normalizedMa) / 1_000_000.0
         val absWatts = abs(watts)
-        val formattedNumber = if (absWatts >= 10.0 || abs(absWatts - absWatts.toLong()) < 0.05) {
+        val formattedNumber = if (absWatts >= 10.0 || (absWatts >= 0.1 && abs(absWatts - absWatts.toLong()) < 0.05)) {
             String.format(Locale.US, "%.1f", absWatts)
         } else {
             String.format(Locale.US, "%.2f", absWatts)

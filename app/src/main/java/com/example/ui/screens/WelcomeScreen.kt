@@ -1072,7 +1072,7 @@ private fun WelcomeThemeAndPrivacyPage(
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = stringResource(R.string.welcome_page3_eyebrow),
+            text = stringResource(R.string.welcome_page4_eyebrow),
             style = MaterialTheme.typography.labelMedium.copy(
                 letterSpacing = 1.4.sp,
                 fontWeight = FontWeight.SemiBold
@@ -1081,13 +1081,13 @@ private fun WelcomeThemeAndPrivacyPage(
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = stringResource(R.string.welcome_page3_title),
+            text = stringResource(R.string.welcome_page4_title),
             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
             color = scheme.onBackground
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = stringResource(R.string.welcome_page3_body),
+            text = stringResource(R.string.welcome_page4_body),
             style = MaterialTheme.typography.bodyLarge,
             color = scheme.onSurfaceVariant
         )

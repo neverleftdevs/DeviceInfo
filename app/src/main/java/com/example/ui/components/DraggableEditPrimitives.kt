@@ -116,20 +116,6 @@ fun ProvideEditModeWobble(
     CompositionLocalProvider(LocalEditWobblePhase provides phaseState, content = content)
 }
 
-@Composable
-fun rememberEditModeWobbleDegrees(
-    isEditMode: Boolean,
-    isDragging: Boolean,
-    maxDegrees: Float = 0.7f,
-    seed: Int = 0
-): Float {
-    val reducedMotion = rememberReducedMotionEnabled()
-    if (!isEditMode || isDragging || reducedMotion) return 0f
-    val phase = LocalEditWobblePhase.current.value
-    val sign = if (seed % 2 == 0) 1f else -1f
-    return phase * maxDegrees * sign
-}
-
 fun Modifier.dashedEditBorder(
     enabled: Boolean,
     color: Color,

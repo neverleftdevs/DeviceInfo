@@ -12,6 +12,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,11 +34,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
-import kotlin.math.roundToInt
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Settings
@@ -81,19 +78,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -101,8 +93,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -147,11 +137,9 @@ import com.example.data.atlas.AtlasKeyStore
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AccessScreen
 import com.example.ui.screens.AppAnalyzerScreen
-import com.example.ui.screens.AtlasConfigBottomSheet
 import com.example.ui.screens.AtlasOrbBadge
 import com.example.ui.screens.AtlasScreen
 import com.example.ui.screens.BatteryStorageScreen
-import com.example.ui.screens.GOOGLE_AI_STUDIO_KEY_URL
 import com.example.ui.screens.HardwareScreen
 import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.SettingsScreen
@@ -164,7 +152,6 @@ import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.LocalIsAmoledTheme
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.ClipboardUtils
-import com.example.util.ExternalLinkOpener
 import com.example.util.InstalledAppVersionReader
 import com.example.util.SettingsNavigator
 import com.example.viewmodel.AppAnalyzerViewModel
@@ -519,6 +506,15 @@ fun DeviceInfoApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    LaunchedEffect(currentRoute) {
+        val isTelemetryRoute = currentRoute == DeviceInfoRoutes.OVERVIEW ||
+            currentRoute == DeviceInfoRoutes.HARDWARE ||
+            currentRoute == DeviceInfoRoutes.SYSTEM ||
+            currentRoute == DeviceInfoRoutes.ACCESS ||
+            currentRoute == DeviceInfoRoutes.BATTERY_STORAGE
+        deviceInfoViewModel.setTelemetryScreenActive(isTelemetryRoute)
+    }
+
     // One-time post-splash runtime POST_NOTIFICATIONS request on Android 13+ when update alerts are enabled.
     LaunchedEffect(
         enableAutoReleasePopup,
@@ -749,7 +745,6 @@ fun DeviceInfoApp(
         AtlasViewModel(keyStore = AtlasKeyStore(context.applicationContext))
     }
     val atlasConfig by resolvedAtlasViewModel.config.collectAsStateWithLifecycle()
-    var showAtlasSheetFromSettings by rememberSaveable { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalCopyMode provides copyMode) {
@@ -1265,33 +1260,6 @@ fun DeviceInfoApp(
                                 navController.navigate(DeviceInfoRoutes.WELCOME)
                             },
                         )
-                        if (showAtlasSheetFromSettings) {
-                            val isValidating by resolvedAtlasViewModel.isValidatingKey.collectAsStateWithLifecycle()
-                            val feedback by resolvedAtlasViewModel.validationFeedback.collectAsStateWithLifecycle()
-                            val succeeded by resolvedAtlasViewModel.validationSucceeded.collectAsStateWithLifecycle()
-                            AtlasConfigBottomSheet(
-                                config = atlasConfig,
-                                isValidating = isValidating,
-                                validationFeedback = feedback,
-                                validationSucceeded = succeeded,
-                                onSaveKey = { resolvedAtlasViewModel.saveApiKey(it, verifyImmediately = true) },
-                                onTestSavedKey = { resolvedAtlasViewModel.testSavedKey() },
-                                onClearKey = { resolvedAtlasViewModel.clearApiKey() },
-                                onSelectModel = { resolvedAtlasViewModel.selectModel(it) },
-                                onToggleDeviceContext = { resolvedAtlasViewModel.setIncludeDeviceContext(it) },
-                                onToggleAccessStatus = { resolvedAtlasViewModel.setIncludeAccessStatus(it) },
-                                onOpenAiStudio = {
-                                    val result = ExternalLinkOpener.openUrl(context, GOOGLE_AI_STUDIO_KEY_URL)
-                                    if (!result.launched) {
-                                        onLinkOpenFailed(result.feedbackMessage ?: "Unable to open Google AI Studio.")
-                                    }
-                                },
-                                onDismiss = {
-                                    resolvedAtlasViewModel.clearValidationFeedback()
-                                    showAtlasSheetFromSettings = false
-                                }
-                            )
-                        }
                     }
 
                     composable(DeviceInfoRoutes.UPDATES) {
@@ -1486,9 +1454,14 @@ fun DeviceInfoApp(
   }
 }
 
+    val showAtlasFab = !isEditMode &&
+        currentRoute != DeviceInfoRoutes.SETTINGS &&
+        currentRoute != DeviceInfoRoutes.ATLAS_AI &&
+        currentRoute != DeviceInfoRoutes.WELCOME
+
     DraggableAtlasFab(
         onClick = onOpenAtlas,
-        isVisible = showPrimaryChrome && !isEditMode
+        isVisible = showAtlasFab
     )
 
     when (releaseFlowStage) {
@@ -1890,36 +1863,38 @@ private fun DraggableAtlasFab(
     if (!isVisible) return
 
     val density = LocalDensity.current
-    val configuration = LocalConfiguration.current
-
-    var offsetX by rememberSaveable { mutableStateOf((-1f).dp) }
-    var offsetY by rememberSaveable { mutableStateOf((-1f).dp) }
-
-    val defaultOffsetX = (configuration.screenWidthDp - 76).dp
-    val defaultOffsetY = (configuration.screenHeightDp - 220).dp
-
-    val currentX = if (offsetX < 0.dp) defaultOffsetX else offsetX
-    val currentY = if (offsetY < 0.dp) defaultOffsetY else offsetY
+    var offsetXDp by rememberSaveable { mutableFloatStateOf(-1f) }
+    var offsetYDp by rememberSaveable { mutableFloatStateOf(-1f) }
 
     val atlasCd = stringResource(R.string.screen_atlas_ai)
+    val fabSize = 56.dp
+    val edgeMargin = 12.dp
+    val topSafeMargin = 48.dp
+    val bottomSafeMargin = 96.dp
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .pointerInput(Unit) {}
-    ) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val maxX = (maxWidth - fabSize - edgeMargin).value.coerceAtLeast(edgeMargin.value)
+        val minY = topSafeMargin.value
+        val maxY = (maxHeight - fabSize - bottomSafeMargin).value.coerceAtLeast(minY)
+
+        val defaultX = (maxWidth - 76.dp).value.coerceIn(edgeMargin.value, maxX)
+        val defaultY = (maxHeight - 220.dp).value.coerceIn(minY, maxY)
+
+        val currentX = (if (offsetXDp < 0f) defaultX else offsetXDp).coerceIn(edgeMargin.value, maxX)
+        val currentY = (if (offsetYDp < 0f) defaultY else offsetYDp).coerceIn(minY, maxY)
+
         Box(
             modifier = Modifier
-                .offset(x = currentX, y = currentY)
-                .pointerInput(Unit) {
+                .offset(x = currentX.dp, y = currentY.dp)
+                .pointerInput(maxX, maxY, minY, edgeMargin) {
                     detectDragGestures(
                         onDrag = { change, dragAmount ->
                             change.consume()
-                            val baseX = if (offsetX < 0.dp) defaultOffsetX else offsetX
-                            val baseY = if (offsetY < 0.dp) defaultOffsetY else offsetY
+                            val baseX = (if (offsetXDp < 0f) defaultX else offsetXDp).coerceIn(edgeMargin.value, maxX)
+                            val baseY = (if (offsetYDp < 0f) defaultY else offsetYDp).coerceIn(minY, maxY)
                             with(density) {
-                                offsetX = baseX + dragAmount.x.toDp()
-                                offsetY = baseY + dragAmount.y.toDp()
+                                offsetXDp = (baseX + dragAmount.x.toDp().value).coerceIn(edgeMargin.value, maxX)
+                                offsetYDp = (baseY + dragAmount.y.toDp().value).coerceIn(minY, maxY)
                             }
                         }
                     )
@@ -1932,7 +1907,7 @@ private fun DraggableAtlasFab(
                 elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
                 shape = RoundedCornerShape(22.dp),
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(fabSize)
                     .testTag("atlas_fab_button")
             ) {
                 AtlasOrbBadge(
@@ -1944,3 +1919,4 @@ private fun DraggableAtlasFab(
         }
     }
 }
+
