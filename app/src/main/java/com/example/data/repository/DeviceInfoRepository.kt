@@ -154,6 +154,43 @@ class DeviceInfoRepository(
             }
         }
 
+    suspend fun collectLiveTelemetry(current: DeviceDiagnosticsSnapshot): DeviceDiagnosticsSnapshot =
+        withContext(Dispatchers.IO) {
+            coroutineScope {
+                val cpuDeferred = async { cpuCollector.collect() }
+                val ramDeferred = async { ramCollector.collect() }
+                val storageDeferred = async { storageCollector.collect() }
+                val batteryDeferred = async { batteryCollector.collect() }
+
+                val cpu = cpuDeferred.await()
+                val ram = ramDeferred.await()
+                val storage = storageDeferred.await()
+                val battery = batteryDeferred.await()
+
+                val updatedOverview = current.overview.copy(
+                    cpuArchitecture = cpu.architecture,
+                    totalRamBytes = ram.totalBytes,
+                    usedRamBytes = ram.usedBytes,
+                    ramUsagePercent = ram.usagePercent,
+                    internalStorageTotalBytes = storage.internalTotalBytes,
+                    internalStorageUsedBytes = storage.internalUsedBytes,
+                    internalStoragePercent = storage.internalUsagePercent,
+                    batteryPercent = battery.percentage,
+                    isCharging = battery.isCharging,
+                    batteryTempCelsius = battery.temperatureCelsius,
+                    batteryCapacityMah = battery.capacityMah
+                )
+
+                current.copy(
+                    overview = updatedOverview,
+                    hardware = current.hardware.copy(cpu = cpu, ram = ram),
+                    battery = battery,
+                    storage = storage,
+                    lastUpdatedMillis = System.currentTimeMillis()
+                )
+            }
+        }
+
     suspend fun verifyRootAccessExplicitly(): RootStatusInfo {
         return rootDetector.verifyRootAccessExplicitly()
     }

@@ -109,7 +109,6 @@ fun SettingsScreen(
     val context = LocalContext.current
     val installedVersion = remember(context) { InstalledAppVersionReader.read(context) }
     var showPrivacyDialog by rememberSaveable { mutableStateOf(false) }
-    var showLicensesDialog by rememberSaveable { mutableStateOf(false) }
 
     if (showPrivacyDialog) {
         AlertDialog(
@@ -119,31 +118,6 @@ fun SettingsScreen(
             text = { Text(stringResource(R.string.privacy_statement_full)) },
             confirmButton = {
                 TextButton(onClick = { showPrivacyDialog = false }) {
-                    Text("Close")
-                }
-            }
-        )
-    }
-
-    if (showLicensesDialog) {
-        AlertDialog(
-            onDismissRequest = { showLicensesDialog = false },
-            icon = { Icon(AppIcons.Outlined.Description, contentDescription = null) },
-            title = { Text(stringResource(R.string.settings_licenses)) },
-            text = {
-                Text(
-                    "Bonnet is licensed under the Apache License, Version 2.0.\n\n" +
-                        "Key Open-Source Libraries:\n" +
-                        "• Jetpack Compose & Material 3 (Apache 2.0)\n" +
-                        "• AndroidX Core, Lifecycle, Navigation, DataStore (Apache 2.0)\n" +
-                        "• Kotlin Coroutines (Apache 2.0)\n" +
-                        "• Shizuku API & Provider (MIT / Apache 2.0)\n" +
-                        "• Retrofit, OkHttp, Moshi (Apache 2.0)\n" +
-                        "• Android System Typography (Follows active device font)"
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showLicensesDialog = false }) {
                     Text("Close")
                 }
             }
@@ -538,7 +512,7 @@ fun SettingsScreen(
                 }
             }
 
-            // About, Licenses & Privacy
+            // About & Privacy
             item(key = "about_info", contentType = "settings_card") {
                 DiagnosticCard {
                     SectionHeader(
@@ -587,17 +561,6 @@ fun SettingsScreen(
                         subtitle = stringResource(R.string.settings_about_desc),
                         onClick = onOpenAbout,
                         testTag = "settings_about_row"
-                    )
-                    HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                    )
-                    SettingsActionRow(
-                        icon = AppIcons.Outlined.Description,
-                        title = stringResource(R.string.settings_licenses),
-                        subtitle = stringResource(R.string.settings_licenses_desc),
-                        onClick = { showLicensesDialog = true },
-                        testTag = "settings_licenses_row"
                     )
                     HorizontalDivider(
                         thickness = 0.5.dp,

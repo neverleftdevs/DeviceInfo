@@ -307,7 +307,7 @@ private fun OverviewTelemetryCard(
                             title = "RAM",
                             progress = overview.ramUsagePercent / 100f,
                             centerLabel = "${overview.ramUsagePercent}%",
-                            detailLabel = FormatUtils.formatBytesBinary(overview.totalRamBytes),
+                            detailLabel = "${FormatUtils.formatBytesBinary(overview.usedRamBytes)} / ${FormatUtils.formatBytesBinary(overview.totalRamBytes)}",
                             accentColor = MaterialTheme.colorScheme.primary,
                             gaugeSize = ringSize,
                             strokeWidth = ringStroke,
@@ -318,7 +318,7 @@ private fun OverviewTelemetryCard(
                             title = "Storage",
                             progress = overview.internalStoragePercent / 100f,
                             centerLabel = "${overview.internalStoragePercent}%",
-                            detailLabel = FormatUtils.formatStorageDecimal(overview.internalStorageTotalBytes),
+                            detailLabel = "${FormatUtils.formatStorageDecimal(overview.internalStorageUsedBytes)} / ${FormatUtils.formatStorageDecimal(overview.internalStorageTotalBytes)}",
                             accentColor = MaterialTheme.colorScheme.secondary,
                             gaugeSize = ringSize,
                             strokeWidth = ringStroke,
@@ -619,7 +619,7 @@ private fun OverviewSummaryCard(
             SpecRow("CPU Architecture", overview.cpuArchitecture, isMonospace = true),
             SpecRow(
                 "Total RAM",
-                "${FormatUtils.formatBytesBinary(overview.totalRamBytes)} (${overview.ramUsagePercent}% used)",
+                "${FormatUtils.formatBytesBinary(overview.usedRamBytes)} / ${FormatUtils.formatBytesBinary(overview.totalRamBytes)} (${overview.ramUsagePercent}% used)",
                 isMonospace = true
             ),
             SpecRow(

@@ -678,14 +678,70 @@ class BugFixRegressionTest {
         }
     }
 
+    @Test
+    fun `DeviceInfoViewModel automatically refreshes live RAM storage and CPU cores without manual refresh`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val shadowAm = org.robolectric.Shadows.shadowOf(activityManager)
+        val initialMemInfo = android.app.ActivityManager.MemoryInfo().apply {
+            totalMem = 8L * 1024 * 1024 * 1024
+            availMem = 4L * 1024 * 1024 * 1024
+            lowMemory = false
+            threshold = 256L * 1024 * 1024
+        }
+        shadowAm.setMemoryInfo(initialMemInfo)
+
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val container = DeviceInfoContainer(app)
+        val vm = DeviceInfoViewModel(container.deviceInfoRepository)
+
+        waitForCondition(timeoutMillis = 10_000) {
+            vm.isInitialLoadComplete.value && vm.uiState.value is DiagnosticsUiState.Ready
+        }
+        val firstReady = (vm.uiState.value as DiagnosticsUiState.Ready).snapshot
+        assertEquals(50, firstReady.overview.ramUsagePercent)
+
+        // Simulate live memory change while the user watches the screen without tapping Refresh
+        val updatedMemInfo = android.app.ActivityManager.MemoryInfo().apply {
+            totalMem = 8L * 1024 * 1024 * 1024
+            availMem = 2L * 1024 * 1024 * 1024
+            lowMemory = false
+            threshold = 256L * 1024 * 1024
+        }
+        shadowAm.setMemoryInfo(updatedMemInfo)
+        vm.setForegroundActive(false)
+        vm.setForegroundActive(true)
+
+        waitForCondition(timeoutMillis = 5_000) {
+            val state = vm.uiState.value as? DiagnosticsUiState.Ready
+            state?.snapshot?.overview?.ramUsagePercent == 75 &&
+                state.snapshot.hardware.ram.usagePercent == 75
+        }
+
+        // Also verify periodic live tick updates automatically without foreground toggle
+        val periodicMemInfo = android.app.ActivityManager.MemoryInfo().apply {
+            totalMem = 8L * 1024 * 1024 * 1024
+            availMem = 1L * 1024 * 1024 * 1024
+            lowMemory = true
+            threshold = 256L * 1024 * 1024
+        }
+        shadowAm.setMemoryInfo(periodicMemInfo)
+
+        waitForCondition(timeoutMillis = 5_000) {
+            val state = vm.uiState.value as? DiagnosticsUiState.Ready
+            state?.snapshot?.overview?.ramUsagePercent == 88 &&
+                state.snapshot.hardware.ram.lowMemory
+        }
+    }
+
     private fun waitForCondition(timeoutMillis: Long = 10_000L, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (System.currentTimeMillis() < deadline) {
-            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS)
             if (condition()) return
             Thread.sleep(20)
         }
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS)
         assertTrue("Timed out after ${timeoutMillis}ms waiting for condition", condition())
     }
 

@@ -188,37 +188,53 @@ class DeviceInfoViewModel(
     }
 
     fun setForegroundActive(active: Boolean) {
+        val wasInactive = !isForegroundActive
         isForegroundActive = active
+        if (active && wasInactive && _uiState.value is DiagnosticsUiState.Ready) {
+            startPeriodicDynamicRefresh(immediateTick = true)
+        }
     }
 
-    private fun startPeriodicDynamicRefresh() {
+    private fun startPeriodicDynamicRefresh(immediateTick: Boolean = false) {
         liveRefreshJob?.cancel()
         liveRefreshJob = viewModelScope.launch {
+            var tickCount = 0
             while (isActive) {
-                delay(15_000L)
+                if (!immediateTick || tickCount > 0) {
+                    delay(LIVE_TELEMETRY_INTERVAL_MS)
+                }
+                val currentState = _uiState.value
                 if (isForegroundActive &&
-                    _uiState.value is DiagnosticsUiState.Ready &&
+                    currentState is DiagnosticsUiState.Ready &&
                     !_isRefreshing.value &&
                     _pdfExportState.value == PdfExportUiState.Idle
                 ) {
-                    runCatching { repository.collectSnapshot(forceRefreshStatic = false) }
-                        .onSuccess { snapshot ->
-                            _uiState.update { current ->
-                                val merged = mergeLatestAccess(snapshot)
-                                val ready = current as? DiagnosticsUiState.Ready
-                                if (ready == null || !ready.snapshot.hasSamePayloadAs(merged)) {
-                                    val nextSnapshot = if (ready != null) {
-                                        stabilizeReferences(ready.snapshot, merged)
-                                    } else {
-                                        merged
-                                    }
-                                    DiagnosticsUiState.Ready(nextSnapshot)
+                    val runFullSnapshot = tickCount > 0 && tickCount % FULL_DYNAMIC_SYNC_EVERY_N_TICKS == 0
+                    val result = runCatching {
+                        if (runFullSnapshot) {
+                            repository.collectSnapshot(forceRefreshStatic = false)
+                        } else {
+                            repository.collectLiveTelemetry(currentState.snapshot)
+                        }
+                    }
+                    result.onSuccess { snapshot ->
+                        _uiState.update { current ->
+                            val merged = mergeLatestAccess(snapshot)
+                            val ready = current as? DiagnosticsUiState.Ready
+                            if (ready == null || !ready.snapshot.hasSamePayloadAs(merged)) {
+                                val nextSnapshot = if (ready != null) {
+                                    stabilizeReferences(ready.snapshot, merged)
                                 } else {
-                                    current
+                                    merged
                                 }
+                                DiagnosticsUiState.Ready(nextSnapshot)
+                            } else {
+                                current
                             }
                         }
+                    }
                 }
+                tickCount += 1
             }
         }
     }
@@ -395,6 +411,8 @@ class DeviceInfoViewModel(
     }
 
     companion object {
+        private const val LIVE_TELEMETRY_INTERVAL_MS = 1_500L
+        private const val FULL_DYNAMIC_SYNC_EVERY_N_TICKS = 10
         private const val RESUME_REFRESH_COOLDOWN_MS = 12_000L
 
         fun factory(repository: DeviceInfoRepository): ViewModelProvider.Factory =

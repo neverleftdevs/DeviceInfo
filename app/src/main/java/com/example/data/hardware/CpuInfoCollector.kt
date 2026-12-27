@@ -15,8 +15,13 @@ class CpuInfoCollector {
     private class CoreFreqFiles(
         val coreIndex: Int,
         val curFile: File,
-        val minKHz: Long?,
-        val maxKHz: Long?
+        val cpuInfoCurFile: File,
+        val cpuInfoMinFile: File,
+        val scalingMinFile: File,
+        val cpuInfoMaxFile: File,
+        val scalingMaxFile: File,
+        @Volatile var minKHz: Long?,
+        @Volatile var maxKHz: Long?
     )
 
     private class StaticCpuSnapshot(
@@ -39,8 +44,15 @@ class CpuInfoCollector {
 
         for (core in staticInfo.coreFiles) {
             val cur = readLongFile(core.curFile, scratch)
-            val min = core.minKHz
-            val max = core.maxKHz
+                ?: readLongFile(core.cpuInfoCurFile, scratch)
+            val min = core.minKHz ?: (
+                readLongFile(core.cpuInfoMinFile, scratch)
+                    ?: readLongFile(core.scalingMinFile, scratch)
+                )?.also { core.minKHz = it }
+            val max = core.maxKHz ?: (
+                readLongFile(core.cpuInfoMaxFile, scratch)
+                    ?: readLongFile(core.scalingMaxFile, scratch)
+                )?.also { core.maxKHz = it }
             if (cur != null || min != null || max != null) {
                 anyFrequencyReadable = true
             }
@@ -111,16 +123,26 @@ class CpuInfoCollector {
             propPlatform?.let(::normalizeVendorCasing)
         ).firstOrNull { it.isNotBlank() } ?: "Unavailable"
 
-        val coreCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+        val coreCount = readPresentCoreCount(scratch)
+            ?: Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
         val coreFiles = Array(coreCount) { i ->
             val base = "/sys/devices/system/cpu/cpu$i/cpufreq"
-            val min = readLongFile(File("$base/cpuinfo_min_freq"), scratch)
-                ?: readLongFile(File("$base/scaling_min_freq"), scratch)
-            val max = readLongFile(File("$base/cpuinfo_max_freq"), scratch)
-                ?: readLongFile(File("$base/scaling_max_freq"), scratch)
+            val cpuInfoMinFile = File("$base/cpuinfo_min_freq")
+            val scalingMinFile = File("$base/scaling_min_freq")
+            val cpuInfoMaxFile = File("$base/cpuinfo_max_freq")
+            val scalingMaxFile = File("$base/scaling_max_freq")
+            val min = readLongFile(cpuInfoMinFile, scratch)
+                ?: readLongFile(scalingMinFile, scratch)
+            val max = readLongFile(cpuInfoMaxFile, scratch)
+                ?: readLongFile(scalingMaxFile, scratch)
             CoreFreqFiles(
                 coreIndex = i,
                 curFile = File("$base/scaling_cur_freq"),
+                cpuInfoCurFile = File("$base/cpuinfo_cur_freq"),
+                cpuInfoMinFile = cpuInfoMinFile,
+                scalingMinFile = scalingMinFile,
+                cpuInfoMaxFile = cpuInfoMaxFile,
+                scalingMaxFile = scalingMaxFile,
                 minKHz = min,
                 maxKHz = max
             )
@@ -137,6 +159,26 @@ class CpuInfoCollector {
             coreFiles = coreFiles,
             governorFile = File("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor")
         )
+    }
+
+    private fun readPresentCoreCount(scratch: ByteArray): Int? {
+        val raw = readSmallTrimmed(File("/sys/devices/system/cpu/present"), scratch) ?: return null
+        val rangeParts = raw.split(',')
+        var count = 0
+        for (part in rangeParts) {
+            val trimmed = part.trim()
+            if (trimmed.isEmpty()) continue
+            val dash = trimmed.indexOf('-')
+            if (dash > 0) {
+                val start = trimmed.substring(0, dash).toIntOrNull() ?: return null
+                val end = trimmed.substring(dash + 1).toIntOrNull() ?: return null
+                if (end >= start) count += (end - start + 1)
+            } else {
+                trimmed.toIntOrNull() ?: return null
+                count += 1
+            }
+        }
+        return count.takeIf { it > 0 }
     }
 
     private fun parseProcCpuInfo(): Map<String, String> {
