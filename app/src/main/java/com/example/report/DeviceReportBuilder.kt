@@ -747,6 +747,19 @@ object DeviceReportBuilder {
                     isMonospace = currentDisplay != "Unavailable"
                 )
             )
+            val powerDisplay = FormatUtils.formatBatteryPower(
+                voltageMv = battery.voltageMv,
+                currentNowMicroAmps = battery.currentNowMicroAmps,
+                isCharging = battery.isCharging,
+                chargingStatus = battery.chargingStatus
+            )
+            add(
+                ReportKeyValueRow(
+                    "Power Consumption",
+                    powerDisplay,
+                    isMonospace = powerDisplay != "Unavailable"
+                )
+            )
             add(
                 ReportKeyValueRow(
                     "Charge Counter",

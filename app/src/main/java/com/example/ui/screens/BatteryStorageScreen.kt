@@ -301,6 +301,18 @@ private fun BatterySectionCard(
                         isMonospace = battery.currentNowMicroAmps != null
                     )
                 )
+                add(
+                    SpecRow(
+                        label = "Power Consumption",
+                        value = FormatUtils.formatBatteryPower(
+                            voltageMv = battery.voltageMv,
+                            currentNowMicroAmps = battery.currentNowMicroAmps,
+                            isCharging = battery.isCharging,
+                            chargingStatus = battery.chargingStatus
+                        ),
+                        isMonospace = battery.voltageMv != null && battery.currentNowMicroAmps != null
+                    )
+                )
                 battery.chargeCounterMicroAh?.let { uah ->
                     add(
                         SpecRow(

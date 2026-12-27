@@ -137,6 +137,32 @@ object FormatUtils {
         return if (directionLabel != null) "$signedValue ($directionLabel)" else signedValue
     }
 
+    fun formatBatteryPower(
+        voltageMv: Int?,
+        currentNowMicroAmps: Long?,
+        isCharging: Boolean,
+        chargingStatus: String? = null
+    ): String {
+        val mv = voltageMv?.let { normalizeBatteryVoltageMv(it) } ?: return "Unavailable"
+        val normalizedMa = currentNowMicroAmps?.let { normalizeCurrentMa(it, isCharging) } ?: return "Unavailable"
+        val watts = (mv.toDouble() * normalizedMa) / 1_000_000.0
+        val absWatts = abs(watts)
+        val formattedNumber = if (absWatts >= 10.0 || abs(absWatts - absWatts.toLong()) < 0.05) {
+            String.format(Locale.US, "%.1f", absWatts)
+        } else {
+            String.format(Locale.US, "%.2f", absWatts)
+        }
+        val signedValue = if (watts >= 0) "+$formattedNumber W" else "-$formattedNumber W"
+        val directionLabel = when {
+            chargingStatus == "Charging" || (chargingStatus == null && isCharging) -> "Charging"
+            chargingStatus == "Discharging" || (chargingStatus == null && !isCharging) -> "Discharging"
+            !chargingStatus.isNullOrBlank() -> chargingStatus
+            else -> null
+        }
+        return if (directionLabel != null) "$signedValue ($directionLabel)" else signedValue
+    }
+
+
     fun maskIpAddress(ip: String?): String {
         val trimmed = ip?.trim()?.takeIf { it.isNotEmpty() } ?: return "Unavailable"
         if (trimmed.equals("Unavailable", ignoreCase = true)) return "Unavailable"

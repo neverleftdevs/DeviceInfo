@@ -86,6 +86,30 @@ class TelemetryNormalizationTest {
     }
 
     @Test
+    fun `formatBatteryPower calculates power in Watts correctly`() {
+        assertEquals(
+            "+1.93 W (Charging)",
+            FormatUtils.formatBatteryPower(
+                voltageMv = 3850,
+                currentNowMicroAmps = 500_000L,
+                isCharging = true,
+                chargingStatus = "Charging"
+            )
+        )
+        assertEquals(
+            "-2.0 W (Discharging)",
+            FormatUtils.formatBatteryPower(
+                voltageMv = 4000,
+                currentNowMicroAmps = -500_000L,
+                isCharging = false,
+                chargingStatus = "Discharging"
+            )
+        )
+        assertEquals("Unavailable", FormatUtils.formatBatteryPower(null, 500_000L, true))
+        assertEquals("Unavailable", FormatUtils.formatBatteryPower(3850, null, true))
+    }
+
+    @Test
     fun `calculatePercentage rounds rather than floors`() {
         // 4.91 / 7.36 = 66.71% -> 67% (was floored to 66%)
         assertEquals(67, FormatUtils.calculatePercentage(491L, 736L))
