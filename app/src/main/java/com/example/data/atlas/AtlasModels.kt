@@ -14,47 +14,51 @@ enum class AtlasModelOption(
     val description: String,
     val badge: String
 ) {
-    AUTO(
-        apiId = "auto",
-        displayName = "Auto (Smart Detect)",
-        shortLabel = "Auto",
-        description = "Automatically detects and uses the fastest active model on your key",
-        badge = "Recommended"
+    GEMINI_HYDROGEN(
+        apiId = "gemini-hydrogen",
+        displayName = "Gemini Hydrogen",
+        shortLabel = "Hydrogen",
+        description = "High-performance specialized diagnostic reasoning model",
+        badge = "Hydrogen"
     ),
-    GEMINI_2_5_FLASH(
-        apiId = "gemini-2.5-flash",
-        displayName = "Gemini 2.5 Flash",
-        shortLabel = "2.5 Flash",
-        description = "Next-gen multimodal speed and reasoning for everyday device diagnostics",
-        badge = "Fast"
+    GEMINI_HELIUM(
+        apiId = "gemini-helium",
+        displayName = "Gemini Helium",
+        shortLabel = "Helium",
+        description = "Lightweight fast-response model for instant device insights",
+        badge = "Helium"
     ),
-    GEMINI_2_5_PRO(
-        apiId = "gemini-2.5-pro",
-        displayName = "Gemini 2.5 Pro",
-        shortLabel = "2.5 Pro",
-        description = "Deepest analysis for complex hardware, kernel, and system questions",
-        badge = "Deep"
+    GEMINI_3_5_FLASH_LITE(
+        apiId = "gemini-3.5-flash-lite",
+        displayName = "Gemini 3.5 Flash-Lite",
+        shortLabel = "3.5 Lite",
+        description = "Optimized for minimal quota consumption and rapid answers",
+        badge = "Lite"
     ),
-    GEMINI_2_0_FLASH(
-        apiId = "gemini-2.0-flash",
-        displayName = "Gemini 2.0 Flash",
-        shortLabel = "2.0 Flash",
-        description = "Balanced multimodal performance with low latency",
-        badge = "2.0"
+    GEMINI_3_5_FLASH_LATEST(
+        apiId = "gemini-3.5-flash-latest",
+        displayName = "Gemini 3.5 Flash Latest",
+        shortLabel = "3.5 Latest",
+        description = "Up-to-date stable Gemini 3.5 Flash multimodal reasoning",
+        badge = "Stable"
+    ),
+    FLASH_LITE_LATEST(
+        apiId = "flash-lite-latest",
+        displayName = "Flash Lite Latest",
+        shortLabel = "Lite Latest",
+        description = "Latest bleeding-edge flash-lite alias for balanced speed",
+        badge = "Latest"
     );
 
     companion object {
-        val DEFAULT: AtlasModelOption = AUTO
+        val DEFAULT: AtlasModelOption = GEMINI_HELIUM
 
         fun fromStorage(raw: String?): AtlasModelOption = when (raw) {
-            "AUTO", "auto" -> AUTO
-            "GEMINI_2_5_FLASH", "gemini-2.5-flash" -> GEMINI_2_5_FLASH
-            "GEMINI_2_5_PRO", "gemini-2.5-pro" -> GEMINI_2_5_PRO
-            "GEMINI_2_0_FLASH", "gemini-2.0-flash" -> GEMINI_2_0_FLASH
-            "GEMINI_1_5_FLASH", "gemini-1.5-flash" -> AUTO
-            "GEMINI_1_5_PRO", "gemini-1.5-pro" -> GEMINI_2_5_PRO
-            "GEMINI_2_0_FLASH_LITE", "gemini-2.0-flash-lite" -> GEMINI_2_0_FLASH
-            "GEMINI_2_5_FLASH_LITE", "gemini-2.5-flash-lite" -> GEMINI_2_5_FLASH
+            "GEMINI_HYDROGEN", "gemini-hydrogen" -> GEMINI_HYDROGEN
+            "GEMINI_HELIUM", "gemini-helium" -> GEMINI_HELIUM
+            "GEMINI_3_5_FLASH_LITE", "gemini-3.5-flash-lite" -> GEMINI_3_5_FLASH_LITE
+            "GEMINI_3_5_FLASH_LATEST", "gemini-3.5-flash-latest" -> GEMINI_3_5_FLASH_LATEST
+            "FLASH_LITE_LATEST", "flash-lite-latest" -> FLASH_LITE_LATEST
             else -> entries.firstOrNull { it.name == raw || it.apiId == raw } ?: DEFAULT
         }
 

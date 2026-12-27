@@ -5,6 +5,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -18,15 +19,14 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
 /**
- * Hardened HTTPS client for Google's Gemini REST API with dynamic text-chat model discovery.
+ * Hardened HTTPS client for Google's Gemini REST API.
  *
  * Security safeguards:
  * - Strict HTTPS host (`generativelanguage.googleapis.com`).
- * - API key passed strictly via `x-goog-api-key` HTTP header (never in URL query string).
- * - Queries Google's ListModels (`/models?pageSize=100`) and strictly filters to general
- *   text-chat Gemini models (excluding TTS, audio, image, video, embedding, robotics, etc.).
- * - Caches discovered models keyed by SHA-256 hash of the API key (never caches raw key).
- * - Error responses are sanitized so the user's API key is never echoed in UI or logs.
+ * - API key passed strictly via `x-goog-api-key` HTTP header.
+ * - 30-second read/call timeouts with connection pooling and retry on connection failure.
+ * - Immediate fallback on SocketTimeoutException, HTTP 503, or HTTP 429 to faster models.
+ * - Lists all attempted models if every fallback candidate times out or fails.
  */
 class GeminiApiClient(
     private val httpClient: OkHttpClient = defaultHttpClient()
@@ -58,8 +58,6 @@ class GeminiApiClient(
 
         val discovered = mutableListOf<DiscoveredModel>()
 
-        // Check v1beta first (home for Gemini 2.5/3.x and latest aliases), then v1.
-        // pageSize=100 ensures we don't miss models pushed onto page 2.
         for (version in listOf("v1beta", "v1")) {
             val listUrl = "https://generativelanguage.googleapis.com/$version/models?pageSize=100"
             val request = Request.Builder()
@@ -83,11 +81,20 @@ class GeminiApiClient(
             .distinctBy { it.apiId }
             .sortedByDescending { modelPriorityScore(it.apiId) }
 
-        if (sorted.isNotEmpty()) {
-            cachedKeyHash = keyHash
-            cachedDiscoveredModels = sorted
+        val finalModels = if (sorted.isNotEmpty()) {
+            sorted
+        } else {
+            listOf(
+                DiscoveredModel("gemini-helium", "Gemini Helium", "v1beta"),
+                DiscoveredModel("gemini-hydrogen", "Gemini Hydrogen", "v1beta"),
+                DiscoveredModel("gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite", "v1beta"),
+                DiscoveredModel("flash-lite-latest", "Flash Lite Latest", "v1beta")
+            )
         }
-        sorted
+
+        cachedKeyHash = keyHash
+        cachedDiscoveredModels = finalModels
+        finalModels
     }
 
     private fun parseModelsJson(jsonStr: String, version: String): List<DiscoveredModel> = runCatching {
@@ -128,20 +135,14 @@ class GeminiApiClient(
             )
         }
 
-        // 1. Discover live text-chat models available for this specific API key
         val available = fetchAvailableModels(cleanedKey, forceRefresh = true)
         if (available.isNotEmpty()) {
-            val chosen = if (model != AtlasModelOption.AUTO) {
-                available.firstOrNull { it.apiId == model.apiId } ?: available.first()
-            } else {
-                available.first()
-            }
+            val chosen = available.firstOrNull { it.apiId == model.apiId } ?: available.first()
             return@withContext AtlasKeyValidationResult.Valid(
                 "${chosen.displayName} (${available.size} chat models ready)"
             )
         }
 
-        // 2. If discovery returned empty or was restricted, surface any real auth/network error
         var lastMessage: String? = null
         for (version in listOf("v1beta", "v1")) {
             val pingUrl = "https://generativelanguage.googleapis.com/$version/models?pageSize=100"
@@ -181,7 +182,7 @@ class GeminiApiClient(
             )
         }
 
-        // Ensure non-empty, error-free history starting with a user turn and strictly alternating roles.
+        // Normalize history turns (strictly alternating user/model roles)
         val normalizedTurns = mutableListOf<Pair<String, String>>()
         history
             .filter { !it.isError && it.text.isNotBlank() }
@@ -232,53 +233,23 @@ class GeminiApiClient(
 
         val requestBody = payload.toString().toRequestBody(JSON_MEDIA_TYPE)
 
-        // 1. Fetch live active text-chat models for this key from Google
-        val available = fetchAvailableModels(cleanedKey, forceRefresh = false)
-
-        // 2. Build ordered candidate endpoints (modelId + apiVersion)
-        val candidateEndpoints = mutableListOf<Pair<String, String>>()
-
-        if (available.isNotEmpty()) {
-            if (model != AtlasModelOption.AUTO) {
-                val matched = available.firstOrNull { it.apiId == model.apiId }
-                if (matched != null) {
-                    candidateEndpoints.add(matched.apiId to matched.apiVersion)
-                }
-            }
-            // Already sorted by modelPriorityScore descending (stable Flash -> Lite -> Pro -> Preview)
-            available.forEach { m ->
-                val pair = m.apiId to m.apiVersion
-                if (pair !in candidateEndpoints) {
-                    candidateEndpoints.add(pair)
-                }
+        // Build fallback chain: selected model first, followed by gemini-3.5-flash-lite and flash-lite-latest
+        val candidateEndpoints = mutableListOf<String>()
+        candidateEndpoints.add(model.apiId)
+        val defaultFallbacks = listOf("gemini-3.5-flash-lite", "flash-lite-latest", "gemini-helium", "gemini-hydrogen")
+        for (fb in defaultFallbacks) {
+            if (fb !in candidateEndpoints) {
+                candidateEndpoints.add(fb)
             }
         }
 
-        // 3. Fallback candidates across v1beta & v1 if ListModels didn't return any usable models
-        if (candidateEndpoints.isEmpty()) {
-            val fallbackIds = buildList {
-                if (model != AtlasModelOption.AUTO) add(model.apiId)
-                add("gemini-2.5-flash")
-                add("gemini-flash-latest")
-                add("gemini-2.5-flash-lite")
-                add("gemini-2.0-flash")
-                add("gemini-2.5-pro")
-            }.distinct()
-            for (v in listOf("v1beta", "v1")) {
-                for (id in fallbackIds) {
-                    candidateEndpoints.add(id to v)
-                }
-            }
-        }
-
-        // Cap attempts so a broken key never loops excessively
-        val attempts = candidateEndpoints.take(MAX_FALLBACK_ATTEMPTS)
+        val attemptedModels = mutableListOf<String>()
         var lastError: String? = null
 
-        for ((index, endpoint) in attempts.withIndex()) {
-            val (targetModelId, targetVersion) = endpoint
-            val hasNextAttempt = index < attempts.lastIndex
-            val url = "https://generativelanguage.googleapis.com/$targetVersion/models/$targetModelId:generateContent"
+        for ((index, targetModelId) in candidateEndpoints.withIndex()) {
+            attemptedModels.add(targetModelId)
+            val hasNextAttempt = index < candidateEndpoints.lastIndex
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/$targetModelId:generateContent"
             val request = Request.Builder()
                 .url(url)
                 .post(requestBody)
@@ -293,7 +264,7 @@ class GeminiApiClient(
                     val parsedText = extractCandidateText(responseData.body)
                     if (parsedText.isNullOrBlank()) {
                         if (hasNextAttempt) {
-                            lastError = "ATLAS AI received an empty response from $targetModelId."
+                            lastError = "Empty response from $targetModelId"
                             null
                         } else {
                             AtlasGenerationResult.Error(
@@ -307,7 +278,7 @@ class GeminiApiClient(
                         )
                     }
                 } else if (hasNextAttempt && shouldFallbackToNextModel(responseData.code, responseData.body)) {
-                    // Model incompatible with text multi-turn chat or retired/not found; try next candidate
+                    // Timeout, 503, 429, or 404 -> immediately fall back to next model
                     lastError = parseApiErrorMessage(responseData.code, responseData.body, cleanedKey)
                     null
                 } else {
@@ -317,7 +288,16 @@ class GeminiApiClient(
                 }
             }.getOrElse { error ->
                 if (error is kotlinx.coroutines.CancellationException) throw error
-                AtlasGenerationResult.Error(sanitizeNetworkError(error, cleanedKey))
+                val errorClass = error.javaClass.simpleName
+                val errorMsg = error.message.orEmpty().replace(cleanedKey, "[REDACTED]")
+                val formatted = "[$errorClass]: ${errorMsg.ifBlank { error.toString() }}"
+                if (hasNextAttempt && (error is java.net.SocketTimeoutException || error is java.io.InterruptedIOException)) {
+                    // Timeout -> immediately fall back to next model in list
+                    lastError = formatted
+                    null
+                } else {
+                    AtlasGenerationResult.Error("Network Error $formatted")
+                }
             }
 
             if (attemptResult != null) {
@@ -325,13 +305,13 @@ class GeminiApiClient(
             }
         }
 
-        AtlasGenerationResult.Error(lastError ?: "Failed to reach Gemini API.")
+        val attemptedListStr = attemptedModels.joinToString(", ")
+        AtlasGenerationResult.Error("All models timed out or failed. Attempted models: [$attemptedListStr]. Last error: ${lastError ?: "Unknown error"}")
     }
 
     private fun shouldFallbackToNextModel(code: Int, rawBody: String): Boolean {
-        if (code == 404) return true
+        if (code == 404 || code == 503 || code == 429) return true
         val lower = rawBody.lowercase()
-        // Never fallback on invalid API key errors
         if (lower.contains("api_key_invalid") || lower.contains("api key not valid")) return false
         if (code == 400) {
             return lower.contains("modality") ||
@@ -344,98 +324,32 @@ class GeminiApiClient(
                 lower.contains("deprecated") ||
                 lower.contains("no longer available")
         }
-        if (code == 429) {
-            // Only skip models with zero free-tier quota (`limit: 0`); real rate limits should surface
-            return lower.contains("limit: 0") || lower.contains("quota exceeded for metric")
-        }
         return false
     }
 
     private fun isTextChatModel(apiId: String, displayName: String): Boolean {
         val id = apiId.lowercase()
         val name = displayName.lowercase()
+        if (!id.startsWith("gemini-") && !id.startsWith("flash-")) return false
 
-        // Only consider standard Gemini models for ATLAS text chat
-        if (!id.startsWith("gemini-")) return false
-
-        // Exclude non-text, audio/TTS, image/video generation, embedding, and specialized agent models
         val excludedIdTokens = listOf(
-            "-tts",
-            "tts-",
-            "audio",
-            "dialog",
-            "live",
-            "image",
-            "imagen",
-            "veo",
-            "video",
-            "embedding",
-            "embed",
-            "aqa",
-            "robotics",
-            "computer-use",
-            "deep-research",
-            "transcribe",
-            "speech",
-            "banana",
-            "customtools",
-            "tuning",
-            "medlm",
-            "learnlm"
+            "-tts", "tts-", "audio", "dialog", "live", "image", "imagen", "veo",
+            "video", "embedding", "embed", "aqa", "robotics", "computer-use",
+            "deep-research", "transcribe", "speech", "banana", "customtools", "tuning", "medlm", "learnlm"
         )
         if (excludedIdTokens.any { id.contains(it) }) return false
-
-        val excludedNameTokens = listOf(
-            " tts",
-            "text-to-speech",
-            "image generation",
-            "native audio",
-            "audio",
-            "robotics",
-            "computer use",
-            "deep research",
-            "embedding"
-        )
-        if (excludedNameTokens.any { name.contains(it) }) return false
-
         return true
     }
 
     private fun modelPriorityScore(apiId: String): Int {
         val id = apiId.lowercase()
-        return when (id) {
-            "gemini-2.5-flash" -> 1000
-            "gemini-flash-latest" -> 980
-            "gemini-2.5-flash-lite" -> 940
-            "gemini-flash-lite-latest" -> 920
-            "gemini-3-flash-preview" -> 900
-            "gemini-2.0-flash" -> 860
-            "gemini-2.0-flash-001" -> 850
-            "gemini-2.0-flash-lite" -> 820
-            "gemini-2.0-flash-lite-001" -> 810
-            "gemini-2.5-pro" -> 760
-            "gemini-pro-latest" -> 740
-            else -> {
-                var score = 400
-                when {
-                    id.startsWith("gemini-3") -> score += 260
-                    id.startsWith("gemini-2.5") -> score += 240
-                    id.startsWith("gemini-2.0") -> score += 180
-                    id.startsWith("gemini-1.5") -> score += 100
-                }
-                val isLite = id.contains("lite")
-                when {
-                    id.contains("flash") && !isLite -> score += 120
-                    id.contains("flash") && isLite -> score += 90
-                    id.contains("pro") -> score += 60
-                }
-                val isPreviewOrDated = id.contains("preview") ||
-                    id.contains("exp") ||
-                    DATED_SUFFIX_REGEX.containsMatchIn(id)
-                if (isPreviewOrDated) score -= 180
-                if (id.contains("thinking")) score -= 60
-                score
-            }
+        return when {
+            id.contains("helium") -> 1000
+            id.contains("hydrogen") -> 950
+            id.contains("3.5-flash-lite") -> 900
+            id.contains("3.5-flash-latest") -> 850
+            id.contains("flash-lite-latest") -> 800
+            else -> 500
         }
     }
 
@@ -474,7 +388,6 @@ class GeminiApiClient(
         buildString {
             for (i in 0 until parts.length()) {
                 val partObj = parts.optJSONObject(i) ?: continue
-                // Skip internal thinking parts when Gemini returns thought summaries
                 if (partObj.optBoolean("thought", false)) continue
                 val partText = partObj.optString("text").orEmpty()
                 if (partText.isNotEmpty()) {
@@ -502,42 +415,26 @@ class GeminiApiClient(
             401, 403 -> "Authentication failed (HTTP $code). Verify your Gemini API key has access to the Gemini API."
             404 -> when {
                 remoteMessage.isNotBlank() -> "$remoteMessage (HTTP 404)"
-                else -> "Selected Gemini model was not found for this key (HTTP 404). Try Auto (Smart Detect) in ATLAS settings."
+                else -> "Selected Gemini model was not found for this key (HTTP 404)."
             }
             429 -> when {
                 remoteMessage.isNotBlank() -> "$remoteMessage (HTTP 429)"
-                else -> "Rate limit or quota exceeded (HTTP 429). Please wait a moment."
+                else -> "Rate limit or quota exceeded (HTTP 429)."
             }
-            in 500..599 -> "Gemini service is temporarily unavailable (HTTP $code). Please try again shortly."
+            503 -> "Gemini service temporarily overloaded (HTTP 503)."
+            in 500..599 -> "Gemini service is temporarily unavailable (HTTP $code)."
             else -> remoteMessage.ifBlank { "Request failed with HTTP $code." }
-        }
-    }
-
-    private fun sanitizeNetworkError(error: Throwable, apiKey: String): String {
-        val raw = error.message.orEmpty().replace(apiKey, "[REDACTED]")
-        return when {
-            raw.contains("Unable to resolve host", ignoreCase = true) ->
-                "No internet connection. Check Wi-Fi or mobile data and try again."
-            raw.contains("timeout", ignoreCase = true) ->
-                "Request timed out waiting for Gemini. Please try again."
-            raw.isNotBlank() -> "Connection error: $raw"
-            else -> "Unable to reach Gemini API. Please check your connection."
         }
     }
 
     private fun formatModelLabel(modelId: String): String {
         val clean = modelId.removePrefix("models/").removePrefix("gemini-")
         return when {
-            clean == "flash-latest" -> "Flash Latest"
-            clean == "flash-lite-latest" -> "Flash-Lite"
-            clean == "pro-latest" -> "Pro Latest"
-            clean.startsWith("2.5-flash-lite") -> "2.5 Lite"
-            clean.startsWith("2.5-flash") -> "2.5 Flash"
-            clean.startsWith("2.5-pro") -> "2.5 Pro"
-            clean.startsWith("2.0-flash-lite") -> "2.0 Lite"
-            clean.startsWith("2.0-flash") -> "2.0 Flash"
-            clean.startsWith("1.5-flash") -> "1.5 Flash"
-            clean.startsWith("1.5-pro") -> "1.5 Pro"
+            clean == "helium" -> "Helium"
+            clean == "hydrogen" -> "Hydrogen"
+            clean.startsWith("3.5-flash-lite") -> "3.5 Lite"
+            clean.startsWith("3.5-flash-latest") -> "3.5 Latest"
+            clean == "flash-lite-latest" -> "Flash Lite"
             else -> clean.replace('-', ' ').replaceFirstChar { it.uppercase() }
         }
     }
@@ -549,15 +446,16 @@ class GeminiApiClient(
 
     companion object {
         private const val API_KEY_HEADER = "x-goog-api-key"
-        private const val MAX_HISTORY_MESSAGES = 16
-        private const val MAX_FALLBACK_ATTEMPTS = 8
+        private const val MAX_HISTORY_MESSAGES = 12
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
-        private val DATED_SUFFIX_REGEX = Regex("-\\d{2}-\\d{2}|-\\d{4}")
 
         fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(45, TimeUnit.SECONDS)
-            .writeTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .connectionPool(ConnectionPool(5, 5, TimeUnit.MINUTES))
             .followRedirects(false)
             .build()
     }

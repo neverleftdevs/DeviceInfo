@@ -117,7 +117,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import com.example.ui.theme.AppIcons
 
-private const val WELCOME_PAGE_COUNT = 4
+private const val WELCOME_PAGE_COUNT = 5
 
 @Immutable
 data class WelcomePermissionsState(
@@ -291,7 +291,8 @@ fun WelcomeScreen(
                 when (page) {
                     0 -> WelcomeDiagnosticsPage(reducedMotion = reducedMotion)
                     1 -> WelcomePowerToolsPage()
-                    2 -> WelcomePermissionsPage(
+                    2 -> WelcomeAtlasAiPage()
+                    3 -> WelcomePermissionsPage(
                         permissionsState = permissionsState,
                         onRequestShizukuPermission = onRequestShizukuPermission,
                         onReconnectShizuku = onReconnectShizuku,
@@ -581,6 +582,65 @@ private fun WelcomePowerToolsPage() {
                 icon = AppIcons.Outlined.DashboardCustomize,
                 title = stringResource(R.string.welcome_page2_feat3_title),
                 description = stringResource(R.string.welcome_page2_feat3_desc),
+                containerColor = scheme.tertiaryContainer,
+                onContainerColor = scheme.onTertiaryContainer
+            )
+        }
+    }
+}
+
+@Composable
+private fun WelcomeAtlasAiPage() {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = stringResource(R.string.welcome_page3_eyebrow),
+            style = MaterialTheme.typography.labelMedium.copy(
+                letterSpacing = 1.4.sp,
+                fontWeight = FontWeight.SemiBold
+            ),
+            color = scheme.primary
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.welcome_page3_title),
+            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+            color = scheme.onBackground
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = stringResource(R.string.welcome_page3_body),
+            style = MaterialTheme.typography.bodyLarge,
+            color = scheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            WelcomeFeatureCard(
+                icon = AppIcons.Outlined.Key,
+                title = stringResource(R.string.welcome_page3_feat1_title),
+                description = stringResource(R.string.welcome_page3_feat1_desc),
+                containerColor = scheme.primaryContainer,
+                onContainerColor = scheme.onPrimaryContainer
+            )
+            WelcomeFeatureCard(
+                icon = AppIcons.Outlined.Memory,
+                title = stringResource(R.string.welcome_page3_feat2_title),
+                description = stringResource(R.string.welcome_page3_feat2_desc),
+                containerColor = scheme.secondaryContainer,
+                onContainerColor = scheme.onSecondaryContainer
+            )
+            WelcomeFeatureCard(
+                icon = AppIcons.Outlined.AutoAwesome,
+                title = stringResource(R.string.welcome_page3_feat3_title),
+                description = stringResource(R.string.welcome_page3_feat3_desc),
                 containerColor = scheme.tertiaryContainer,
                 onContainerColor = scheme.onTertiaryContainer
             )

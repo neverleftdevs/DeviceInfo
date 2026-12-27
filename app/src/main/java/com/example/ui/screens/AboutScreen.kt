@@ -531,66 +531,7 @@ fun AboutScreen(
                 }
             }
 
-            // Privacy Statement
-            item(key = "privacy", contentType = "about_card") {
-                DiagnosticCard {
-                    SectionHeader(
-                        title = "Privacy Statement",
-                        subtitle = "Local-first diagnostics",
-                        icon = AppIcons.Outlined.PrivacyTip
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = stringResource(R.string.privacy_statement_full),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
 
-            // Third-Party Acknowledgements
-            item(key = "acknowledgements", contentType = "about_card") {
-                DiagnosticCard {
-                    SectionHeader(
-                        title = "Third-Party Acknowledgements",
-                        subtitle = "Libraries & open-source components",
-                        icon = AppIcons.Outlined.Description
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    val libs = remember {
-                        listOf(
-                            "Jetpack Compose & Material 3" to "UI toolkit & Material You components (Apache 2.0)",
-                            "AndroidX Navigation, Lifecycle & DataStore" to "Navigation, state lifecycle & preferences (Apache 2.0)",
-                            "Kotlin & Coroutines" to "Language runtime & structured concurrency (Apache 2.0)",
-                            "Shizuku API (RikkaApps)" to "Official Shizuku binder integration (MIT / Apache 2.0)",
-                            "Retrofit, OkHttp & Moshi" to "GitHub Releases networking & JSON parsing (Apache 2.0)",
-                            "Android System Typography" to "Adapts automatically to your device font & text scaling"
-                        )
-                    }
-                    libs.forEachIndexed { idx, (name, desc) ->
-                        key(name) {
-                            Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                                Text(
-                                    text = name,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = desc,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            if (idx < libs.lastIndex) {
-                                HorizontalDivider(
-                                    thickness = 0.5.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
 
             item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(16.dp)) }
         }
