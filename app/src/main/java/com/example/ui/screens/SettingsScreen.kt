@@ -58,8 +58,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.data.atlas.AtlasConfigSnapshot
-import com.example.data.atlas.AtlasConnectionState
 import com.example.model.AppSettings
 import com.example.model.CopyMode
 import com.example.model.ThemeMode
@@ -96,9 +94,6 @@ fun SettingsScreen(
     onOpenChangelog: () -> Unit = {},
     onOpenSupport: () -> Unit = {},
     onOpenWelcome: () -> Unit = {},
-    atlasConfig: AtlasConfigSnapshot = AtlasConfigSnapshot(),
-    onOpenAtlas: () -> Unit = {},
-    onConfigureAtlasKey: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -361,55 +356,7 @@ fun SettingsScreen(
                     }
                 }
 
-                // Section: ATLAS AI
-                item(key = "atlas_ai", contentType = "settings_group") {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        SettingsSectionLabel(text = stringResource(R.string.atlas_settings_section))
 
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            SettingsGroupedActionRow(
-                                icon = AppIcons.Outlined.AutoAwesome,
-                                title = stringResource(R.string.atlas_settings_open_title),
-                                subtitle = stringResource(R.string.atlas_settings_open_desc),
-                                badgeText = if (atlasConfig.hasApiKey) atlasConfig.selectedModel.shortLabel else null,
-                                shape = SettingsGroupShapes.Top,
-                                onClick = onOpenAtlas,
-                                testTag = "settings_atlas_open_row",
-                                iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                iconTint = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            SettingsGroupedActionRow(
-                                icon = AppIcons.Outlined.Key,
-                                title = stringResource(R.string.atlas_settings_key_title),
-                                subtitle = if (atlasConfig.hasApiKey) {
-                                    "${atlasConfig.maskedKeyPreview} · Encrypted on device"
-                                } else {
-                                    stringResource(R.string.atlas_settings_key_unset)
-                                },
-                                badgeText = when (atlasConfig.connectionState) {
-                                    AtlasConnectionState.VALID -> stringResource(R.string.atlas_status_verified)
-                                    AtlasConnectionState.INVALID -> stringResource(R.string.atlas_status_invalid)
-                                    AtlasConnectionState.CONFIGURED -> stringResource(R.string.atlas_status_ready)
-                                    AtlasConnectionState.TESTING -> "Testing"
-                                    AtlasConnectionState.UNCONFIGURED -> stringResource(R.string.atlas_status_setup)
-                                },
-                                shape = SettingsGroupShapes.Bottom,
-                                onClick = onConfigureAtlasKey,
-                                testTag = "settings_atlas_key_row",
-                                iconContainerColor = if (atlasConfig.hasApiKey) {
-                                    statusColors.positiveContainer
-                                } else {
-                                    MaterialTheme.colorScheme.tertiaryContainer
-                                },
-                                iconTint = if (atlasConfig.hasApiKey) {
-                                    statusColors.onPositiveContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onTertiaryContainer
-                                }
-                            )
-                        }
-                    }
-                }
 
                 // Section: Diagnostics & Tools (Quick Action Tiles)
                 item(key = "diagnostics_tools", contentType = "settings_group") {

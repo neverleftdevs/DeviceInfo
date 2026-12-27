@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -30,7 +31,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Settings
@@ -223,7 +230,7 @@ val mainDestinations = listOf(
         route = DeviceInfoRoutes.ACCESS,
         title = "Access",
         navLabel = "Access",
-        selectedIcon = AppIcons.Filled.AdminPanelSettings,
+        selectedIcon = AppIcons.Outlined.AdminPanelSettings,
         unselectedIcon = AppIcons.Outlined.AdminPanelSettings
     ),
     MainNavDestination(
@@ -233,6 +240,19 @@ val mainDestinations = listOf(
         selectedIcon = AppIcons.Filled.BatteryChargingFull,
         unselectedIcon = AppIcons.Outlined.BatteryChargingFull
     )
+)
+
+private enum class ReleaseFlowStage {
+    NONE,
+    CHANGELOG,
+    SUPPORT
+}
+
+@Immutable
+private data class BatteryStorageUiSlice(
+    val battery: BatteryInfo,
+    val storage: StorageInfo,
+    val connectivity: ConnectivityInfo
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -731,42 +751,22 @@ fun DeviceInfoApp(
     val atlasConfig by resolvedAtlasViewModel.config.collectAsStateWithLifecycle()
     var showAtlasSheetFromSettings by rememberSaveable { mutableStateOf(false) }
 
-    CompositionLocalProvider(LocalCopyMode provides copyMode) {
-        ProvideEditModeWobble(isEditMode = isEditMode) {
-        Scaffold(
-            snackbarHost = {
-                SnackbarHost(
-                    hostState = snackbarHostState,
-                    modifier = if (showPrimaryChrome && useNavigationRail) {
-                        Modifier.navigationBarsPadding()
-                    } else {
-                        Modifier
-                    }
-                )
-            },
-            floatingActionButton = {
-                if (showPrimaryChrome && !isEditMode) {
-                    val atlasCd = stringResource(R.string.screen_atlas_ai)
-                    FloatingActionButton(
-                        onClick = onOpenAtlas,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.primary,
-                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 3.dp),
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier
-                            .then(if (useNavigationRail) Modifier.navigationBarsPadding() else Modifier)
-                            .testTag("atlas_fab_button")
-                    ) {
-                        AtlasOrbBadge(
-                            size = 32.dp,
-                            animated = false,
-                            modifier = Modifier.semantics { contentDescription = atlasCd }
+    Box(modifier = Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalCopyMode provides copyMode) {
+            ProvideEditModeWobble(isEditMode = isEditMode) {
+                Scaffold(
+                    snackbarHost = {
+                        SnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = if (showPrimaryChrome && useNavigationRail) {
+                                Modifier.navigationBarsPadding()
+                            } else {
+                                Modifier
+                            }
                         )
-                    }
-                }
-            },
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
+                    },
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    topBar = {
             if (activeMainDestination != null) {
                 Column {
                     DeviceInfoPrimaryTopBar(
@@ -1264,9 +1264,6 @@ fun DeviceInfoApp(
                                 replayPermissionFeedback = null
                                 navController.navigate(DeviceInfoRoutes.WELCOME)
                             },
-                            atlasConfig = atlasConfig,
-                            onOpenAtlas = onOpenAtlas,
-                            onConfigureAtlasKey = { showAtlasSheetFromSettings = true }
                         )
                         if (showAtlasSheetFromSettings) {
                             val isValidating by resolvedAtlasViewModel.isValidatingKey.collectAsStateWithLifecycle()
@@ -1485,9 +1482,14 @@ fun DeviceInfoApp(
                 }
             }
         }
-        }
-        }
     }
+  }
+}
+
+    DraggableAtlasFab(
+        onClick = onOpenAtlas,
+        isVisible = showPrimaryChrome && !isEditMode
+    )
 
     when (releaseFlowStage) {
         ReleaseFlowStage.CHANGELOG -> {
@@ -1620,20 +1622,10 @@ fun DeviceInfoApp(
             }
         )
     }
+  }
 }
 
-private enum class ReleaseFlowStage {
-    NONE,
-    CHANGELOG,
-    SUPPORT
-}
 
-@Immutable
-private data class BatteryStorageUiSlice(
-    val battery: BatteryInfo,
-    val storage: StorageInfo,
-    val connectivity: ConnectivityInfo
-)
 
 @Immutable
 private sealed interface ScopedUiState<out T> {
@@ -1885,6 +1877,69 @@ private fun EditModeBanner(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DraggableAtlasFab(
+    onClick: () -> Unit,
+    isVisible: Boolean
+) {
+    if (!isVisible) return
+
+    val density = LocalDensity.current
+    val configuration = LocalConfiguration.current
+
+    var offsetX by rememberSaveable { mutableStateOf((-1f).dp) }
+    var offsetY by rememberSaveable { mutableStateOf((-1f).dp) }
+
+    val defaultOffsetX = (configuration.screenWidthDp - 76).dp
+    val defaultOffsetY = (configuration.screenHeightDp - 220).dp
+
+    val currentX = if (offsetX < 0.dp) defaultOffsetX else offsetX
+    val currentY = if (offsetY < 0.dp) defaultOffsetY else offsetY
+
+    val atlasCd = stringResource(R.string.screen_atlas_ai)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {}
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = currentX, y = currentY)
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            val baseX = if (offsetX < 0.dp) defaultOffsetX else offsetX
+                            val baseY = if (offsetY < 0.dp) defaultOffsetY else offsetY
+                            with(density) {
+                                offsetX = baseX + dragAmount.x.toDp()
+                                offsetY = baseY + dragAmount.y.toDp()
+                            }
+                        }
+                    )
+                }
+        ) {
+            FloatingActionButton(
+                onClick = onClick,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.primary,
+                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier
+                    .size(56.dp)
+                    .testTag("atlas_fab_button")
+            ) {
+                AtlasOrbBadge(
+                    size = 36.dp,
+                    animated = false,
+                    modifier = Modifier.semantics { contentDescription = atlasCd }
+                )
             }
         }
     }
