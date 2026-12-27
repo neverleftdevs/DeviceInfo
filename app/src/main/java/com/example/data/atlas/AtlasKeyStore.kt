@@ -138,7 +138,11 @@ class AtlasKeyStore(context: Context) {
         } else {
             ""
         }
-        val model = AtlasModelOption.fromStorage(prefs.getString(KEY_SELECTED_MODEL, null))
+        val rawStoredModel = prefs.getString(KEY_SELECTED_MODEL, null)
+        val model = AtlasModelOption.fromStorage(rawStoredModel)
+        if (rawStoredModel != null && (rawStoredModel.contains("2_5") || rawStoredModel.contains("2.5"))) {
+            prefs.edit().putString(KEY_SELECTED_MODEL, model.name).apply()
+        }
         val rawState = prefs.getString(KEY_CONNECTION_STATE, null)
         val connectionState = if (!hasKey) {
             AtlasConnectionState.UNCONFIGURED

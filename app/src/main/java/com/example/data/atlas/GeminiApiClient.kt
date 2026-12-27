@@ -42,22 +42,36 @@ class GeminiApiClient(
             return@withContext AtlasKeyValidationResult.Invalid("Selected model is not supported.")
         }
 
-        val url = "$BASE_URL/models/${model.apiId}"
-        val request = Request.Builder()
-            .url(url)
+        // 1. First attempt to validate with the selected model
+        val directUrl = "$BASE_URL/models/${model.apiId}"
+        val directRequest = Request.Builder()
+            .url(directUrl)
             .get()
             .header(API_KEY_HEADER, cleanedKey)
             .header("Accept", "application/json")
             .build()
 
         runCatching {
-            val responseData = executeSuspend(request)
+            val responseData = executeSuspend(directRequest)
             if (responseData.code in 200..299) {
-                AtlasKeyValidationResult.Valid(model.displayName)
-            } else {
-                val message = parseApiErrorMessage(responseData.code, responseData.body, cleanedKey)
-                AtlasKeyValidationResult.Invalid(message)
+                return@withContext AtlasKeyValidationResult.Valid(model.displayName)
             }
+            // 2. If the specific model ID returned 404, verify the key itself against the models catalog
+            if (responseData.code == 404) {
+                val listUrl = "$BASE_URL/models"
+                val listRequest = Request.Builder()
+                    .url(listUrl)
+                    .get()
+                    .header(API_KEY_HEADER, cleanedKey)
+                    .header("Accept", "application/json")
+                    .build()
+                val listResponse = executeSuspend(listRequest)
+                if (listResponse.code in 200..299) {
+                    return@withContext AtlasKeyValidationResult.Valid("${model.displayName} (Verified)")
+                }
+            }
+            val message = parseApiErrorMessage(responseData.code, responseData.body, cleanedKey)
+            AtlasKeyValidationResult.Invalid(message)
         }.getOrElse { error ->
             AtlasKeyValidationResult.Invalid(sanitizeNetworkError(error, cleanedKey))
         }
@@ -116,37 +130,61 @@ class GeminiApiClient(
             )
         }
 
-        val url = "$BASE_URL/models/${model.apiId}:generateContent"
-        val request = Request.Builder()
-            .url(url)
-            .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
-            .header(API_KEY_HEADER, cleanedKey)
-            .header("Content-Type", "application/json")
-            .header("Accept", "application/json")
-            .build()
+        val requestBody = payload.toString().toRequestBody(JSON_MEDIA_TYPE)
 
-        runCatching {
-            val responseData = executeSuspend(request)
-            if (responseData.code !in 200..299) {
-                return@withContext AtlasGenerationResult.Error(
-                    parseApiErrorMessage(responseData.code, responseData.body, cleanedKey)
-                )
+        // Try the user's selected model first, then intelligent fallbacks if 404 occurs
+        val candidateModels = buildList {
+            add(model.apiId to model.shortLabel)
+            if (model.apiId != "gemini-2.0-flash") add("gemini-2.0-flash" to "2.0 Flash")
+            if (model.apiId != "gemini-1.5-flash") add("gemini-1.5-flash" to "1.5 Flash")
+        }.distinctBy { it.first }
+
+        var lastError: String? = null
+
+        for ((candidateApiId, candidateLabel) in candidateModels) {
+            val url = "$BASE_URL/models/${candidateApiId}:generateContent"
+            val request = Request.Builder()
+                .url(url)
+                .post(requestBody)
+                .header(API_KEY_HEADER, cleanedKey)
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .build()
+
+            val attemptResult = runCatching {
+                val responseData = executeSuspend(request)
+                if (responseData.code in 200..299) {
+                    val parsedText = extractCandidateText(responseData.body)
+                    if (parsedText.isNullOrBlank()) {
+                        AtlasGenerationResult.Error(
+                            "ATLAS AI received an empty response. Try rephrasing your question."
+                        )
+                    } else {
+                        AtlasGenerationResult.Success(
+                            text = parsedText.trim(),
+                            modelLabel = if (candidateApiId == model.apiId) candidateLabel else "$candidateLabel (fallback)"
+                        )
+                    }
+                } else if (responseData.code == 404 && candidateApiId != candidateModels.last().first) {
+                    // Try next fallback model silently
+                    lastError = parseApiErrorMessage(responseData.code, responseData.body, cleanedKey)
+                    null
+                } else {
+                    AtlasGenerationResult.Error(
+                        parseApiErrorMessage(responseData.code, responseData.body, cleanedKey)
+                    )
+                }
+            }.getOrElse { error ->
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                AtlasGenerationResult.Error(sanitizeNetworkError(error, cleanedKey))
             }
-            val parsedText = extractCandidateText(responseData.body)
-            if (parsedText.isNullOrBlank()) {
-                AtlasGenerationResult.Error(
-                    "ATLAS AI received an empty response. Try rephrasing your question."
-                )
-            } else {
-                AtlasGenerationResult.Success(
-                    text = parsedText.trim(),
-                    modelLabel = model.shortLabel
-                )
+
+            if (attemptResult != null) {
+                return@withContext attemptResult
             }
-        }.getOrElse { error ->
-            if (error is kotlinx.coroutines.CancellationException) throw error
-            AtlasGenerationResult.Error(sanitizeNetworkError(error, cleanedKey))
         }
+
+        AtlasGenerationResult.Error(lastError ?: "Failed to reach Gemini API.")
     }
 
     private data class RawHttpResponse(val code: Int, val body: String)
@@ -207,8 +245,14 @@ class GeminiApiClient(
                 else -> "The Gemini API rejected this request (HTTP 400)."
             }
             401, 403 -> "Authentication failed (HTTP $code). Verify your Gemini API key has access to the Gemini API."
-            404 -> "Selected Gemini model was not found for this key (HTTP 404). Try Gemini 2.5 Flash."
-            429 -> "Rate limit or quota exceeded (HTTP 429). Wait a moment or switch to Gemini 2.5 Flash-Lite."
+            404 -> when {
+                remoteMessage.isNotBlank() -> "$remoteMessage (HTTP 404)"
+                else -> "Selected Gemini model was not found for this key (HTTP 404). Try switching to Gemini 2.0 Flash or Gemini 1.5 Flash in ATLAS settings."
+            }
+            429 -> when {
+                remoteMessage.isNotBlank() -> "$remoteMessage (HTTP 429)"
+                else -> "Rate limit or quota exceeded (HTTP 429). Wait a moment or switch to Gemini 1.5 Flash."
+            }
             in 500..599 -> "Gemini service is temporarily unavailable (HTTP $code). Please try again shortly."
             else -> remoteMessage.ifBlank { "Request failed with HTTP $code." }
         }
