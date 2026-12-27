@@ -17,16 +17,85 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
 /**
- * Hardened HTTPS client for Google's Gemini REST API using the user's own API key.
+ * Hardened HTTPS client for Google's Gemini REST API with dynamic model discovery.
  *
  * Security safeguards:
- * - Strict HTTPS host (`generativelanguage.googleapis.com`) and allowlisted model IDs.
+ * - Strict HTTPS host (`generativelanguage.googleapis.com`).
  * - API key passed strictly via `x-goog-api-key` HTTP header (never in URL query string).
+ * - Queries Google's ListModels (`/models`) dynamically to find active models supported by the key.
  * - Error responses are sanitized so the user's API key is never echoed in UI or logs.
  */
 class GeminiApiClient(
     private val httpClient: OkHttpClient = defaultHttpClient()
 ) {
+
+    data class DiscoveredModel(
+        val apiId: String,
+        val displayName: String,
+        val apiVersion: String
+    )
+
+    @Volatile
+    private var cachedDiscoveredModels: List<DiscoveredModel>? = null
+
+    suspend fun fetchAvailableModels(apiKey: String): List<DiscoveredModel> = withContext(Dispatchers.IO) {
+        val cleanedKey = apiKey.trim()
+        if (!AtlasKeyStore.isValidKeyFormat(cleanedKey)) return@withContext emptyList()
+
+        val discovered = mutableListOf<DiscoveredModel>()
+
+        // Check v1beta first (active home for Gemini 2.5 and preview models), then v1
+        for (version in listOf("v1beta", "v1")) {
+            val listUrl = "https://generativelanguage.googleapis.com/$version/models"
+            val request = Request.Builder()
+                .url(listUrl)
+                .get()
+                .header(API_KEY_HEADER, cleanedKey)
+                .header("Accept", "application/json")
+                .build()
+
+            val res = runCatching { executeSuspend(request) }.getOrNull() ?: continue
+            if (res.code in 200..299) {
+                val parsed = parseModelsJson(res.body, version)
+                if (parsed.isNotEmpty()) {
+                    discovered.addAll(parsed)
+                    break
+                }
+            }
+        }
+
+        if (discovered.isNotEmpty()) {
+            cachedDiscoveredModels = discovered
+        }
+        discovered
+    }
+
+    private fun parseModelsJson(jsonStr: String, version: String): List<DiscoveredModel> = runCatching {
+        val root = JSONObject(jsonStr)
+        val arr = root.optJSONArray("models") ?: return@runCatching emptyList()
+        val list = mutableListOf<DiscoveredModel>()
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            val rawName = item.optString("name").trim()
+            val id = rawName.removePrefix("models/")
+            if (id.isBlank()) continue
+            val displayName = item.optString("displayName").ifBlank { id }
+            val methods = item.optJSONArray("supportedGenerationMethods")
+            var supportsGenerate = false
+            if (methods != null) {
+                for (j in 0 until methods.length()) {
+                    if (methods.optString(j) == "generateContent") {
+                        supportsGenerate = true
+                        break
+                    }
+                }
+            }
+            if (supportsGenerate) {
+                list.add(DiscoveredModel(apiId = id, displayName = displayName, apiVersion = version))
+            }
+        }
+        list
+    }.getOrDefault(emptyList())
 
     suspend fun validateApiKey(
         apiKey: String,
@@ -38,43 +107,42 @@ class GeminiApiClient(
                 "Please enter a valid Gemini API key (no spaces or line breaks)."
             )
         }
-        if (!AtlasModelOption.isAllowedApiId(model.apiId)) {
-            return@withContext AtlasKeyValidationResult.Invalid("Selected model is not supported.")
+
+        // 1. Discover live available models for this specific API key
+        val available = fetchAvailableModels(cleanedKey)
+        if (available.isNotEmpty()) {
+            val chosen = if (model != AtlasModelOption.AUTO) {
+                available.firstOrNull { it.apiId == model.apiId } ?: available.first()
+            } else {
+                available.first()
+            }
+            return@withContext AtlasKeyValidationResult.Valid(
+                "Connected (${available.size} models active, using ${chosen.displayName})"
+            )
         }
 
-        // 1. First attempt to validate with the selected model
-        val directUrl = "$BASE_URL/models/${model.apiId}"
-        val directRequest = Request.Builder()
-            .url(directUrl)
-            .get()
-            .header(API_KEY_HEADER, cleanedKey)
-            .header("Accept", "application/json")
-            .build()
+        // 2. If listModels was restricted or returned empty, test the models endpoint directly
+        for (version in listOf("v1beta", "v1")) {
+            val pingUrl = "https://generativelanguage.googleapis.com/$version/models"
+            val request = Request.Builder()
+                .url(pingUrl)
+                .get()
+                .header(API_KEY_HEADER, cleanedKey)
+                .header("Accept", "application/json")
+                .build()
 
-        runCatching {
-            val responseData = executeSuspend(directRequest)
-            if (responseData.code in 200..299) {
-                return@withContext AtlasKeyValidationResult.Valid(model.displayName)
-            }
-            // 2. If the specific model ID returned 404, verify the key itself against the models catalog
-            if (responseData.code == 404) {
-                val listUrl = "$BASE_URL/models"
-                val listRequest = Request.Builder()
-                    .url(listUrl)
-                    .get()
-                    .header(API_KEY_HEADER, cleanedKey)
-                    .header("Accept", "application/json")
-                    .build()
-                val listResponse = executeSuspend(listRequest)
-                if (listResponse.code in 200..299) {
-                    return@withContext AtlasKeyValidationResult.Valid("${model.displayName} (Verified)")
+            val res = runCatching { executeSuspend(request) }.getOrNull()
+            if (res != null) {
+                if (res.code in 200..299) {
+                    return@withContext AtlasKeyValidationResult.Valid("Connected to Google Gemini API")
+                } else {
+                    val msg = parseApiErrorMessage(res.code, res.body, cleanedKey)
+                    return@withContext AtlasKeyValidationResult.Invalid(msg)
                 }
             }
-            val message = parseApiErrorMessage(responseData.code, responseData.body, cleanedKey)
-            AtlasKeyValidationResult.Invalid(message)
-        }.getOrElse { error ->
-            AtlasKeyValidationResult.Invalid(sanitizeNetworkError(error, cleanedKey))
         }
+
+        AtlasKeyValidationResult.Invalid("Unable to reach Google Gemini API. Please check your internet connection.")
     }
 
     suspend fun generateReply(
@@ -88,9 +156,6 @@ class GeminiApiClient(
             return@withContext AtlasGenerationResult.Error(
                 "No valid Gemini API key configured. Open ATLAS settings to add your key."
             )
-        }
-        if (!AtlasModelOption.isAllowedApiId(model.apiId)) {
-            return@withContext AtlasGenerationResult.Error("Selected Gemini model is not allowed.")
         }
 
         val trimmedHistory = history
@@ -132,17 +197,55 @@ class GeminiApiClient(
 
         val requestBody = payload.toString().toRequestBody(JSON_MEDIA_TYPE)
 
-        // Try the user's selected model first, then intelligent fallbacks if 404 occurs
-        val candidateModels = buildList {
-            add(model.apiId to model.shortLabel)
-            if (model.apiId != "gemini-2.0-flash") add("gemini-2.0-flash" to "2.0 Flash")
-            if (model.apiId != "gemini-1.5-flash") add("gemini-1.5-flash" to "1.5 Flash")
-        }.distinctBy { it.first }
+        // 1. Fetch live active models for this key from Google
+        var available = cachedDiscoveredModels
+        if (available.isNullOrEmpty()) {
+            available = fetchAvailableModels(cleanedKey)
+        }
+
+        // 2. Build candidate endpoints (modelId + apiVersion)
+        val candidateEndpoints = mutableListOf<Pair<String, String>>()
+
+        if (!available.isNullOrEmpty()) {
+            // If user selected a specific model (and not AUTO), try that first if present
+            if (model != AtlasModelOption.AUTO) {
+                val matched = available.firstOrNull { it.apiId == model.apiId }
+                if (matched != null) {
+                    candidateEndpoints.add(matched.apiId to matched.apiVersion)
+                }
+            }
+            // Sort remaining available models: prefer flash models first, then pro
+            val sortedAvailable = available.sortedByDescending { m ->
+                when {
+                    m.apiId.contains("2.5-flash") -> 100
+                    m.apiId.contains("flash") -> 90
+                    m.apiId.contains("2.5-pro") -> 80
+                    m.apiId.contains("pro") -> 70
+                    else -> 50
+                }
+            }
+            sortedAvailable.forEach { m ->
+                val pair = m.apiId to m.apiVersion
+                if (pair !in candidateEndpoints) {
+                    candidateEndpoints.add(pair)
+                }
+            }
+        }
+
+        // 3. Fallback candidates across v1beta & v1 if discovery couldn't query
+        if (candidateEndpoints.isEmpty()) {
+            val fallbackIds = listOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-pro")
+            for (v in listOf("v1beta", "v1")) {
+                for (id in fallbackIds) {
+                    candidateEndpoints.add(id to v)
+                }
+            }
+        }
 
         var lastError: String? = null
 
-        for ((candidateApiId, candidateLabel) in candidateModels) {
-            val url = "$BASE_URL/models/${candidateApiId}:generateContent"
+        for ((targetModelId, targetVersion) in candidateEndpoints) {
+            val url = "https://generativelanguage.googleapis.com/$targetVersion/models/$targetModelId:generateContent"
             val request = Request.Builder()
                 .url(url)
                 .post(requestBody)
@@ -162,11 +265,11 @@ class GeminiApiClient(
                     } else {
                         AtlasGenerationResult.Success(
                             text = parsedText.trim(),
-                            modelLabel = if (candidateApiId == model.apiId) candidateLabel else "$candidateLabel (fallback)"
+                            modelLabel = formatModelLabel(targetModelId)
                         )
                     }
-                } else if (responseData.code == 404 && candidateApiId != candidateModels.last().first) {
-                    // Try next fallback model silently
+                } else if (responseData.code == 404 && (targetModelId to targetVersion) != candidateEndpoints.last()) {
+                    // This model returned 404 on this version, try next available candidate silently
                     lastError = parseApiErrorMessage(responseData.code, responseData.body, cleanedKey)
                     null
                 } else {
@@ -247,11 +350,11 @@ class GeminiApiClient(
             401, 403 -> "Authentication failed (HTTP $code). Verify your Gemini API key has access to the Gemini API."
             404 -> when {
                 remoteMessage.isNotBlank() -> "$remoteMessage (HTTP 404)"
-                else -> "Selected Gemini model was not found for this key (HTTP 404). Try switching to Gemini 2.0 Flash or Gemini 1.5 Flash in ATLAS settings."
+                else -> "Selected Gemini model was not found for this key (HTTP 404). Try Auto (Smart Detect) in ATLAS settings."
             }
             429 -> when {
                 remoteMessage.isNotBlank() -> "$remoteMessage (HTTP 429)"
-                else -> "Rate limit or quota exceeded (HTTP 429). Wait a moment or switch to Gemini 1.5 Flash."
+                else -> "Rate limit or quota exceeded (HTTP 429). Please wait a moment."
             }
             in 500..599 -> "Gemini service is temporarily unavailable (HTTP $code). Please try again shortly."
             else -> remoteMessage.ifBlank { "Request failed with HTTP $code." }
@@ -270,8 +373,19 @@ class GeminiApiClient(
         }
     }
 
+    private fun formatModelLabel(modelId: String): String {
+        val clean = modelId.removePrefix("models/").removePrefix("gemini-")
+        return when {
+            clean.startsWith("2.5-flash") -> "2.5 Flash"
+            clean.startsWith("2.5-pro") -> "2.5 Pro"
+            clean.startsWith("2.0-flash") -> "2.0 Flash"
+            clean.startsWith("1.5-flash") -> "1.5 Flash"
+            clean.startsWith("1.5-pro") -> "1.5 Pro"
+            else -> clean.replaceFirstChar { it.uppercase() }
+        }
+    }
+
     companion object {
-        private const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
         private const val API_KEY_HEADER = "x-goog-api-key"
         private const val MAX_HISTORY_MESSAGES = 16
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()

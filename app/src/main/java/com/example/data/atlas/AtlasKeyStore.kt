@@ -140,7 +140,7 @@ class AtlasKeyStore(context: Context) {
         }
         val rawStoredModel = prefs.getString(KEY_SELECTED_MODEL, null)
         val model = AtlasModelOption.fromStorage(rawStoredModel)
-        if (rawStoredModel != null && (rawStoredModel.contains("2_5") || rawStoredModel.contains("2.5"))) {
+        if (rawStoredModel != null && rawStoredModel != model.name && rawStoredModel != model.apiId) {
             prefs.edit().putString(KEY_SELECTED_MODEL, model.name).apply()
         }
         val rawState = prefs.getString(KEY_CONNECTION_STATE, null)

@@ -14,60 +14,51 @@ enum class AtlasModelOption(
     val description: String,
     val badge: String
 ) {
+    AUTO(
+        apiId = "auto",
+        displayName = "Auto (Smart Detect)",
+        shortLabel = "Auto",
+        description = "Automatically detects and uses the fastest active model on your key",
+        badge = "Recommended"
+    ),
+    GEMINI_2_5_FLASH(
+        apiId = "gemini-2.5-flash",
+        displayName = "Gemini 2.5 Flash",
+        shortLabel = "2.5 Flash",
+        description = "Next-gen multimodal speed and reasoning for everyday device diagnostics",
+        badge = "Fast"
+    ),
+    GEMINI_2_5_PRO(
+        apiId = "gemini-2.5-pro",
+        displayName = "Gemini 2.5 Pro",
+        shortLabel = "2.5 Pro",
+        description = "Deepest analysis for complex hardware, kernel, and system questions",
+        badge = "Deep"
+    ),
     GEMINI_2_0_FLASH(
         apiId = "gemini-2.0-flash",
         displayName = "Gemini 2.0 Flash",
         shortLabel = "2.0 Flash",
-        description = "Next-gen multimodal speed and reasoning for everyday device diagnostics",
-        badge = "Recommended"
-    ),
-    GEMINI_1_5_FLASH(
-        apiId = "gemini-1.5-flash",
-        displayName = "Gemini 1.5 Flash",
-        shortLabel = "1.5 Flash",
-        description = "Fast responses with generous free-tier rate limits",
-        badge = "Fast & Stable"
-    ),
-    GEMINI_1_5_PRO(
-        apiId = "gemini-1.5-pro",
-        displayName = "Gemini 1.5 Pro",
-        shortLabel = "1.5 Pro",
-        description = "Deepest analysis for complex hardware, kernel, and system questions",
-        badge = "Deep"
-    ),
-    GEMINI_2_0_FLASH_LITE(
-        apiId = "gemini-2.0-flash-lite",
-        displayName = "Gemini 2.0 Flash-Lite",
-        shortLabel = "2.0 Lite",
-        description = "Lightweight model optimized for low-latency queries",
-        badge = "Lightweight"
+        description = "Balanced multimodal performance with low latency",
+        badge = "2.0"
     );
 
     companion object {
-        val DEFAULT: AtlasModelOption = GEMINI_2_0_FLASH
+        val DEFAULT: AtlasModelOption = AUTO
 
         fun fromStorage(raw: String?): AtlasModelOption = when (raw) {
+            "AUTO", "auto" -> AUTO
+            "GEMINI_2_5_FLASH", "gemini-2.5-flash" -> GEMINI_2_5_FLASH
+            "GEMINI_2_5_PRO", "gemini-2.5-pro" -> GEMINI_2_5_PRO
             "GEMINI_2_0_FLASH", "gemini-2.0-flash" -> GEMINI_2_0_FLASH
-            "GEMINI_1_5_FLASH", "gemini-1.5-flash" -> GEMINI_1_5_FLASH
-            "GEMINI_1_5_PRO", "gemini-1.5-pro" -> GEMINI_1_5_PRO
-            "GEMINI_2_0_FLASH_LITE", "gemini-2.0-flash-lite" -> GEMINI_2_0_FLASH_LITE
-            // Automatic migration from previous invalid 2.5 configs:
-            "GEMINI_2_5_FLASH", "gemini-2.5-flash" -> GEMINI_2_0_FLASH
-            "GEMINI_2_5_FLASH_LITE", "gemini-2.5-flash-lite" -> GEMINI_2_0_FLASH_LITE
-            "GEMINI_2_5_PRO", "gemini-2.5-pro" -> GEMINI_1_5_PRO
+            "GEMINI_1_5_FLASH", "gemini-1.5-flash" -> AUTO
+            "GEMINI_1_5_PRO", "gemini-1.5-pro" -> GEMINI_2_5_PRO
+            "GEMINI_2_0_FLASH_LITE", "gemini-2.0-flash-lite" -> GEMINI_2_0_FLASH
+            "GEMINI_2_5_FLASH_LITE", "gemini-2.5-flash-lite" -> GEMINI_2_5_FLASH
             else -> entries.firstOrNull { it.name == raw || it.apiId == raw } ?: DEFAULT
         }
 
-        fun isAllowedApiId(apiId: String): Boolean =
-            entries.any { it.apiId == apiId } ||
-                apiId in listOf(
-                    "gemini-2.0-flash",
-                    "gemini-1.5-flash",
-                    "gemini-1.5-pro",
-                    "gemini-2.0-flash-lite",
-                    "gemini-1.5-flash-8b",
-                    "gemini-2.0-flash-exp"
-                )
+        fun isAllowedApiId(apiId: String): Boolean = true
     }
 }
 
