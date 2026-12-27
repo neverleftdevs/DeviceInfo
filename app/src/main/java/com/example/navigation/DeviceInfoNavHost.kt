@@ -823,13 +823,18 @@ fun DeviceInfoApp(
             if (showPrimaryChrome && useNavigationRail) {
                 NavigationRail(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxHeight()
+                    windowInsets = WindowInsets.navigationBars.only(
+                        WindowInsetsSides.Start + WindowInsetsSides.Bottom
+                    ),
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .testTag("main_navigation_rail")
                 ) {
                     Spacer(modifier = Modifier.height(12.dp))
                     ProvideVerticalReorderState { railReorderState ->
                         Column(
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .widthIn(min = 80.dp, max = 96.dp)
                                 .verticalReorderContainer(railReorderState),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -887,7 +892,8 @@ fun DeviceInfoApp(
 
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxHeight()
                     .then(
                         if (showPrimaryChrome && useNavigationRail) {
                             Modifier.windowInsetsPadding(
@@ -898,7 +904,8 @@ fun DeviceInfoApp(
                         } else {
                             Modifier
                         }
-                    ),
+                    )
+                    .testTag("main_content_pane"),
                 contentAlignment = Alignment.TopCenter
             ) {
                 NavHost(
@@ -953,8 +960,8 @@ fun DeviceInfoApp(
                         }
                     },
                     modifier = Modifier
-                        .fillMaxSize()
                         .widthIn(max = 860.dp)
+                        .fillMaxSize()
                         .clipToBounds()
                 ) {
                     composable(DeviceInfoRoutes.OVERVIEW) {
