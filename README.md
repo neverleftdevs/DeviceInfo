@@ -135,15 +135,7 @@
 
 ---
 
-## Tech Stack
 
-<p>
-  <img src="https://img.shields.io/badge/Kotlin-0d1117?style=for-the-badge&logo=kotlin&logoColor=7F52FF" alt="Kotlin" />
-  <img src="https://img.shields.io/badge/Jetpack_Compose-0d1117?style=for-the-badge&logo=jetpackcompose&logoColor=4285F4" alt="Jetpack Compose" />
-  <img src="https://img.shields.io/badge/Material_3-0d1117?style=for-the-badge&logo=materialdesign&logoColor=757575" alt="Material 3" />
-  <img src="https://img.shields.io/badge/Android-0d1117?style=for-the-badge&logo=android&logoColor=3DDC84" alt="Android" />
-  <img src="https://img.shields.io/badge/Shizuku-0d1117?style=for-the-badge&logo=android&logoColor=white" alt="Shizuku" />
-</p>
 
 ---
 
