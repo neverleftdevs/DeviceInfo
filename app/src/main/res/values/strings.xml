@@ -60,6 +60,17 @@
     <string name="settings_update_notifications_perm_needed">Notification permission required to alert you when an update is released</string>
     <string name="settings_update_notifications_perm_denied">Allow notifications in Android settings to receive Bonnet update alerts.</string>
     <string name="settings_info_section">Information &amp; Privacy</string>
+    <string name="settings_group_interaction">Data &amp; Interaction</string>
+    <string name="settings_group_diagnostics">Diagnostics &amp; Tools</string>
+    <string name="settings_group_updates">Updates &amp; Automation</string>
+    <string name="settings_group_about">About &amp; Support</string>
+    <string name="settings_status_update_ready">Update ready</string>
+    <string name="settings_status_shizuku_ready">Shizuku ready</string>
+    <string name="settings_status_shizuku_off">Shizuku off</string>
+    <string name="settings_theme_preview_system_desc">Follows Android system Light or Dark appearance automatically</string>
+    <string name="settings_theme_preview_light_desc">Bright canvas with crisp cobalt accents and soft tinted cards</string>
+    <string name="settings_theme_preview_dark_desc">Elevated slate-charcoal dark surfaces for comfortable low-light viewing</string>
+    <string name="settings_theme_preview_amoled_desc">Pure black (#000000) background with deep outlined surfaces for OLED displays</string>
     <string name="settings_about">About Bonnet</string>
     <string name="settings_about_desc">Developer identity, installed version, GitHub &amp; Instagram links</string>
     <string name="settings_licenses">Open-source licenses</string>
@@ -179,4 +190,39 @@
     <string name="welcome_perm_verifying">Checking…</string>
     <string name="settings_welcome_row_title">Welcome Guide</string>
     <string name="settings_welcome_row_desc">Revisit the Bonnet introduction and theme setup</string>
+
+    <!-- ATLAS AI -->
+    <string name="screen_atlas_ai">ATLAS AI</string>
+    <string name="atlas_tagline">Your Gemini-powered device specialist</string>
+    <string name="atlas_subtitle_setup">Connect your own Gemini API key to analyze live device telemetry and ask anything about Bonnet.</string>
+    <string name="atlas_setup_title">Activate ATLAS AI</string>
+    <string name="atlas_api_key_label">Gemini API key</string>
+    <string name="atlas_api_key_placeholder">AIza…</string>
+    <string name="atlas_api_key_hint">Encrypted on-device using Android Keystore. Excluded from cloud backups and sent only to Google\'s Gemini API.</string>
+    <string name="atlas_get_key_link">Get a free key from Google AI Studio</string>
+    <string name="atlas_save_and_verify">Save &amp; Verify</string>
+    <string name="atlas_verify_key">Test connection</string>
+    <string name="atlas_remove_key">Remove key</string>
+    <string name="atlas_config_title">ATLAS AI Settings</string>
+    <string name="atlas_model_label">Gemini model</string>
+    <string name="atlas_context_toggle_title">Live device context</string>
+    <string name="atlas_context_toggle_desc">Include CPU, RAM, storage, battery, display &amp; GPU specs in your prompts</string>
+    <string name="atlas_access_toggle_title">System access summary</string>
+    <string name="atlas_access_toggle_desc">Share passive Root, Shizuku &amp; ADB status (no IPs or SIM IDs)</string>
+    <string name="atlas_context_on_label">Live context ON</string>
+    <string name="atlas_context_off_label">Live context OFF</string>
+    <string name="atlas_composer_placeholder">Ask ATLAS about your device or Bonnet…</string>
+    <string name="atlas_composer_needs_key">Add a Gemini API key to start chatting</string>
+    <string name="atlas_clear_chat">Clear chat</string>
+    <string name="atlas_thinking">ATLAS is analyzing telemetry…</string>
+    <string name="atlas_overview_desc">Ask AI to inspect live specs, battery health &amp; Bonnet tools</string>
+    <string name="atlas_settings_section">ATLAS AI</string>
+    <string name="atlas_settings_open_title">Open ATLAS AI</string>
+    <string name="atlas_settings_open_desc">Chat with your on-device diagnostics assistant</string>
+    <string name="atlas_settings_key_title">Gemini API key</string>
+    <string name="atlas_settings_key_unset">Not configured · Tap to add your key</string>
+    <string name="atlas_status_ready">Ready</string>
+    <string name="atlas_status_verified">Verified</string>
+    <string name="atlas_status_invalid">Invalid key</string>
+    <string name="atlas_status_setup">Set up</string>
 </resources>

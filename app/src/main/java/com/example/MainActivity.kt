@@ -44,6 +44,7 @@ import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.DeviceInfoTheme
 import com.example.util.InstalledAppVersionReader
 import com.example.viewmodel.AppAnalyzerViewModel
+import com.example.viewmodel.AtlasViewModel
 import com.example.viewmodel.DeviceInfoViewModel
 import com.example.viewmodel.SettingsViewModel
 import com.example.viewmodel.SpeedTestViewModel
@@ -86,6 +87,13 @@ class MainActivity : ComponentActivity() {
             this,
             SpeedTestViewModel.factory(container.internetSpeedTester)
         )[SpeedTestViewModel::class.java]
+        val atlasViewModel = ViewModelProvider(
+            this,
+            AtlasViewModel.factory(
+                keyStore = container.atlasKeyStore,
+                apiClient = container.geminiApiClient
+            )
+        )[AtlasViewModel::class.java]
 
         val isColdLaunch = savedInstanceState == null
         splashScreen.setKeepOnScreenCondition {
@@ -185,6 +193,7 @@ class MainActivity : ComponentActivity() {
                         updateViewModel = updateViewModel,
                         appAnalyzerViewModel = appAnalyzerViewModel,
                         speedTestViewModel = speedTestViewModel,
+                        atlasViewModel = atlasViewModel,
                         enableAutoReleasePopup = !showSplashOverlay && !showWelcomeScreen,
                         openUpdatesRequestCount = openUpdatesRequestCount
                     )

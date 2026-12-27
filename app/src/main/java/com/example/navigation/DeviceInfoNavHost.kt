@@ -89,6 +89,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -134,10 +136,15 @@ import com.example.ui.components.UpiSupportDialog
 import com.example.ui.components.WhatsNewChangelogDialog
 import com.example.ui.components.horizontalReorderContainer
 import com.example.ui.components.verticalReorderContainer
+import com.example.data.atlas.AtlasKeyStore
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AccessScreen
 import com.example.ui.screens.AppAnalyzerScreen
+import com.example.ui.screens.AtlasConfigBottomSheet
+import com.example.ui.screens.AtlasOrbBadge
+import com.example.ui.screens.AtlasScreen
 import com.example.ui.screens.BatteryStorageScreen
+import com.example.ui.screens.GOOGLE_AI_STUDIO_KEY_URL
 import com.example.ui.screens.HardwareScreen
 import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.SettingsScreen
@@ -150,13 +157,17 @@ import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.LocalIsAmoledTheme
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.ClipboardUtils
+import com.example.util.ExternalLinkOpener
 import com.example.util.InstalledAppVersionReader
 import com.example.util.SettingsNavigator
 import com.example.viewmodel.AppAnalyzerViewModel
+import com.example.viewmodel.AtlasViewModel
 import com.example.viewmodel.DeviceInfoViewModel
 import com.example.viewmodel.SettingsViewModel
 import com.example.viewmodel.SpeedTestViewModel
 import com.example.viewmodel.UpdateViewModel
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -175,6 +186,7 @@ object DeviceInfoRoutes {
     const val APPS = "apps"
     const val SPEED_TEST = "speed_test"
     const val WELCOME = "welcome"
+    const val ATLAS_AI = "atlas_ai"
 }
 
 data class MainNavDestination(
@@ -232,6 +244,7 @@ fun DeviceInfoApp(
     updateViewModel: UpdateViewModel,
     appAnalyzerViewModel: AppAnalyzerViewModel? = null,
     speedTestViewModel: SpeedTestViewModel? = null,
+    atlasViewModel: AtlasViewModel? = null,
     enableAutoReleasePopup: Boolean = false,
     openUpdatesRequestCount: Int = 0
 ) {
@@ -669,6 +682,12 @@ fun DeviceInfoApp(
             navController.navigate(DeviceInfoRoutes.SPEED_TEST)
         }
     }
+    val onOpenAtlas: () -> Unit = remember(navController) {
+        {
+            isEditMode = false
+            navController.navigate(DeviceInfoRoutes.ATLAS_AI)
+        }
+    }
     val onNavigateBack: () -> Unit = remember(navController) {
         { navController.popBackStack() }
     }
@@ -706,6 +725,11 @@ fun DeviceInfoApp(
     val resolvedSpeedTestViewModel = speedTestViewModel ?: remember {
         SpeedTestViewModel()
     }
+    val resolvedAtlasViewModel = atlasViewModel ?: remember(context) {
+        AtlasViewModel(keyStore = AtlasKeyStore(context.applicationContext))
+    }
+    val atlasConfig by resolvedAtlasViewModel.config.collectAsStateWithLifecycle()
+    var showAtlasSheetFromSettings by rememberSaveable { mutableStateOf(false) }
 
     CompositionLocalProvider(LocalCopyMode provides copyMode) {
         ProvideEditModeWobble(isEditMode = isEditMode) {
@@ -719,6 +743,27 @@ fun DeviceInfoApp(
                         Modifier
                     }
                 )
+            },
+            floatingActionButton = {
+                if (showPrimaryChrome && !isEditMode) {
+                    val atlasCd = stringResource(R.string.screen_atlas_ai)
+                    FloatingActionButton(
+                        onClick = onOpenAtlas,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 3.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .then(if (useNavigationRail) Modifier.navigationBarsPadding() else Modifier)
+                            .testTag("atlas_fab_button")
+                    ) {
+                        AtlasOrbBadge(
+                            size = 32.dp,
+                            animated = false,
+                            modifier = Modifier.semantics { contentDescription = atlasCd }
+                        )
+                    }
+                }
             },
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
@@ -981,6 +1026,8 @@ fun DeviceInfoApp(
                                 onExportReportPdf = onExportReportPdf,
                                 onNavigateToApps = onOpenAppsAnalyzer,
                                 onNavigateToSpeedTest = onOpenSpeedTest,
+                                onNavigateToAtlas = onOpenAtlas,
+                                atlasConfigured = atlasConfig.hasApiKey,
                                 customization = normalizedCustomization,
                                 isEditMode = isEditMode,
                                 onEnterEditMode = onEnterEditMode,
@@ -1216,8 +1263,38 @@ fun DeviceInfoApp(
                             onOpenWelcome = {
                                 replayPermissionFeedback = null
                                 navController.navigate(DeviceInfoRoutes.WELCOME)
-                            }
+                            },
+                            atlasConfig = atlasConfig,
+                            onOpenAtlas = onOpenAtlas,
+                            onConfigureAtlasKey = { showAtlasSheetFromSettings = true }
                         )
+                        if (showAtlasSheetFromSettings) {
+                            val isValidating by resolvedAtlasViewModel.isValidatingKey.collectAsStateWithLifecycle()
+                            val feedback by resolvedAtlasViewModel.validationFeedback.collectAsStateWithLifecycle()
+                            val succeeded by resolvedAtlasViewModel.validationSucceeded.collectAsStateWithLifecycle()
+                            AtlasConfigBottomSheet(
+                                config = atlasConfig,
+                                isValidating = isValidating,
+                                validationFeedback = feedback,
+                                validationSucceeded = succeeded,
+                                onSaveKey = { resolvedAtlasViewModel.saveApiKey(it, verifyImmediately = true) },
+                                onTestSavedKey = { resolvedAtlasViewModel.testSavedKey() },
+                                onClearKey = { resolvedAtlasViewModel.clearApiKey() },
+                                onSelectModel = { resolvedAtlasViewModel.selectModel(it) },
+                                onToggleDeviceContext = { resolvedAtlasViewModel.setIncludeDeviceContext(it) },
+                                onToggleAccessStatus = { resolvedAtlasViewModel.setIncludeAccessStatus(it) },
+                                onOpenAiStudio = {
+                                    val result = ExternalLinkOpener.openUrl(context, GOOGLE_AI_STUDIO_KEY_URL)
+                                    if (!result.launched) {
+                                        onLinkOpenFailed(result.feedbackMessage ?: "Unable to open Google AI Studio.")
+                                    }
+                                },
+                                onDismiss = {
+                                    resolvedAtlasViewModel.clearValidationFeedback()
+                                    showAtlasSheetFromSettings = false
+                                }
+                            )
+                        }
                     }
 
                     composable(DeviceInfoRoutes.UPDATES) {
@@ -1298,6 +1375,19 @@ fun DeviceInfoApp(
                                 onBack = onNavigateBack
                             )
                         }
+                    }
+
+                    composable(DeviceInfoRoutes.ATLAS_AI) {
+                        val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
+                        val snapshot = (diagnosticsState as? DiagnosticsUiState.Ready)?.snapshot
+                        AtlasScreen(
+                            viewModel = resolvedAtlasViewModel,
+                            snapshot = snapshot,
+                            appVersion = currentVersionName,
+                            onCopy = onCopy,
+                            onLinkOpenFailed = onLinkOpenFailed,
+                            onBack = onNavigateBack
+                        )
                     }
 
                     composable(DeviceInfoRoutes.WELCOME) {

@@ -3,6 +3,8 @@ package com.example
 import android.app.Application
 import com.example.data.adb.AdbInfoCollector
 import com.example.data.apps.AppAnalyzerRepository
+import com.example.data.atlas.AtlasKeyStore
+import com.example.data.atlas.GeminiApiClient
 import com.example.data.battery.BatteryInfoCollector
 import com.example.data.connectivity.ConnectivityInfoCollector
 import com.example.data.connectivity.InternetSpeedTester
@@ -35,6 +37,8 @@ class DeviceInfoContainer(application: Application) {
         AppAnalyzerRepository(application, shizukuPrivilegeBridge)
     }
     val internetSpeedTester: InternetSpeedTester by lazy { InternetSpeedTester() }
+    val atlasKeyStore: AtlasKeyStore by lazy { AtlasKeyStore(application) }
+    val geminiApiClient: GeminiApiClient by lazy { GeminiApiClient() }
 
     val deviceInfoRepository: DeviceInfoRepository by lazy {
         DeviceInfoRepository(

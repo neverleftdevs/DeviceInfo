@@ -84,6 +84,8 @@ fun OverviewScreen(
     onExportReportPdf: () -> Unit = {},
     onNavigateToApps: () -> Unit = {},
     onNavigateToSpeedTest: () -> Unit = {},
+    onNavigateToAtlas: () -> Unit = {},
+    atlasConfigured: Boolean = false,
     customization: OverviewCustomizationConfig = OverviewCustomizationConfig(),
     isEditMode: Boolean = false,
     onEnterEditMode: () -> Unit = {},
@@ -166,6 +168,8 @@ fun OverviewScreen(
                         onNavigateToAccess = onNavigateToAccess,
                         onNavigateToApps = onNavigateToApps,
                         onNavigateToSpeedTest = onNavigateToSpeedTest,
+                        onNavigateToAtlas = onNavigateToAtlas,
+                        atlasConfigured = atlasConfigured,
                         isExportingReport = isExportingReport,
                         onExportReportPdf = onExportReportPdf
                     )
@@ -498,6 +502,8 @@ private fun OverviewAccessAndExportSection(
     onNavigateToAccess: () -> Unit,
     onNavigateToApps: () -> Unit,
     onNavigateToSpeedTest: () -> Unit,
+    onNavigateToAtlas: () -> Unit,
+    atlasConfigured: Boolean,
     isExportingReport: Boolean,
     onExportReportPdf: () -> Unit
 ) {
@@ -532,6 +538,25 @@ private fun OverviewAccessAndExportSection(
                     .testTag("overview_shizuku_card")
             )
         }
+        Spacer(modifier = Modifier.height(12.dp))
+        DiagnosticActionCard(
+            title = stringResource(R.string.screen_atlas_ai),
+            subtitle = stringResource(R.string.atlas_overview_desc),
+            icon = AppIcons.Outlined.AutoAwesome,
+            onClick = onNavigateToAtlas,
+            testTag = "overview_atlas_ai_card",
+            trailing = {
+                StatusPill(
+                    text = if (atlasConfigured) {
+                        stringResource(R.string.atlas_status_ready)
+                    } else {
+                        stringResource(R.string.atlas_status_setup)
+                    },
+                    tone = if (atlasConfigured) StatusTone.POSITIVE else StatusTone.INFO,
+                    icon = null
+                )
+            }
+        )
         Spacer(modifier = Modifier.height(12.dp))
         val appsTitle = stringResource(R.string.screen_apps_analyzer)
         DiagnosticActionCard(
