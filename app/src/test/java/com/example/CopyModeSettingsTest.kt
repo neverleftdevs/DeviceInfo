@@ -5,6 +5,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -143,18 +145,30 @@ class CopyModeSettingsTest {
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("settings_screen_list")
+            .performScrollToNode(hasTestTag("settings_copy_mode_card"))
         composeTestRule.onNodeWithTag("settings_copy_mode_card").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("settings_screen_list")
+            .performScrollToNode(hasTestTag("copy_mode_option_important"))
         composeTestRule.onNodeWithTag("copy_mode_option_important").performClick()
+        composeTestRule.mainClock.advanceTimeBy(300L)
         composeTestRule.waitForIdle()
         assertEquals(CopyMode.IMPORTANT, selectedMode)
         composeTestRule.onNodeWithText("Only key info", substring = true).assertIsDisplayed()
 
+        composeTestRule.onNodeWithTag("settings_screen_list")
+            .performScrollToNode(hasTestTag("copy_mode_option_none"))
         composeTestRule.onNodeWithTag("copy_mode_option_none").performClick()
+        composeTestRule.mainClock.advanceTimeBy(300L)
         composeTestRule.waitForIdle()
         assertEquals(CopyMode.NONE, selectedMode)
         composeTestRule.onNodeWithText("Hides all copy icons", substring = true).assertIsDisplayed()
 
+        composeTestRule.onNodeWithTag("settings_screen_list")
+            .performScrollToNode(hasTestTag("copy_mode_option_all"))
         composeTestRule.onNodeWithTag("copy_mode_option_all").performClick()
+        composeTestRule.mainClock.advanceTimeBy(300L)
         composeTestRule.waitForIdle()
         assertEquals(CopyMode.ALL, selectedMode)
         composeTestRule.onNodeWithText("Every specification row", substring = true).assertIsDisplayed()
