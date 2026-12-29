@@ -1,5 +1,4 @@
 <div align="center">
-
 <img src="https://raw.githubusercontent.com/neverleftdevs/DeviceInfo/main/screenshots/file_00000000b6788208b85deb1c0e8975f4.png" width="115" alt="Bonnet App Icon" />
 
 <h1>BONNET</h1>
@@ -8,6 +7,8 @@
   <b>Fast, bloat-free Android hardware & system diagnostics.</b><br />
   <sub>Formerly DeviceInfo · Package ID: <code>dev.neverleft.deviceinfo</code></sub>
 </p>
+
+**Support from Android 7 To 17**
 
 <p>
   <a href="https://github.com/neverleftdevs/DeviceInfo/releases/latest">
