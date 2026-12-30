@@ -40,6 +40,7 @@ class SettingsRepository(private val context: Context) {
         val LAST_SEEN_VERSION_CODE = longPreferencesKey("last_seen_version_code")
         val LAST_SEEN_VERSION_NAME = stringPreferencesKey("last_seen_version_name")
         val HAS_COMPLETED_WELCOME = booleanPreferencesKey("has_completed_welcome")
+        val FLOATING_NAV_BAR = booleanPreferencesKey("floating_nav_bar")
         val OVERVIEW_SECTION_ORDER = stringPreferencesKey("overview_section_order")
         val OVERVIEW_HIDDEN_SECTIONS = stringPreferencesKey("overview_hidden_sections")
         val OVERVIEW_GAUGE_ORDER = stringPreferencesKey("overview_gauge_order")
@@ -113,6 +114,7 @@ class SettingsRepository(private val context: Context) {
             lastSeenVersionCode = prefs[Keys.LAST_SEEN_VERSION_CODE] ?: 0L,
             lastSeenVersionName = prefs[Keys.LAST_SEEN_VERSION_NAME]?.takeIf { it.isNotBlank() },
             hasCompletedWelcome = prefs[Keys.HAS_COMPLETED_WELCOME] ?: false,
+            floatingNavBar = prefs[Keys.FLOATING_NAV_BAR] ?: true,
             overviewCustomization = OverviewCustomizationConfig(
                 sectionOrder = parsedOrder,
                 hiddenSections = parsedHidden,
@@ -172,6 +174,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setHasCompletedWelcome(completed: Boolean) {
         context.settingsDataStore.edit { it[Keys.HAS_COMPLETED_WELCOME] = completed }
+    }
+
+    suspend fun setFloatingNavBar(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.FLOATING_NAV_BAR] = enabled }
     }
 
     suspend fun completeWelcome(versionCode: Long, versionName: String) {

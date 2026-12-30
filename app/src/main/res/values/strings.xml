@@ -31,6 +31,9 @@
     <string name="settings_dynamic_color_desc">Match interface palette to your wallpaper on Android 12+</string>
     <string name="settings_dynamic_color_amoled_desc">Match accent palette to your wallpaper on Android 12+ while keeping pure black OLED backgrounds</string>
     <string name="settings_dynamic_color_unsupported">Requires Android 12 (API 31) or higher</string>
+    <string name="settings_floating_nav_bar">Floating navigation bar</string>
+    <string name="settings_floating_nav_bar_desc_on">Floating pill bar above the bottom edge</string>
+    <string name="settings_floating_nav_bar_desc_off">Standard docked full-width bottom navigation bar</string>
     <string name="settings_copy_section">Tap to Copy</string>
     <string name="settings_copy_subtitle">Choose which values show copy actions</string>
     <string name="settings_copy_all">Everything</string>

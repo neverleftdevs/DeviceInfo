@@ -467,6 +467,71 @@ fun AboutScreen(
                 }
             }
 
+            // Privacy Commitment Card
+            item(key = "privacy_commitment", contentType = "about_card") {
+                val scheme = MaterialTheme.colorScheme
+                DiagnosticCard(modifier = Modifier.testTag("about_privacy_card")) {
+                    SectionHeader(
+                        title = "Privacy Commitment",
+                        subtitle = "Local-first diagnostics with zero telemetry",
+                        icon = AppIcons.Outlined.PrivacyTip,
+                        iconShape = BonnetMaterialShapes.Arch.toShape(),
+                        iconContainerColor = scheme.secondaryContainer,
+                        iconTint = scheme.onSecondaryContainer
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Bonnet processes all device hardware telemetry, sensor data, and system diagnostics strictly on-device. We collect zero analytics, tracking data, or personal records, and require no account logins or cloud telemetry servers.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "When exporting PDF diagnostic reports, IP addresses are masked by default to safeguard your network privacy.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Support Development Card
+            item(key = "support_development", contentType = "about_card") {
+                val scheme = MaterialTheme.colorScheme
+                DiagnosticCard(modifier = Modifier.testTag("about_support_dev_card")) {
+                    SectionHeader(
+                        title = "Support Development",
+                        subtitle = "Fund open-source tooling by neverleftdevs",
+                        icon = AppIcons.Outlined.Lightbulb,
+                        iconShape = BonnetMaterialShapes.Sunny.toShape(),
+                        iconContainerColor = scheme.tertiaryContainer,
+                        iconTint = scheme.onTertiaryContainer
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Bonnet is proudly built as an independent, ad-free, and tracker-free open-source diagnostic suite. Your contributions and support directly sustain continued maintenance, root/Shizuku enhancements, and new hardware diagnostic modules.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = onOpenSupport,
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .testTag("about_support_dev_button")
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Rounded.AccountBalanceWallet,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Support neverleftdevs via UPI / GitHub")
+                    }
+                }
+            }
+
             // Introduction & Purpose
             item(key = "about_content", contentType = "about_card") {
                 val scheme = MaterialTheme.colorScheme

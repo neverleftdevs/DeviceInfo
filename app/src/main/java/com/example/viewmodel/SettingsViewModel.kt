@@ -103,6 +103,10 @@ class SettingsViewModel(
         viewModelScope.launch { repository.setHasCompletedWelcome(completed) }
     }
 
+    fun setFloatingNavBar(enabled: Boolean) {
+        viewModelScope.launch { repository.setFloatingNavBar(enabled) }
+    }
+
     fun completeWelcome(versionCode: Long, versionName: String) {
         viewModelScope.launch { repository.completeWelcome(versionCode, versionName) }
     }

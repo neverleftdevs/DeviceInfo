@@ -12,8 +12,8 @@ android {
     applicationId = "dev.neverleft.deviceinfo"
     minSdk = 24
     targetSdk = 36
-    versionCode = 10
-    versionName = "1.2.6"
+    versionCode = 9
+    versionName = "1.2.5"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

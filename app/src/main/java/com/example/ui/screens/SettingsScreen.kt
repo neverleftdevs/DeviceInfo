@@ -81,6 +81,7 @@ fun SettingsScreen(
     hasUpdateBadge: Boolean,
     onSelectTheme: (ThemeMode) -> Unit,
     onToggleDynamicColor: (Boolean) -> Unit,
+    onToggleFloatingNavBar: (Boolean) -> Unit = {},
     onToggleAutoCheckUpdates: (Boolean) -> Unit,
     onRefreshAll: () -> Unit,
     onOpenUpdates: () -> Unit,
@@ -243,11 +244,28 @@ fun SettingsScreen(
                                 checked = settings.dynamicColor && dynamicColorSupported,
                                 onCheckedChange = onToggleDynamicColor,
                                 enabled = dynamicColorSupported,
-                                shape = SettingsGroupShapes.Bottom,
+                                shape = SettingsGroupShapes.Middle,
                                 switchTestTag = "dynamic_color_switch",
                                 iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                 iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 iconBadgeShape = BonnetMaterialShapes.Clover4.toShape()
+                            )
+
+                            SettingsGroupedSwitchRow(
+                                icon = AppIcons.Outlined.Dashboard,
+                                title = stringResource(R.string.settings_floating_nav_bar),
+                                subtitle = if (settings.floatingNavBar) {
+                                    stringResource(R.string.settings_floating_nav_bar_desc_on)
+                                } else {
+                                    stringResource(R.string.settings_floating_nav_bar_desc_off)
+                                },
+                                checked = settings.floatingNavBar,
+                                onCheckedChange = onToggleFloatingNavBar,
+                                shape = SettingsGroupShapes.Bottom,
+                                switchTestTag = "floating_nav_bar_switch",
+                                iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                iconBadgeShape = BonnetMaterialShapes.Cookie9.toShape()
                             )
                         }
                     }
@@ -630,37 +648,15 @@ fun SettingsScreen(
                                 iconBadgeShape = BonnetMaterialShapes.SoftBurst.toShape()
                             )
                             SettingsGroupedActionRow(
-                                icon = Icons.Outlined.FavoriteBorder,
-                                title = stringResource(R.string.support_row_title),
-                                subtitle = stringResource(R.string.support_row_desc),
-                                shape = SettingsGroupShapes.Middle,
-                                onClick = onOpenSupport,
-                                testTag = "settings_support_row",
-                                iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                iconBadgeShape = BonnetMaterialShapes.Clover4.toShape()
-                            )
-                            SettingsGroupedActionRow(
                                 icon = Icons.Outlined.Info,
                                 title = stringResource(R.string.settings_about),
                                 subtitle = stringResource(R.string.settings_about_desc),
-                                shape = SettingsGroupShapes.Middle,
+                                shape = SettingsGroupShapes.Bottom,
                                 onClick = onOpenAbout,
                                 testTag = "settings_about_row",
                                 iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                 iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 iconBadgeShape = BonnetMaterialShapes.Diamond.toShape()
-                            )
-                            SettingsGroupedActionRow(
-                                icon = AppIcons.Outlined.PrivacyTip,
-                                title = stringResource(R.string.settings_privacy),
-                                subtitle = stringResource(R.string.settings_privacy_desc),
-                                shape = SettingsGroupShapes.Bottom,
-                                onClick = { showPrivacyDialog = true },
-                                testTag = "settings_privacy_row",
-                                iconContainerColor = statusColors.positiveContainer,
-                                iconTint = statusColors.onPositiveContainer,
-                                iconBadgeShape = BonnetMaterialShapes.Arch.toShape()
                             )
                         }
                     }

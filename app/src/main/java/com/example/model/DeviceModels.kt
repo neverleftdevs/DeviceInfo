@@ -214,6 +214,7 @@ data class AppSettings(
     val lastSeenVersionCode: Long = 0L,
     val lastSeenVersionName: String? = null,
     val hasCompletedWelcome: Boolean = false,
+    val floatingNavBar: Boolean = true,
     val overviewCustomization: OverviewCustomizationConfig = OverviewCustomizationConfig()
 )
 

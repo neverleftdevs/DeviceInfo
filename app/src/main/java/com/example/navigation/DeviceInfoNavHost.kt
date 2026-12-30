@@ -53,8 +53,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -124,18 +122,16 @@ import com.example.model.UpdateChannel
 import com.example.model.UpdateUiState
 import com.example.report.DeviceReportNaming
 import com.example.report.PdfExportUiState
-import com.example.ui.components.DraggableHorizontalItemBox
 import com.example.ui.components.DraggableVerticalItemBox
 import com.example.ui.components.ExpressiveMorphRefreshButton
 import com.example.ui.components.LocalCopyMode
 import com.example.ui.components.PdfExportDialogStage
 import com.example.ui.components.PdfReportExportDialog
 import com.example.ui.components.ProvideEditModeWobble
-import com.example.ui.components.ProvideHorizontalReorderState
 import com.example.ui.components.ProvideVerticalReorderState
+import com.example.ui.components.SwipeableBottomNavBar
 import com.example.ui.components.UpiSupportDialog
 import com.example.ui.components.WhatsNewChangelogDialog
-import com.example.ui.components.horizontalReorderContainer
 import com.example.ui.components.verticalReorderContainer
 import com.example.data.atlas.AtlasKeyStore
 import com.example.ui.screens.AboutScreen
@@ -288,6 +284,9 @@ fun DeviceInfoApp(
     val hasRequestedNotificationPermission by remember(settingsViewModel) {
         settingsViewModel.settings.map { it.hasRequestedNotificationPermission }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
+    val floatingNavBar by remember(settingsViewModel) {
+        settingsViewModel.settings.map { it.floatingNavBar }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = true)
     val shizukuConnected by remember(deviceInfoViewModel) {
         deviceInfoViewModel.uiState
             .map { state ->
@@ -817,105 +816,19 @@ fun DeviceInfoApp(
         },
         bottomBar = {
             if (showPrimaryChrome && !useNavigationRail) {
-                val isAmoled = LocalIsAmoledTheme.current
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(30.dp),
-                        color = if (isAmoled) {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLowest
-                        },
-                        tonalElevation = if (isAmoled) 0.dp else 4.dp,
-                        shadowElevation = if (isAmoled) 0.dp else 6.dp,
-                        border = if (isAmoled) {
-                            androidx.compose.foundation.BorderStroke(
-                                0.75.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f)
-                            )
-                        } else {
-                            androidx.compose.foundation.BorderStroke(
-                                0.5.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        ProvideHorizontalReorderState { reorderState ->
-                            NavigationBar(
-                                containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                                tonalElevation = 0.dp,
-                                windowInsets = WindowInsets(0, 0, 0, 0),
-                                modifier = Modifier
-                                    .height(72.dp)
-                                    .padding(horizontal = 4.dp)
-                                    .horizontalReorderContainer(reorderState)
-                                    .testTag("main_bottom_navigation_bar")
-                            ) {
-                                orderedDestinations.forEachIndexed { index, dest ->
-                                    val selected = currentRoute == dest.route
-                                    key(dest.route) {
-                                        DraggableHorizontalItemBox(
-                                            itemKey = "nav_${dest.route}",
-                                            index = index,
-                                            itemCount = orderedDestinations.size,
-                                            isEditMode = isEditMode,
-                                            onEnterEditMode = onEnterEditMode,
-                                            onMove = { from, to ->
-                                                settingsViewModel.updateOverviewCustomization {
-                                                    it.moveBottomNav(from, to)
-                                                }
-                                            },
-                                            spacingDp = 0.dp,
-                                            wobbleDegrees = 1.4f,
-                                            cornerRadius = 22.dp,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .padding(horizontal = 1.dp, vertical = 2.dp)
-                                                .testTag("nav_drag_slot_${dest.route}")
-                                        ) {
-                                            Row(modifier = Modifier.fillMaxWidth()) {
-                                                NavigationBarItem(
-                                                    selected = selected,
-                                                    onClick = { navigateToMainTab(dest.route) },
-                                                    alwaysShowLabel = true,
-                                                    colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-                                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    ),
-                                                    icon = {
-                                                        Icon(
-                                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                                            contentDescription = dest.title
-                                                        )
-                                                    },
-                                                    label = {
-                                                        Text(
-                                                            text = dest.navLabel,
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            textAlign = TextAlign.Center,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                    },
-                                                    modifier = Modifier.testTag("nav_tab_${dest.route}")
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                SwipeableBottomNavBar(
+                    orderedDestinations = orderedDestinations,
+                    currentRoute = currentRoute,
+                    floating = floatingNavBar,
+                    isEditMode = isEditMode,
+                    onSelectTab = navigateToMainTab,
+                    onEnterEditMode = onEnterEditMode,
+                    onReorderTab = { from, to ->
+                        settingsViewModel.updateOverviewCustomization {
+                            it.moveBottomNav(from, to)
                         }
                     }
-                }
+                )
             }
         }
     ) { innerPadding ->
@@ -1255,6 +1168,7 @@ fun DeviceInfoApp(
                             hasUpdateBadge = hasUpdateBadge,
                             onSelectTheme = { settingsViewModel.setThemeMode(it) },
                             onToggleDynamicColor = { settingsViewModel.setDynamicColor(it) },
+                            onToggleFloatingNavBar = { settingsViewModel.setFloatingNavBar(it) },
                             onToggleAutoCheckUpdates = { settingsViewModel.setAutoCheckUpdates(it) },
                             onRefreshAll = {
                                 deviceInfoViewModel.refresh(forceRefreshStatic = true)
@@ -1269,7 +1183,16 @@ fun DeviceInfoApp(
                             onExportReportPdf = onExportReportPdf,
                             onLinkOpenFailed = onLinkOpenFailed,
                             isShizukuConnected = shizukuConnected,
-                            onToggleAutoInstallShizuku = { settingsViewModel.setAutoInstallUpdatesWithShizuku(it) },
+                            onToggleAutoInstallShizuku = { enabled ->
+                                if (enabled && !shizukuConnected) {
+                                    scope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar("Enable Shizuku permission first before enabling auto-install updates.")
+                                    }
+                                } else {
+                                    settingsViewModel.setAutoInstallUpdatesWithShizuku(enabled)
+                                }
+                            },
                             onSelectCopyMode = { settingsViewModel.setCopyMode(it) },
                             onSelectUpdateChannel = { newChannel ->
                                 settingsViewModel.setUpdateChannel(newChannel)
