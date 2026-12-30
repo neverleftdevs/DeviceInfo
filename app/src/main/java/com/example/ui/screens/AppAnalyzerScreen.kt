@@ -403,7 +403,7 @@ fun AppAnalyzerScreen(
                             modifier = Modifier.testTag("apps_refresh_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Refresh,
+                                imageVector = AppIcons.Outlined.RestartAlt,
                                 contentDescription = "Refresh apps"
                             )
                         }

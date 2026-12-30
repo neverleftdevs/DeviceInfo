@@ -388,7 +388,7 @@ fun WelcomeScreen(
                             }
                         },
                         shape = RoundedCornerShape(999.dp),
-                        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 13.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = scheme.primary,
                             contentColor = scheme.onPrimary
@@ -403,9 +403,11 @@ fun WelcomeScreen(
                                 isLastPage -> stringResource(R.string.welcome_get_started)
                                 else -> stringResource(R.string.welcome_next)
                             },
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            softWrap = false
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Icon(
                             imageVector = if (isLastPage) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = null,
