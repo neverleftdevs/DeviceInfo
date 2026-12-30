@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,19 +18,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -50,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.model.CopyMode
 import com.example.model.CpuInfo
 import com.example.model.DisplayInfo
@@ -59,29 +66,36 @@ import com.example.model.OverviewCustomizationConfig
 import com.example.model.RamInfo
 import com.example.model.SpecRow
 import com.example.model.StatusTone
+import com.example.ui.components.BonnetMaterialShapes
 import com.example.ui.components.CircularMetricGauge
 import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.DraggableHorizontalItemBox
 import com.example.ui.components.DraggableVerticalCardSlot
+import com.example.ui.components.ExpressiveHeroBloomBackdrop
 import com.example.ui.components.ExpressiveLinearMeter
+import com.example.ui.components.ExpressiveSectionLabel
+import com.example.ui.components.ExpressiveSpecGroup
 import com.example.ui.components.LocalCopyMode
+import com.example.ui.components.MaterialShapeBadge
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.ProvideHorizontalReorderState
 import com.example.ui.components.ProvideVerticalReorderState
 import com.example.ui.components.SectionHeader
-import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
 import com.example.ui.components.horizontalReorderContainer
 import com.example.ui.components.verticalReorderContainer
+import com.example.ui.theme.AppIcons
+import com.example.ui.theme.LocalIsAmoledTheme
 import com.example.ui.theme.MonoCaptionStyle
+import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.FormatUtils
 import com.example.util.SensorNameFormatter
 import java.util.Locale
-import com.example.ui.theme.AppIcons
 
-private val HardwareFilterBarShape = RoundedCornerShape(18.dp)
-private val HardwareFilterPillShape = RoundedCornerShape(14.dp)
+private val HardwareFilterBarShape = CircleShape
+private val HardwareFilterPillShape = CircleShape
+private val CoreClockPodShape = RoundedCornerShape(16.dp)
 
 private enum class HardwareFilter(val label: String) {
     ALL("All"),
@@ -186,12 +200,12 @@ fun HardwareScreen(
                                     )
                                     .widthIn(min = trackMaxWidth)
                                     .horizontalReorderContainer(reorderState)
-                                    .padding(horizontal = 3.dp, vertical = 2.dp),
+                                .padding(horizontal = 4.dp, vertical = 3.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                            val selectedBg = MaterialTheme.colorScheme.secondaryContainer
-                            val selectedFg = MaterialTheme.colorScheme.onSecondaryContainer
+                            val selectedBg = MaterialTheme.colorScheme.primaryContainer
+                            val selectedFg = MaterialTheme.colorScheme.onPrimaryContainer
                             val unselectedFg = MaterialTheme.colorScheme.onSurfaceVariant
                             orderedFilters.forEachIndexed { index, filter ->
                                 key(filter.name) {
@@ -205,7 +219,7 @@ fun HardwareScreen(
                                         onMove = onReorderHardwareTab,
                                         spacingDp = 4.dp,
                                         wobbleDegrees = 1.2f,
-                                        cornerRadius = 14.dp
+                                        cornerRadius = 24.dp
                                     ) {
                                         Box(
                                             modifier = Modifier
@@ -220,19 +234,27 @@ fun HardwareScreen(
                                                 .testTag("hardware_filter_${filter.name.lowercase()}"),
                                             contentAlignment = Alignment.Center
                                         ) {
+                                            val reducedMotion = rememberReducedMotionEnabled()
+                                            @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+                                            val pillCorner by animateDpAsState(
+                                                targetValue = if (isSelected) 22.dp else 10.dp,
+                                                animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
+                                                label = "hw_filter_corner"
+                                            )
+                                            val pillShape = RoundedCornerShape(pillCorner)
                                             Surface(
-                                                shape = HardwareFilterPillShape,
+                                                shape = pillShape,
                                                 color = if (isSelected) selectedBg else Color.Transparent
                                             ) {
                                                 Text(
                                                     text = filter.label,
                                                     style = MaterialTheme.typography.labelMedium.copy(
-                                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                                     ),
                                                     color = if (isSelected) selectedFg else unselectedFg,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)
+                                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp)
                                                 )
                                             }
                                         }
@@ -365,21 +387,84 @@ fun HardwareScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CpuSectionCard(
     cpu: CpuInfo,
     onCopy: (String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val isAmoled = LocalIsAmoledTheme.current
+    val peakFreqKHz = remember(cpu.coreFrequencies) {
+        cpu.coreFrequencies.mapNotNull { it.currentKHz }.maxOrNull()
+    }
+    val maxCapKHz = remember(cpu.coreFrequencies) {
+        cpu.coreFrequencies.mapNotNull { it.maxKHz }.maxOrNull()
+    }
     DiagnosticCard(modifier = modifier.testTag("hardware_cpu_card")) {
         SectionHeader(
             title = "CPU",
             subtitle = cpu.processorModel,
             icon = AppIcons.Outlined.DeveloperBoard,
+            iconShape = BonnetMaterialShapes.Cookie9.toShape(),
+            iconContainerColor = scheme.primaryContainer,
+            iconTint = scheme.onPrimaryContainer,
             trailing = {
                 StatusPill(text = "${cpu.coreCount} Cores", tone = StatusTone.INFO)
             }
         )
+        Spacer(modifier = Modifier.height(12.dp))
+        // Emphasized live CPU KPI banner
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = if (isAmoled) scheme.surfaceContainer else scheme.primaryContainer.copy(alpha = 0.42f),
+            border = amoledCardBorder(0.55f),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (peakFreqKHz != null) FormatUtils.formatFrequencyKHz(peakFreqKHz) else "${cpu.coreCount} Cores",
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = scheme.onSurface
+                    )
+                    Text(
+                        text = buildString {
+                            append(if (peakFreqKHz != null) "Peak live clock" else cpu.architecture)
+                            if (maxCapKHz != null) append(" · max ${FormatUtils.formatFrequencyKHz(maxCapKHz)}")
+                        },
+                        style = MonoCaptionStyle,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                MaterialShapeBadge(
+                    polygon = BonnetMaterialShapes.SoftBurst,
+                    containerColor = scheme.primary,
+                    size = 40.dp
+                ) {
+                    Text(
+                        text = "${cpu.coreCount}C",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = scheme.onPrimary
+                    )
+                }
+            }
+        }
         Spacer(modifier = Modifier.height(10.dp))
 
         val rows = remember(cpu) {
@@ -400,18 +485,10 @@ private fun CpuSectionCard(
                 cpu.governor?.let { add(SpecRow("Scaling Governor", it, isMonospace = true)) }
             }
         }
-        rows.forEachIndexed { idx, row ->
-            key(row.label) {
-                SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
-            }
-        }
+        ExpressiveSpecGroup(rows = rows, onCopy = onCopy)
 
         Spacer(modifier = Modifier.height(14.dp))
-        Text(
-            text = "Core Clock Frequencies",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        ExpressiveSectionLabel(text = "Core Clock Frequencies")
         Spacer(modifier = Modifier.height(8.dp))
 
         if (cpu.frequencyAccessRestricted) {
@@ -421,53 +498,65 @@ private fun CpuSectionCard(
                 icon = Icons.Outlined.Info
             )
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                cpu.coreFrequencies.forEach { core ->
-                    key(core.coreIndex) {
-                        val (progress, freqSummary) = remember(core.currentKHz, core.minKHz, core.maxKHz) {
-                            val maxKHz = core.maxKHz ?: 0L
-                            val curKHz = core.currentKHz ?: 0L
-                            val p = if (maxKHz > 0L && curKHz > 0L) {
-                                (curKHz.toFloat() / maxKHz.toFloat()).coerceIn(0.08f, 1f)
-                            } else 0f
-                            val label = buildString {
-                                append(FormatUtils.formatFrequencyKHz(core.currentKHz))
-                                if (core.minKHz != null && core.maxKHz != null) {
-                                    append("  (${FormatUtils.formatFrequencyKHz(core.minKHz)}–${FormatUtils.formatFrequencyKHz(core.maxKHz)})")
+            Surface(
+                shape = CoreClockPodShape,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = amoledCardBorder(0.55f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    cpu.coreFrequencies.forEach { core ->
+                        key(core.coreIndex) {
+                            val (progress, freqSummary) = remember(core.currentKHz, core.minKHz, core.maxKHz) {
+                                val maxKHz = core.maxKHz ?: 0L
+                                val curKHz = core.currentKHz ?: 0L
+                                val p = if (maxKHz > 0L && curKHz > 0L) {
+                                    (curKHz.toFloat() / maxKHz.toFloat()).coerceIn(0.08f, 1f)
+                                } else 0f
+                                val label = buildString {
+                                    append(FormatUtils.formatFrequencyKHz(core.currentKHz))
+                                    if (core.minKHz != null && core.maxKHz != null) {
+                                        append("  (${FormatUtils.formatFrequencyKHz(core.minKHz)}–${FormatUtils.formatFrequencyKHz(core.maxKHz)})")
+                                    }
                                 }
+                                p to label
                             }
-                            p to label
-                        }
 
-                        Column {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Core ${core.coreIndex}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = freqSummary,
-                                    style = MonoCaptionStyle,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.End,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(start = 8.dp)
+                            Column {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Core ${core.coreIndex}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = freqSummary,
+                                        style = MonoCaptionStyle,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.End,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(start = 8.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(5.dp))
+                                ExpressiveLinearMeter(
+                                    progress = progress,
+                                    accentColor = MaterialTheme.colorScheme.primary,
+                                    height = 8.dp
                                 )
                             }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            ExpressiveLinearMeter(
-                                progress = progress,
-                                accentColor = MaterialTheme.colorScheme.primary,
-                                height = 6.dp
-                            )
                         }
                     }
                 }
@@ -476,18 +565,22 @@ private fun CpuSectionCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun GpuSectionCard(
     gpu: GpuInfo,
     onCopy: (String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scheme = MaterialTheme.colorScheme
     DiagnosticCard(modifier = modifier.testTag("hardware_gpu_card")) {
         SectionHeader(
             title = "GPU & Graphics",
             subtitle = gpu.renderer,
             icon = AppIcons.Outlined.Speed,
+            iconShape = BonnetMaterialShapes.Sunny.toShape(),
+            iconContainerColor = scheme.tertiaryContainer,
+            iconTint = scheme.onTertiaryContainer,
             trailing = {
                 StatusPill(
                     text = if (gpu.vulkanSupported) "Vulkan" else "OpenGL ES",
@@ -512,20 +605,12 @@ private fun GpuSectionCard(
                 )
             }
         }
-        rows.forEachIndexed { idx, row ->
-            key(row.label) {
-                SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
-            }
-        }
+        ExpressiveSpecGroup(rows = rows, onCopy = onCopy)
 
         if (gpu.capabilities.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = "Graphics Capabilities",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+            ExpressiveSectionLabel(text = "Graphics Capabilities")
+            Spacer(modifier = Modifier.height(6.dp))
             val allowChipCopy = LocalCopyMode.current == CopyMode.ALL
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -535,6 +620,7 @@ private fun GpuSectionCard(
                     AssistChip(
                         onClick = { if (allowChipCopy) onCopy("GPU Capability", capability) },
                         enabled = allowChipCopy,
+                        shape = CircleShape,
                         label = { Text(capability, style = MaterialTheme.typography.labelMedium) }
                     )
                 }
@@ -543,12 +629,15 @@ private fun GpuSectionCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RamSectionCard(
     ram: RamInfo,
     onCopy: (String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val isAmoled = LocalIsAmoledTheme.current
     DiagnosticCard(modifier = modifier.testTag("hardware_ram_card")) {
         val ramSubtitle = remember(ram.usedBytes, ram.totalBytes) {
             val used = FormatUtils.formatBytesBinary(ram.usedBytes).replace(" ", "\u00A0")
@@ -559,6 +648,9 @@ private fun RamSectionCard(
             title = "Memory (RAM)",
             subtitle = ramSubtitle,
             icon = AppIcons.Outlined.Memory,
+            iconShape = BonnetMaterialShapes.Clover4.toShape(),
+            iconContainerColor = scheme.secondaryContainer,
+            iconTint = scheme.onSecondaryContainer,
             trailing = {
                 StatusPill(
                     text = if (ram.lowMemory) "Low Memory" else "${ram.usagePercent}% Used",
@@ -570,46 +662,65 @@ private fun RamSectionCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            CircularMetricGauge(
-                progress = ram.usagePercent / 100f,
-                centerLabel = "${ram.usagePercent}%",
-                centerSubLabel = "In Use",
-                accentColor = MaterialTheme.colorScheme.primary,
-                size = 92.dp
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                val rows = remember(ram) {
-                    listOf(
-                        SpecRow("Total RAM", FormatUtils.formatBytesBinary(ram.totalBytes), isMonospace = true),
-                        SpecRow("Used RAM", FormatUtils.formatBytesBinary(ram.usedBytes), isMonospace = true),
-                        SpecRow("Available RAM", FormatUtils.formatBytesBinary(ram.availableBytes), isMonospace = true),
-                        SpecRow("Low-Memory Threshold", FormatUtils.formatBytesBinary(ram.thresholdBytes), isMonospace = true)
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = if (isAmoled) scheme.surfaceContainer else scheme.secondaryContainer.copy(alpha = 0.44f),
+                border = amoledCardBorder(0.55f)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    ExpressiveHeroBloomBackdrop(
+                        primaryBloomColor = scheme.secondary,
+                        secondaryBloomColor = scheme.primary,
+                        dotColor = scheme.onSurface.copy(alpha = if (isAmoled) 0.08f else 0.09f),
+                        modifier = Modifier.matchParentSize()
                     )
-                }
-                rows.forEachIndexed { idx, row ->
-                    key(row.label) {
-                        SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
+                    Box(modifier = Modifier.padding(14.dp), contentAlignment = Alignment.Center) {
+                        CircularMetricGauge(
+                            progress = ram.usagePercent / 100f,
+                            centerLabel = "${ram.usagePercent}%",
+                            centerSubLabel = "In Use",
+                            accentColor = scheme.secondary,
+                            size = 86.dp
+                        )
                     }
                 }
             }
+            val rows = remember(ram) {
+                listOf(
+                    SpecRow("Total RAM", FormatUtils.formatBytesBinary(ram.totalBytes), isMonospace = true),
+                    SpecRow("Used RAM", FormatUtils.formatBytesBinary(ram.usedBytes), isMonospace = true),
+                    SpecRow("Available RAM", FormatUtils.formatBytesBinary(ram.availableBytes), isMonospace = true),
+                    SpecRow("Low-Memory Threshold", FormatUtils.formatBytesBinary(ram.thresholdBytes), isMonospace = true)
+                )
+            }
+            ExpressiveSpecGroup(
+                rows = rows,
+                onCopy = onCopy,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DisplaySectionCard(
     display: DisplayInfo,
     onCopy: (String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val isAmoled = LocalIsAmoledTheme.current
     DiagnosticCard(modifier = modifier.testTag("hardware_display_card")) {
         SectionHeader(
             title = "Display",
             subtitle = "${display.resolutionPx} · ${FormatUtils.formatRefreshRate(display.refreshRateHz)}",
             icon = AppIcons.Outlined.DisplaySettings,
+            iconShape = BonnetMaterialShapes.Arch.toShape(),
+            iconContainerColor = scheme.primaryContainer,
+            iconTint = scheme.onPrimaryContainer,
             trailing = {
                 StatusPill(
                     text = if (display.hdrSupported) "HDR" else "SDR",
@@ -617,6 +728,50 @@ private fun DisplaySectionCard(
                 )
             }
         )
+        Spacer(modifier = Modifier.height(12.dp))
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = if (isAmoled) scheme.surfaceContainer else scheme.tertiaryContainer.copy(alpha = 0.36f),
+            border = amoledCardBorder(0.55f),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = FormatUtils.formatRefreshRate(display.refreshRateHz),
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = scheme.onSurface
+                    )
+                    Text(
+                        text = "${display.resolutionPx} · ${display.densityDpi} dpi",
+                        style = MonoCaptionStyle,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                MaterialShapeBadge(
+                    polygon = BonnetMaterialShapes.Pill,
+                    containerColor = scheme.tertiaryContainer,
+                    size = 40.dp
+                ) {
+                    Text(
+                        text = if (display.hdrSupported) "HDR" else "SDR",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = scheme.onTertiaryContainer
+                    )
+                }
+            }
+        }
         Spacer(modifier = Modifier.height(10.dp))
 
         val rows = remember(display) {
@@ -678,10 +833,6 @@ private fun DisplaySectionCard(
                 )
             }
         }
-        rows.forEachIndexed { idx, row ->
-            key(row.label) {
-                SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
-            }
-        }
+        ExpressiveSpecGroup(rows = rows, onCopy = onCopy)
     }
 }

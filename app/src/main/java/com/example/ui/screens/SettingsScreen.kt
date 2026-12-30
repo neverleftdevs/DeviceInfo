@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,15 +64,17 @@ import com.example.model.AppSettings
 import com.example.model.CopyMode
 import com.example.model.ThemeMode
 import com.example.model.UpdateChannel
+import com.example.ui.components.BonnetMaterialShapes
 import com.example.ui.components.amoledCardBorder
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.DeviceInfoMotion
+import com.example.ui.theme.LocalIsAmoledTheme
 import com.example.ui.theme.LocalStatusColors
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.util.ExternalLinkOpener
 import com.example.util.InstalledAppVersionReader
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
@@ -242,7 +246,8 @@ fun SettingsScreen(
                                 shape = SettingsGroupShapes.Bottom,
                                 switchTestTag = "dynamic_color_switch",
                                 iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                iconTint = MaterialTheme.colorScheme.onPrimaryContainer
+                                iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                iconBadgeShape = BonnetMaterialShapes.Clover4.toShape()
                             )
                         }
                     }
@@ -274,7 +279,8 @@ fun SettingsScreen(
                                     SettingsIconBadge(
                                         icon = AppIcons.Outlined.ContentCopy,
                                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer
+                                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        shape = BonnetMaterialShapes.Diamond.toShape()
                                     )
                                     Column(
                                         modifier = Modifier.weight(1f),
@@ -364,6 +370,11 @@ fun SettingsScreen(
                         SettingsSectionLabel(text = stringResource(R.string.settings_group_diagnostics))
 
                         val fontScale = LocalDensity.current.fontScale
+                        val isAmoled = LocalIsAmoledTheme.current
+                        val refreshCardBg = if (isAmoled) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+                        val pdfCardBg = if (isAmoled) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
+                        val cloverShape = BonnetMaterialShapes.Clover4.toShape()
+                        val burstShape = BonnetMaterialShapes.SoftBurst.toShape()
                         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                             val stackVertically = maxWidth < 340.dp || fontScale > 1.35f
                             if (stackVertically) {
@@ -377,8 +388,9 @@ fun SettingsScreen(
                                         subtitle = stringResource(R.string.settings_refresh_all_desc),
                                         onClick = onRefreshAll,
                                         testTag = "settings_refresh_all_row",
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        containerColor = refreshCardBg,
                                         contentColor = MaterialTheme.colorScheme.primary,
+                                        iconBadgeShape = cloverShape,
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                     SettingsQuickActionTile(
@@ -391,8 +403,9 @@ fun SettingsScreen(
                                         },
                                         onClick = { if (!isExportingReport) onExportReportPdf() },
                                         testTag = "settings_export_pdf_row",
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        containerColor = pdfCardBg,
                                         contentColor = MaterialTheme.colorScheme.tertiary,
+                                        iconBadgeShape = burstShape,
                                         isBusy = isExportingReport,
                                         modifier = Modifier.fillMaxWidth()
                                     )
@@ -408,8 +421,9 @@ fun SettingsScreen(
                                         subtitle = stringResource(R.string.settings_refresh_all_desc),
                                         onClick = onRefreshAll,
                                         testTag = "settings_refresh_all_row",
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        containerColor = refreshCardBg,
                                         contentColor = MaterialTheme.colorScheme.primary,
+                                        iconBadgeShape = cloverShape,
                                         modifier = Modifier.weight(1f)
                                     )
                                     SettingsQuickActionTile(
@@ -422,8 +436,9 @@ fun SettingsScreen(
                                         },
                                         onClick = { if (!isExportingReport) onExportReportPdf() },
                                         testTag = "settings_export_pdf_row",
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        containerColor = pdfCardBg,
                                         contentColor = MaterialTheme.colorScheme.tertiary,
+                                        iconBadgeShape = burstShape,
                                         isBusy = isExportingReport,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -448,7 +463,8 @@ fun SettingsScreen(
                                 onClick = onOpenUpdates,
                                 testTag = "settings_check_updates_row",
                                 iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                iconTint = MaterialTheme.colorScheme.onPrimaryContainer
+                                iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                iconBadgeShape = BonnetMaterialShapes.Cookie9.toShape()
                             )
 
                             Surface(
@@ -522,7 +538,8 @@ fun SettingsScreen(
                                 shape = SettingsGroupShapes.Middle,
                                 switchTestTag = "auto_check_updates_switch",
                                 iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                iconTint = MaterialTheme.colorScheme.onSecondaryContainer
+                                iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                iconBadgeShape = BonnetMaterialShapes.Diamond.toShape()
                             )
 
                             SettingsGroupedSwitchRow(
@@ -548,6 +565,7 @@ fun SettingsScreen(
                                 } else {
                                     statusColors.onWarningContainer
                                 },
+                                iconBadgeShape = BonnetMaterialShapes.SoftBurst.toShape(),
                                 subtitleColor = if (hasNotificationPermission) {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 } else {
@@ -572,6 +590,7 @@ fun SettingsScreen(
                                 } else {
                                     MaterialTheme.colorScheme.surfaceContainerHigh
                                 },
+                                iconBadgeShape = BonnetMaterialShapes.Arch.toShape(),
                                 iconTint = if (isShizukuConnected) {
                                     statusColors.onPositiveContainer
                                 } else {
@@ -596,7 +615,8 @@ fun SettingsScreen(
                                 onClick = onOpenWelcome,
                                 testTag = "settings_welcome_row",
                                 iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                iconTint = MaterialTheme.colorScheme.onPrimaryContainer
+                                iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                iconBadgeShape = BonnetMaterialShapes.Cookie9.toShape()
                             )
                             SettingsGroupedActionRow(
                                 icon = AppIcons.Outlined.AutoAwesome,
@@ -606,7 +626,8 @@ fun SettingsScreen(
                                 onClick = onOpenChangelog,
                                 testTag = "settings_changelog_row",
                                 iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                iconTint = MaterialTheme.colorScheme.onSecondaryContainer
+                                iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                iconBadgeShape = BonnetMaterialShapes.SoftBurst.toShape()
                             )
                             SettingsGroupedActionRow(
                                 icon = Icons.Outlined.FavoriteBorder,
@@ -616,7 +637,8 @@ fun SettingsScreen(
                                 onClick = onOpenSupport,
                                 testTag = "settings_support_row",
                                 iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                iconTint = MaterialTheme.colorScheme.onTertiaryContainer
+                                iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                iconBadgeShape = BonnetMaterialShapes.Clover4.toShape()
                             )
                             SettingsGroupedActionRow(
                                 icon = Icons.Outlined.Info,
@@ -626,7 +648,8 @@ fun SettingsScreen(
                                 onClick = onOpenAbout,
                                 testTag = "settings_about_row",
                                 iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                iconTint = MaterialTheme.colorScheme.onPrimaryContainer
+                                iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                iconBadgeShape = BonnetMaterialShapes.Diamond.toShape()
                             )
                             SettingsGroupedActionRow(
                                 icon = AppIcons.Outlined.PrivacyTip,
@@ -636,7 +659,8 @@ fun SettingsScreen(
                                 onClick = { showPrivacyDialog = true },
                                 testTag = "settings_privacy_row",
                                 iconContainerColor = statusColors.positiveContainer,
-                                iconTint = statusColors.onPositiveContainer
+                                iconTint = statusColors.onPositiveContainer,
+                                iconBadgeShape = BonnetMaterialShapes.Arch.toShape()
                             )
                         }
                     }

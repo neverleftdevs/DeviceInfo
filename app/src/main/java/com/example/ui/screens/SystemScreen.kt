@@ -10,10 +10,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -23,14 +24,17 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.OverviewCustomizationConfig
 import com.example.model.SystemInfo
+import com.example.ui.components.BonnetMaterialShapes
 import com.example.ui.components.DiagnosticActionCard
 import com.example.ui.components.DraggableVerticalCardSlot
 import com.example.ui.components.ExpandableDiagnosticCard
+import com.example.ui.components.ExpressiveSpecGroup
 import com.example.ui.components.ProvideVerticalReorderState
-import com.example.ui.components.SpecRowItem
 import com.example.ui.components.verticalReorderContainer
 import com.example.ui.theme.AppIcons
+import com.example.ui.theme.LocalIsAmoledTheme
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SystemScreen(
     system: SystemInfo,
@@ -84,6 +88,8 @@ fun SystemScreen(
                 }
             }
             if (key == "apps_analyzer_entry" && onOpenAppsAnalyzer != null) {
+                val scheme = MaterialTheme.colorScheme
+                val isAmoled = LocalIsAmoledTheme.current
                 DraggableVerticalCardSlot(
                     itemKey = "system_apps_analyzer",
                     label = stringResource(R.string.screen_apps_analyzer),
@@ -99,19 +105,30 @@ fun SystemScreen(
                         title = appsTitle,
                         subtitle = "Permissions, revoke toggles, APK certificates & decompiler",
                         icon = AppIcons.Outlined.Apps,
+                        containerColor = if (isAmoled) scheme.surfaceContainerLow else scheme.primaryContainer.copy(alpha = 0.48f),
+                        iconShape = BonnetMaterialShapes.SoftBurst.toShape(),
+                        iconContainerColor = scheme.primaryContainer,
+                        iconTint = scheme.onPrimaryContainer,
                         onClick = onOpenAppsAnalyzer,
                         testTag = "system_apps_analyzer_card",
                         trailing = {
                             Icon(
                                 imageVector = AppIcons.Rounded.ChevronRight,
                                 contentDescription = appsTitle,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = scheme.onSurfaceVariant
                             )
                         }
                     )
                 }
             } else {
                 val category = categoryById[key] ?: return@itemsIndexed
+                val scheme = MaterialTheme.colorScheme
+                val (badgeShape, badgeBg, badgeFg) = when (category.id) {
+                    "os_build" -> Triple(BonnetMaterialShapes.Cookie9.toShape(), scheme.primaryContainer, scheme.onPrimaryContainer)
+                    "device_identity" -> Triple(BonnetMaterialShapes.Clover4.toShape(), scheme.secondaryContainer, scheme.onSecondaryContainer)
+                    "kernel_boot" -> Triple(BonnetMaterialShapes.Sunny.toShape(), scheme.tertiaryContainer, scheme.onTertiaryContainer)
+                    else -> Triple(BonnetMaterialShapes.Arch.toShape(), scheme.secondaryContainer, scheme.onSecondaryContainer)
+                }
                 DraggableVerticalCardSlot(
                     itemKey = "system_${category.id}",
                     label = category.title,
@@ -126,18 +143,17 @@ fun SystemScreen(
                         title = category.title,
                         subtitle = category.subtitle,
                         icon = iconForSystemCategory(category.id),
+                        iconShape = badgeShape,
+                        iconContainerColor = badgeBg,
+                        iconTint = badgeFg,
                         initiallyExpanded = index < 2,
                         testTag = "system_category_${category.id}"
                     ) {
-                        category.items.forEachIndexed { rowIdx, row ->
-                            key(row.label) {
-                                SpecRowItem(
-                                    row = row,
-                                    onCopy = onCopy,
-                                    showDivider = rowIdx < category.items.lastIndex
-                                )
-                            }
-                        }
+                        ExpressiveSpecGroup(
+                            rows = category.items,
+                            onCopy = onCopy,
+                            tileColor = MaterialTheme.colorScheme.surfaceContainer
+                        )
                     }
                 }
             }

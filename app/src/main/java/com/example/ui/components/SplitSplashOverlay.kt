@@ -188,7 +188,14 @@ fun DeviceInfoSplitSplashOverlay(
                     }
                 }
                 .testTag("splash_backdrop")
-        )
+        ) {
+            ExpressiveHeroBloomBackdrop(
+                primaryBloomColor = MaterialTheme.colorScheme.primary,
+                secondaryBloomColor = MaterialTheme.colorScheme.tertiary,
+                dotColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.055f),
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 
         // Centered launcher icon: intact during Phase 1, then pixel-aligned top/bottom halves
         if (!splitActive) {

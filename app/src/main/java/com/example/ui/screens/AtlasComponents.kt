@@ -86,9 +86,14 @@ import com.example.data.atlas.AtlasConfigSnapshot
 import com.example.data.atlas.AtlasConnectionState
 import com.example.data.atlas.AtlasModelOption
 import com.example.model.StatusTone
+import com.example.ui.components.BonnetMaterialShapes
+import com.example.ui.components.ExpressiveHeroBloomBackdrop
+import com.example.ui.components.ExpressiveSectionLabel
+import com.example.ui.components.MaterialShapeBadge
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
 import com.example.ui.theme.AppIcons
+import com.example.ui.theme.ExpressiveGroupShapes
 import com.example.ui.theme.LocalIsAmoledTheme
 import com.example.ui.theme.LocalStatusColors
 import com.example.ui.theme.rememberReducedMotionEnabled
@@ -255,28 +260,43 @@ internal fun AtlasSetupCard(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(30.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = amoledCardBorder(0.75f)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Box(modifier = Modifier.fillMaxWidth()) {
+            ExpressiveHeroBloomBackdrop(
+                primaryBloomColor = MaterialTheme.colorScheme.primary,
+                secondaryBloomColor = MaterialTheme.colorScheme.tertiary,
+                dotColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.065f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(140.dp)
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                AtlasOrbBadge(size = 48.dp, animated = true)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.atlas_setup_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    MaterialShapeBadge(
+                        polygon = BonnetMaterialShapes.Cookie9,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        size = 58.dp
+                    ) {
+                        AtlasOrbBadge(size = 42.dp, animated = true)
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.atlas_setup_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     Text(
                         text = stringResource(R.string.atlas_tagline),
                         style = MaterialTheme.typography.bodySmall,
@@ -318,7 +338,7 @@ internal fun AtlasSetupCard(
                         )
                     }
                 },
-                shape = RoundedCornerShape(16.dp),
+                shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("atlas_setup_key_input")
@@ -327,9 +347,9 @@ internal fun AtlasSetupCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(CircleShape)
                     .clickable(onClick = onOpenAiStudio)
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -347,7 +367,7 @@ internal fun AtlasSetupCard(
                 )
             }
 
-            // Compact model picker pills
+            // Full-pill expressive model picker
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -357,23 +377,15 @@ internal fun AtlasSetupCard(
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(CircleShape)
                             .minimumInteractiveComponentSize()
                             .clickable { onSelectModel(option) },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = CircleShape,
                         color = if (selected) {
                             MaterialTheme.colorScheme.primaryContainer
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainer
-                        },
-                        border = BorderStroke(
-                            width = if (selected) 1.5.dp else 0.75.dp,
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                            }
-                        )
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        }
                     ) {
                         Column(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
@@ -406,7 +418,7 @@ internal fun AtlasSetupCard(
             AnimatedVisibility(visible = !validationFeedback.isNullOrBlank()) {
                 val isOk = validationSucceeded == true
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = if (isOk) statusColors.positiveContainer else statusColors.criticalContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -414,7 +426,7 @@ internal fun AtlasSetupCard(
                         text = validationFeedback.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isOk) statusColors.onPositiveContainer else statusColors.onCriticalContainer,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                     )
                 }
             }
@@ -422,10 +434,10 @@ internal fun AtlasSetupCard(
             Button(
                 onClick = { onSaveKey(apiKeyInput) },
                 enabled = apiKeyInput.isNotBlank() && !isValidating,
-                shape = RoundedCornerShape(16.dp),
+                shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .height(52.dp)
                     .testTag("atlas_save_key_button")
             ) {
                 if (isValidating) {
@@ -454,6 +466,7 @@ internal fun AtlasSetupCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
             }
         }
     }
@@ -604,7 +617,7 @@ fun AtlasConfigBottomSheet(
                         )
                     }
                 },
-                shape = RoundedCornerShape(16.dp),
+                shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("atlas_sheet_key_input")
@@ -620,8 +633,10 @@ fun AtlasConfigBottomSheet(
                         newKeyInput = ""
                     },
                     enabled = newKeyInput.isNotBlank() && !isValidating,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(1f)
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
                 ) {
                     if (isValidating) {
                         CircularProgressIndicator(
@@ -638,7 +653,8 @@ fun AtlasConfigBottomSheet(
                     OutlinedButton(
                         onClick = onTestSavedKey,
                         enabled = !isValidating,
-                        shape = RoundedCornerShape(14.dp)
+                        shape = CircleShape,
+                        modifier = Modifier.height(48.dp)
                     ) {
                         Text(stringResource(R.string.atlas_verify_key), maxLines = 1)
                     }
@@ -694,41 +710,28 @@ fun AtlasConfigBottomSheet(
                 }
             }
 
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+            ExpressiveSectionLabel(text = stringResource(R.string.atlas_model_label))
 
-            Text(
-                text = stringResource(R.string.atlas_model_label),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AtlasModelOption.entries.forEach { option ->
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                AtlasModelOption.entries.forEachIndexed { idx, option ->
                     val selected = option == config.selectedModel
+                    val tileShape = ExpressiveGroupShapes.forIndex(idx, AtlasModelOption.entries.size)
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(tileShape)
                             .clickable { onSelectModel(option) },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = tileShape,
                         color = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                            MaterialTheme.colorScheme.primaryContainer
                         } else {
                             MaterialTheme.colorScheme.surfaceContainer
-                        },
-                        border = BorderStroke(
-                            width = if (selected) 1.5.dp else 0.75.dp,
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                            }
-                        )
+                        }
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -740,24 +743,33 @@ fun AtlasConfigBottomSheet(
                                     Text(
                                         text = option.displayName,
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                                     )
                                     Surface(
                                         shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.surfaceContainerHighest
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerHighest
+                                        }
                                     ) {
                                         Text(
                                             text = option.badge,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                         )
                                     }
                                 }
                                 Text(
                                     text = option.description,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
                                 )
                             }
                             if (selected) {
@@ -765,7 +777,7 @@ fun AtlasConfigBottomSheet(
                                     imageVector = Icons.Rounded.CheckCircle,
                                     contentDescription = "Selected",
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                         }
@@ -773,51 +785,69 @@ fun AtlasConfigBottomSheet(
                 }
             }
 
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+            ExpressiveSectionLabel(text = "Privacy & Context")
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(
-                        text = stringResource(R.string.atlas_context_toggle_title),
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Text(
-                        text = stringResource(R.string.atlas_context_toggle_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Surface(
+                    shape = ExpressiveGroupShapes.Top,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = stringResource(R.string.atlas_context_toggle_title),
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = stringResource(R.string.atlas_context_toggle_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = config.includeDeviceContext,
+                            onCheckedChange = onToggleDeviceContext
+                        )
+                    }
                 }
-                Switch(
-                    checked = config.includeDeviceContext,
-                    onCheckedChange = onToggleDeviceContext
-                )
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(
-                        text = stringResource(R.string.atlas_access_toggle_title),
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Text(
-                        text = stringResource(R.string.atlas_access_toggle_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Surface(
+                    shape = ExpressiveGroupShapes.Bottom,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = stringResource(R.string.atlas_access_toggle_title),
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = stringResource(R.string.atlas_access_toggle_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = config.includeAccessStatus,
+                            onCheckedChange = onToggleAccessStatus,
+                            enabled = config.includeDeviceContext
+                        )
+                    }
                 }
-                Switch(
-                    checked = config.includeAccessStatus,
-                    onCheckedChange = onToggleAccessStatus,
-                    enabled = config.includeDeviceContext
-                )
             }
 
             Text(

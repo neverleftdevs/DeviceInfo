@@ -6,14 +6,14 @@ plugins {
 
 android {
   namespace = "com.example"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  compileSdk { version = release(37) }
 
   defaultConfig {
     applicationId = "dev.neverleft.deviceinfo"
     minSdk = 24
     targetSdk = 36
-    versionCode = 8
-    versionName = "1.2.4"
+    versionCode = 10
+    versionName = "1.2.6"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

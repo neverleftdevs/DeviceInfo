@@ -42,7 +42,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -60,6 +64,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -72,12 +77,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -90,26 +97,37 @@ import com.example.model.AppDetailedInspection
 import com.example.model.AppFilterMode
 import com.example.model.AppPermissionEntry
 import com.example.model.AppSigningCertificateInfo
+import com.example.model.CopyMode
 import com.example.model.InstalledAppSummary
 import com.example.model.PermissionProtectionCategory
 import com.example.model.SpecRow
 import com.example.model.StatusTone
-import com.example.model.CopyMode
+import com.example.ui.components.BonnetMaterialShapes
 import com.example.ui.components.DiagnosticCard
+import com.example.ui.components.ExpressiveHeroBloomBackdrop
+import com.example.ui.components.ExpressiveSpecGroup
+import com.example.ui.components.ExpressiveWavyLinearProgress
 import com.example.ui.components.LocalCopyMode
+import com.example.ui.components.MaterialShapeBadge
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.SectionHeader
-import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
+import com.example.ui.theme.AppIcons
+import com.example.ui.theme.DeviceInfoMotion
+import com.example.ui.theme.ExpressiveGroupShapes
 import com.example.ui.theme.MonoCaptionStyle
+import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.FormatUtils
 import com.example.viewmodel.AppAnalyzerViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.example.ui.theme.AppIcons
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.foundation.layout.heightIn
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppAnalyzerScreen(
     viewModel: AppAnalyzerViewModel,
@@ -331,6 +349,7 @@ fun AppAnalyzerScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -391,7 +410,8 @@ fun AppAnalyzerScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             )
         }
@@ -486,17 +506,53 @@ fun AppAnalyzerScreen(
             } else {
                 when (val state = listState) {
                     AppAnalyzerListUiState.Loading -> {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                CircularProgressIndicator()
-                                Text(
-                                    text = "Scanning installed apps & permissions...",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            DiagnosticCard {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                                ) {
+                                    MaterialShapeBadge(
+                                        polygon = BonnetMaterialShapes.Cookie9,
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        size = 76.dp
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(30.dp),
+                                            strokeWidth = 3.dp,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                    Text(
+                                        text = "Scanning installed apps",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Reading package metadata, signatures & permissions...",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    ExpressiveWavyLinearProgress(
+                                        progress = 0.62f,
+                                        accentColor = MaterialTheme.colorScheme.primary,
+                                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        strokeWidth = 5.dp,
+                                        amplitude = 3.dp,
+                                        wavelength = 24.dp,
+                                        animateWave = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
                             }
                         }
                     }
@@ -508,17 +564,48 @@ fun AppAnalyzerScreen(
                                 .padding(24.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Text(
-                                    text = state.message,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                                Button(onClick = { viewModel.refreshApps() }) {
-                                    Text("Retry")
+                            DiagnosticCard {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    MaterialShapeBadge(
+                                        polygon = BonnetMaterialShapes.SoftBurst,
+                                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                                        size = 72.dp
+                                    ) {
+                                        Icon(
+                                            imageVector = AppIcons.Outlined.ErrorOutline,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                                            modifier = Modifier.size(32.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = "Could not load apps",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = state.message,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Button(
+                                        onClick = { viewModel.refreshApps() },
+                                        shape = CircleShape,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Retry")
+                                    }
                                 }
                             }
                         }
@@ -636,7 +723,7 @@ private fun AppAnalyzerListContent(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = CircleShape,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("apps_search_input")
@@ -659,22 +746,35 @@ private fun AppAnalyzerListContent(
                                 selected = filterMode == mode,
                                 onClick = { onFilterModeChange(mode) },
                                 label = { Text(mode.label, maxLines = 1) },
+                                shape = CircleShape,
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                ),
                                 modifier = Modifier.testTag("apps_filter_${mode.name.lowercase()}")
                             )
                         }
                     }
-                    Text(
-                        text = "${filteredApps.size} apps",
-                        style = MonoCaptionStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Text(
+                            text = "${filteredApps.size} apps",
+                            style = MonoCaptionStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
                 }
 
                 OutlinedButton(
                     onClick = onPickExternalApk,
+                    shape = CircleShape,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .testTag("apps_pick_external_apk_cta")
                 ) {
                     Icon(AppIcons.Outlined.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -684,36 +784,80 @@ private fun AppAnalyzerListContent(
             }
         }
 
-        items(
-            items = filteredApps,
-            key = { it.packageName },
-            contentType = { "app_row" }
-        ) { app ->
-            InstalledAppRowCard(
-                app = app,
-                onClick = { onAppClick(app) }
-            )
+        if (filteredApps.isEmpty()) {
+            item(key = "empty_apps_state", contentType = "empty_state") {
+                DiagnosticCard {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        MaterialShapeBadge(
+                            polygon = BonnetMaterialShapes.Clover4,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            size = 64.dp
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        Text(
+                            text = if (searchQuery.isNotBlank()) "No matching apps" else "No apps found",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (searchQuery.isNotBlank()) {
+                                "Try another name, package prefix, or switch filters above."
+                            } else {
+                                "Connect Shizuku for full package inventory or inspect an external .apk file."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        } else {
+            itemsIndexed(
+                items = filteredApps,
+                key = { _, it -> it.packageName },
+                contentType = { _, _ -> "app_row" }
+            ) { idx, app ->
+                InstalledAppRowCard(
+                    app = app,
+                    shape = ExpressiveGroupShapes.forIndex(idx, filteredApps.size),
+                    onClick = { onAppClick(app) }
+                )
+            }
         }
 
-        item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }
+        item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(16.dp)) }
     }
 }
 
 @Composable
 private fun InstalledAppRowCard(
     app: InstalledAppSummary,
+    shape: Shape = RoundedCornerShape(22.dp),
     onClick: () -> Unit
 ) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(shape)
             .minimumInteractiveComponentSize()
             .clickable(onClick = onClick)
             .testTag("app_item_${app.packageName}"),
-        shape = RoundedCornerShape(18.dp),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = amoledCardBorder()
+        border = amoledCardBorder(0.65f)
     ) {
         Row(
             modifier = Modifier
@@ -780,6 +924,7 @@ private fun InstalledAppRowCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AppDetailInspectionView(
     detail: AppDetailedInspection,
@@ -795,7 +940,9 @@ private fun AppDetailInspectionView(
     onDeleteApp: () -> Unit,
     onCopy: (String, String) -> Unit
 ) {
+    val reducedMotion = rememberReducedMotionEnabled()
     var runtimeOnlyFilter by rememberSaveable { mutableStateOf(false) }
+    var certsExpanded by rememberSaveable(detail.summary.packageName) { mutableStateOf(true) }
 
     val displayedPermissions = remember(detail.permissions, runtimeOnlyFilter) {
         if (runtimeOnlyFilter) {
@@ -812,160 +959,186 @@ private fun AppDetailInspectionView(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Summary + Quick Actions Card
+        // Summary + Quick Actions Hero Card
         item(key = "summary_actions", contentType = "summary") {
-            DiagnosticCard(modifier = Modifier.testTag("app_detail_summary_card")) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (!detail.isExternalApk) {
-                        AppPackageIcon(
-                            packageName = detail.summary.packageName,
-                            contentDescription = "${detail.summary.appName} icon",
-                            modifier = Modifier.size(54.dp)
-                        )
-                    } else {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(54.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = AppIcons.Outlined.Android,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = detail.summary.appName,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = detail.summary.packageName,
-                            style = MonoCaptionStyle,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        @OptIn(ExperimentalLayoutApi::class)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            StatusPill(
-                                text = if (detail.isExternalApk) {
-                                    "External APK"
-                                } else if (detail.summary.isSystemApp) {
-                                    "System App"
-                                } else {
-                                    "User App"
-                                },
-                                tone = if (detail.summary.isSystemApp) StatusTone.WARNING else StatusTone.INFO
-                            )
-                            StatusPill(
-                                text = "SDK ${detail.summary.minSdk}–${detail.summary.targetSdk}",
-                                tone = StatusTone.NEUTRAL
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-                FilledTonalButton(
-                    onClick = onDecompileApk,
-                    enabled = !isDecompilingApk && (detail.isExternalApk || !detail.summary.sourceApkPath.isNullOrBlank()),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("app_detail_decompile_button")
-                ) {
-                    Icon(AppIcons.Outlined.Code, null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (isDecompilingApk) "Decompiling APK..." else "Decompile APK (DEX, Manifest & Resources)")
-                }
-
-                if (!detail.isExternalApk) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilledTonalButton(
-                            onClick = onOpenAppInfo,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("app_detail_open_info_button")
-                        ) {
-                            Icon(Icons.Outlined.Info, null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("App Info", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        FilledTonalButton(
-                            onClick = onExtractApk,
-                            enabled = !isExtractingApk && !detail.summary.sourceApkPath.isNullOrBlank(),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("app_detail_extract_apk_button")
-                        ) {
-                            Icon(AppIcons.Outlined.Download, null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                if (isExtractingApk) "Saving..." else "Extract APK",
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = onDeleteApp,
-                        enabled = !isSelfPackage,
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        ),
+            Surface(
+                shape = RoundedCornerShape(30.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = amoledCardBorder(0.75f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("app_detail_summary_card")
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    ExpressiveHeroBloomBackdrop(
+                        primaryBloomColor = MaterialTheme.colorScheme.primary,
+                        secondaryBloomColor = MaterialTheme.colorScheme.secondary,
+                        dotColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("app_detail_delete_button")
+                            .height(150.dp)
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp)
                     ) {
-                        Icon(AppIcons.Outlined.DeleteOutline, null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (isSelfPackage) "Cannot Uninstall Bonnet" else "Uninstall / Delete App")
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                val metaRows = remember(detail) {
-                    buildList {
-                        add(SpecRow("Package Name", detail.summary.packageName, isMonospace = true))
-                        add(SpecRow("Version", "${detail.summary.versionName} (${detail.summary.versionCode})", isMonospace = true))
-                        if (detail.summary.apkSizeBytes > 0L) {
-                            add(SpecRow("APK Size", FormatUtils.formatBytesBinary(detail.summary.apkSizeBytes), isMonospace = true))
-                        }
-                        detail.installerPackage?.let { installer ->
-                            add(SpecRow("Installer", installer, isMonospace = true))
-                        }
-                        if (detail.splitApkCount > 0) {
-                            add(SpecRow("Split APKs", "${detail.splitApkCount} split config APKs"))
-                        }
-                        detail.summary.sourceApkPath?.let { path ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             if (!detail.isExternalApk) {
-                                add(SpecRow("APK Path", path, isMonospace = true))
+                                AppPackageIcon(
+                                    packageName = detail.summary.packageName,
+                                    contentDescription = "${detail.summary.appName} icon",
+                                    modifier = Modifier.size(58.dp)
+                                )
+                            } else {
+                                MaterialShapeBadge(
+                                    polygon = BonnetMaterialShapes.Cookie9,
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    size = 58.dp,
+                                    rotationDegrees = 14f
+                                ) {
+                                    Icon(
+                                        imageVector = AppIcons.Outlined.Android,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = detail.summary.appName,
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = detail.summary.packageName,
+                                    style = MonoCaptionStyle,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                @OptIn(ExperimentalLayoutApi::class)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    StatusPill(
+                                        text = if (detail.isExternalApk) {
+                                            "External APK"
+                                        } else if (detail.summary.isSystemApp) {
+                                            "System App"
+                                        } else {
+                                            "User App"
+                                        },
+                                        tone = if (detail.summary.isSystemApp) StatusTone.WARNING else StatusTone.INFO
+                                    )
+                                    StatusPill(
+                                        text = "SDK ${detail.summary.minSdk}–${detail.summary.targetSdk}",
+                                        tone = StatusTone.NEUTRAL
+                                    )
+                                }
                             }
                         }
-                        detail.apkSha256?.let { sha ->
-                            add(SpecRow("APK SHA-256", sha, isMonospace = true, tone = StatusTone.INFO))
+
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Button(
+                            onClick = onDecompileApk,
+                            enabled = !isDecompilingApk && (detail.isExternalApk || !detail.summary.sourceApkPath.isNullOrBlank()),
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("app_detail_decompile_button")
+                        ) {
+                            Icon(AppIcons.Outlined.Code, null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(if (isDecompilingApk) "Decompiling APK..." else "Decompile APK (DEX, Manifest & Resources)")
                         }
-                    }
-                }
-                metaRows.forEachIndexed { idx, row ->
-                    key(row.label) {
-                        SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < metaRows.lastIndex)
+
+                        if (!detail.isExternalApk) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilledTonalButton(
+                                    onClick = onOpenAppInfo,
+                                    shape = CircleShape,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("app_detail_open_info_button")
+                                ) {
+                                    Icon(Icons.Outlined.Info, null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("App Info", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                FilledTonalButton(
+                                    onClick = onExtractApk,
+                                    enabled = !isExtractingApk && !detail.summary.sourceApkPath.isNullOrBlank(),
+                                    shape = CircleShape,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("app_detail_extract_apk_button")
+                                ) {
+                                    Icon(AppIcons.Outlined.Download, null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        if (isExtractingApk) "Saving..." else "Extract APK",
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = onDeleteApp,
+                                enabled = !isSelfPackage,
+                                shape = CircleShape,
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("app_detail_delete_button")
+                            ) {
+                                Icon(AppIcons.Outlined.DeleteOutline, null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(if (isSelfPackage) "Cannot Uninstall Bonnet" else "Uninstall / Delete App")
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+                        val metaRows = remember(detail) {
+                            buildList {
+                                add(SpecRow("Package Name", detail.summary.packageName, isMonospace = true))
+                                add(SpecRow("Version", "${detail.summary.versionName} (${detail.summary.versionCode})", isMonospace = true))
+                                if (detail.summary.apkSizeBytes > 0L) {
+                                    add(SpecRow("APK Size", FormatUtils.formatBytesBinary(detail.summary.apkSizeBytes), isMonospace = true))
+                                }
+                                detail.installerPackage?.let { installer ->
+                                    add(SpecRow("Installer", installer, isMonospace = true))
+                                }
+                                if (detail.splitApkCount > 0) {
+                                    add(SpecRow("Split APKs", "${detail.splitApkCount} split config APKs"))
+                                }
+                                detail.summary.sourceApkPath?.let { path ->
+                                    if (!detail.isExternalApk) {
+                                        add(SpecRow("APK Path", path, isMonospace = true))
+                                    }
+                                }
+                                detail.apkSha256?.let { sha ->
+                                    add(SpecRow("APK SHA-256", sha, isMonospace = true, tone = StatusTone.INFO))
+                                }
+                            }
+                        }
+                        ExpressiveSpecGroup(rows = metaRows, onCopy = onCopy)
                     }
                 }
             }
@@ -973,45 +1146,96 @@ private fun AppDetailInspectionView(
 
         // Signing Certificates Card
         item(key = "certificates", contentType = "certificates") {
+            val chevronRotation by animateFloatAsState(
+                targetValue = if (certsExpanded) 180f else 0f,
+                animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
+                label = "cert_expand_chevron"
+            )
             DiagnosticCard(modifier = Modifier.testTag("app_detail_certificates_card")) {
-                SectionHeader(
-                    title = "APK Signing Certificates",
-                    subtitle = when {
-                        detail.certificates.isEmpty() -> "No readable signing certificate"
-                        detail.hasMultipleSigners -> "${detail.certificates.size} active signers"
-                        detail.hasSigningHistory -> "Rotated signing history (${detail.certificates.size})"
-                        else -> "Single X.509 signing certificate"
-                    },
-                    icon = AppIcons.Outlined.VerifiedUser,
-                    trailing = {
-                        StatusPill(
-                            text = if (detail.certificates.isNotEmpty()) "Signed" else "Unsigned",
-                            tone = if (detail.certificates.isNotEmpty()) StatusTone.POSITIVE else StatusTone.WARNING
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .minimumInteractiveComponentSize()
+                        .clickable { certsExpanded = !certsExpanded },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    MaterialShapeBadge(
+                        polygon = BonnetMaterialShapes.Clover4,
+                        containerColor = if (detail.certificates.isNotEmpty()) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.tertiaryContainer
+                        },
+                        size = 44.dp,
+                        rotationDegrees = 18f
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Outlined.VerifiedUser,
+                            contentDescription = null,
+                            tint = if (detail.certificates.isNotEmpty()) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onTertiaryContainer
+                            },
+                            modifier = Modifier.size(22.dp)
                         )
                     }
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                if (detail.certificates.isEmpty()) {
-                    Text(
-                        text = "No X.509 signing certificate could be read from this package.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "APK Signing Certificates",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = when {
+                                detail.certificates.isEmpty() -> "No readable signing certificate"
+                                detail.hasMultipleSigners -> "${detail.certificates.size} active signers"
+                                detail.hasSigningHistory -> "Rotated signing history (${detail.certificates.size})"
+                                else -> "Single X.509 signing certificate"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    StatusPill(
+                        text = if (detail.certificates.isNotEmpty()) "Signed" else "Unsigned",
+                        tone = if (detail.certificates.isNotEmpty()) StatusTone.POSITIVE else StatusTone.WARNING
                     )
-                } else {
-                    detail.certificates.forEachIndexed { index, cert ->
-                        key("${cert.sha256Fingerprint}_$index") {
-                            CertificateBlock(
-                                index = index,
-                                cert = cert,
-                                onCopy = onCopy
+                    Icon(
+                        imageVector = AppIcons.Rounded.ExpandMore,
+                        contentDescription = if (certsExpanded) "Collapse certificates" else "Expand certificates",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .rotate(chevronRotation)
+                    )
+                }
+                AnimatedVisibility(
+                    visible = certsExpanded,
+                    enter = DeviceInfoMotion.expandEnter(reducedMotion),
+                    exit = DeviceInfoMotion.expandExit(reducedMotion)
+                ) {
+                    Column {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        if (detail.certificates.isEmpty()) {
+                            Text(
+                                text = "No X.509 signing certificate could be read from this package.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            if (index < detail.certificates.lastIndex) {
-                                Spacer(modifier = Modifier.height(12.dp))
-                                HorizontalDivider(
-                                    thickness = 0.5.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                                )
-                                Spacer(modifier = Modifier.height(12.dp))
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                detail.certificates.forEachIndexed { index, cert ->
+                                    key("${cert.sha256Fingerprint}_$index") {
+                                        CertificateBlock(
+                                            index = index,
+                                            cert = cert,
+                                            onCopy = onCopy
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1025,7 +1249,10 @@ private fun AppDetailInspectionView(
                 SectionHeader(
                     title = "Permissions Used",
                     subtitle = "${detail.summary.grantedPermissionsCount} granted of ${detail.summary.totalPermissionsCount} requested",
-                    icon = AppIcons.Outlined.Security
+                    icon = AppIcons.Outlined.Security,
+                    iconShape = BonnetMaterialShapes.Arch.toShape(),
+                    iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    iconTint = MaterialTheme.colorScheme.onTertiaryContainer
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(
@@ -1036,12 +1263,22 @@ private fun AppDetailInspectionView(
                         selected = !runtimeOnlyFilter,
                         onClick = { runtimeOnlyFilter = false },
                         label = { Text("All (${detail.permissions.size})") },
+                        shape = CircleShape,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
                         modifier = Modifier.testTag("perm_filter_all")
                     )
                     FilterChip(
                         selected = runtimeOnlyFilter,
                         onClick = { runtimeOnlyFilter = true },
                         label = { Text("Runtime (${detail.summary.runtimePermissionsCount})") },
+                        shape = CircleShape,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
                         modifier = Modifier.testTag("perm_filter_runtime")
                     )
                 }
@@ -1070,9 +1307,9 @@ private fun AppDetailInspectionView(
                 items = displayedPermissions,
                 key = { idx, perm -> "${perm.name}_$idx" },
                 contentType = { _, _ -> "permission_row" }
-            ) { _, perm ->
+            ) { idx, perm ->
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = ExpressiveGroupShapes.forIndex(idx, displayedPermissions.size),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     border = amoledCardBorder(0.6f),
                     modifier = Modifier.fillMaxWidth()
@@ -1088,7 +1325,7 @@ private fun AppDetailInspectionView(
             }
         }
 
-        item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(14.dp)) }
+        item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(16.dp)) }
     }
 }
 
@@ -1133,13 +1370,9 @@ private fun CertificateBlock(
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
         }
-        rows.forEachIndexed { rIdx, row ->
-            key(row.label) {
-                SpecRowItem(row = row, onCopy = onCopy, showDivider = rIdx < rows.lastIndex)
-            }
-        }
+        ExpressiveSpecGroup(rows = rows, onCopy = onCopy)
     }
 }
 

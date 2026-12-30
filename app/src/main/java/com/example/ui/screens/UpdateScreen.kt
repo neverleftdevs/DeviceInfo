@@ -3,7 +3,9 @@ package com.example.ui.screens
 import android.content.Intent
 import androidx.core.net.toUri
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,10 +18,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -28,21 +32,19 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -53,11 +55,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.clickable
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -70,20 +80,24 @@ import com.example.model.SpecRow
 import com.example.model.StatusTone
 import com.example.model.UpdateChannel
 import com.example.model.UpdateUiState
+import com.example.ui.components.BonnetMaterialShapes
 import com.example.ui.components.DiagnosticCard
+import com.example.ui.components.ExpressiveHeroBloomBackdrop
+import com.example.ui.components.ExpressiveSpecGroup
+import com.example.ui.components.ExpressiveWavyLinearProgress
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.SectionHeader
-import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.DeviceInfoMotion
+import com.example.ui.theme.LocalIsAmoledTheme
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.FormatUtils
 import java.io.File
-import com.example.ui.theme.AppIcons
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun UpdateScreen(
     uiState: UpdateUiState,
@@ -148,6 +162,7 @@ fun UpdateScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -193,7 +208,8 @@ fun UpdateScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             )
         }
@@ -203,62 +219,118 @@ fun UpdateScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .testTag("updates_screen_list"),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Current Installed Version Card
             item(key = "installed_version", contentType = "update_card") {
-                DiagnosticCard {
-                    SectionHeader(
-                        title = "Installed Version",
-                        subtitle = stringResource(R.string.update_source_label),
-                        icon = AppIcons.Outlined.SystemUpdate
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    SpecRowItem(
-                        row = SpecRow("Version Name", "v${BuildConfig.VERSION_NAME}", isMonospace = true),
-                        showDivider = true
-                    )
-                    SpecRowItem(
-                        row = SpecRow("Version Code", BuildConfig.VERSION_CODE.toString(), isMonospace = true),
-                        showDivider = true
-                    )
-                    SpecRowItem(
-                        row = SpecRow(
-                            label = "Release Channel",
-                            value = if (updateChannel == UpdateChannel.PRERELEASE) {
-                                "Pre-release & Stable"
-                            } else {
-                                "Stable releases only"
-                            }
-                        ),
-                        showDivider = onSelectUpdateChannel != null
-                    )
-                    if (onSelectUpdateChannel != null) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        val stableLabel = stringResource(R.string.settings_update_channel_stable)
-                        val prereleaseLabel = stringResource(R.string.settings_update_channel_prerelease)
-                        val channelOptions = remember(stableLabel, prereleaseLabel) {
-                            listOf(
-                                UpdateChannel.STABLE to stableLabel,
-                                UpdateChannel.PRERELEASE to prereleaseLabel
+                val scheme = MaterialTheme.colorScheme
+                val isAmoled = LocalIsAmoledTheme.current
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = scheme.surfaceContainerLow,
+                    border = amoledCardBorder(0.72f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        ExpressiveHeroBloomBackdrop(
+                            primaryBloomColor = scheme.primary,
+                            secondaryBloomColor = scheme.tertiary,
+                            dotColor = scheme.onSurface.copy(alpha = if (isAmoled) 0.08f else 0.09f),
+                            modifier = Modifier.matchParentSize()
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                        ) {
+                            SectionHeader(
+                                title = "Installed Version",
+                                subtitle = stringResource(R.string.update_source_label),
+                                icon = AppIcons.Outlined.SystemUpdate,
+                                iconShape = BonnetMaterialShapes.Cookie9.toShape(),
+                                iconContainerColor = scheme.primaryContainer,
+                                iconTint = scheme.onPrimaryContainer
                             )
-                        }
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            channelOptions.forEachIndexed { idx, (channel, label) ->
-                                SegmentedButton(
-                                    selected = updateChannel == channel,
-                                    onClick = { onSelectUpdateChannel(channel) },
-                                    shape = SegmentedButtonDefaults.itemShape(idx, channelOptions.size),
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("updates_channel_option_${channel.name.lowercase()}")
-                                ) {
-                                    Text(
-                                        text = label,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                            Spacer(modifier = Modifier.height(8.dp))
+                            val versionRows = remember(updateChannel) {
+                                listOf(
+                                    SpecRow("Version Name", "v${BuildConfig.VERSION_NAME}", isMonospace = true),
+                                    SpecRow("Version Code", BuildConfig.VERSION_CODE.toString(), isMonospace = true),
+                                    SpecRow(
+                                        label = "Release Channel",
+                                        value = if (updateChannel == UpdateChannel.PRERELEASE) {
+                                            "Pre-release & Stable"
+                                        } else {
+                                            "Stable releases only"
+                                        }
                                     )
+                                )
+                            }
+                            ExpressiveSpecGroup(
+                                rows = versionRows,
+                                tileColor = scheme.surfaceContainerLowest.copy(alpha = if (isAmoled) 0.85f else 0.72f)
+                            )
+                            if (onSelectUpdateChannel != null) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                val stableLabel = stringResource(R.string.settings_update_channel_stable)
+                                val prereleaseLabel = stringResource(R.string.settings_update_channel_prerelease)
+                                val channelOptions = remember(stableLabel, prereleaseLabel) {
+                                    listOf(
+                                        UpdateChannel.STABLE to stableLabel,
+                                        UpdateChannel.PRERELEASE to prereleaseLabel
+                                    )
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = scheme.surfaceContainerHigh,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        channelOptions.forEach { (channel, label) ->
+                                            val isSelected = updateChannel == channel
+                                            val channelCorner by animateDpAsState(
+                                                targetValue = if (isSelected) 24.dp else 12.dp,
+                                                animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
+                                                label = "update_channel_corner"
+                                            )
+                                            val channelShape = RoundedCornerShape(channelCorner)
+                                            Surface(
+                                                shape = channelShape,
+                                                color = if (isSelected) scheme.primaryContainer else Color.Transparent,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp)
+                                                    .clip(channelShape)
+                                                    .minimumInteractiveComponentSize()
+                                                    .clickable(role = Role.Tab) { onSelectUpdateChannel(channel) }
+                                                    .semantics {
+                                                        selected = isSelected
+                                                        role = Role.Tab
+                                                    }
+                                                    .testTag("updates_channel_option_${channel.name.lowercase()}")
+                                            ) {
+                                                Box(
+                                                    contentAlignment = Alignment.Center,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                                ) {
+                                                    Text(
+                                                        text = label,
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                        color = if (isSelected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -316,13 +388,35 @@ fun UpdateScreen(
                     }
 
                     is UpdateUiState.UpToDate -> {
-                        DiagnosticCard {
-                            SectionHeader(
-                                title = "Up to Date",
-                                subtitle = "Installed v${currentState.currentVersion}",
-                                icon = Icons.Outlined.CheckCircle,
-                                trailing = { StatusPill("Latest", StatusTone.POSITIVE) }
-                            )
+                        val scheme = MaterialTheme.colorScheme
+                        val isAmoled = LocalIsAmoledTheme.current
+                        Surface(
+                            shape = RoundedCornerShape(28.dp),
+                            color = scheme.surfaceContainerLow,
+                            border = amoledCardBorder(0.72f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                ExpressiveHeroBloomBackdrop(
+                                    primaryBloomColor = scheme.secondary,
+                                    secondaryBloomColor = scheme.primary,
+                                    dotColor = scheme.onSurface.copy(alpha = if (isAmoled) 0.07f else 0.08f),
+                                    modifier = Modifier.matchParentSize()
+                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(18.dp)
+                                ) {
+                                    SectionHeader(
+                                        title = "Up to Date",
+                                        subtitle = "Installed v${currentState.currentVersion}",
+                                        icon = Icons.Outlined.CheckCircle,
+                                        iconShape = BonnetMaterialShapes.Clover4.toShape(),
+                                        iconContainerColor = scheme.secondaryContainer,
+                                        iconTint = scheme.onSecondaryContainer,
+                                        trailing = { StatusPill("Latest", StatusTone.POSITIVE) }
+                                    )
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
                                 text = if (currentState.latestRelease != null) {
@@ -342,8 +436,10 @@ fun UpdateScreen(
                             ) {
                                 FilledTonalButton(
                                     onClick = onCheckForUpdates,
+                                    shape = CircleShape,
                                     modifier = Modifier
                                         .weight(1f)
+                                        .heightIn(min = 48.dp)
                                         .testTag("updates_check_again_button")
                                 ) {
                                     Text("Check Again")
@@ -352,13 +448,17 @@ fun UpdateScreen(
                                     onClick = {
                                         openUrl(currentState.latestRelease?.htmlUrl ?: UpdateRepository.GITHUB_RELEASES_URL)
                                     },
+                                    shape = CircleShape,
                                     modifier = Modifier
                                         .weight(1f)
+                                        .heightIn(min = 48.dp)
                                         .testTag("updates_view_github_button")
                                 ) {
                                     Icon(AppIcons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("GitHub")
+                                }
+                            }
                                 }
                             }
                         }
@@ -381,8 +481,10 @@ fun UpdateScreen(
                             } else {
                                 Button(
                                     onClick = { onDownloadAndVerify(release) },
+                                    shape = CircleShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
                                         .testTag("updates_download_button")
                                 ) {
                                     Icon(AppIcons.Outlined.Download, null, modifier = Modifier.size(18.dp))
@@ -401,8 +503,10 @@ fun UpdateScreen(
 
                             OutlinedButton(
                                 onClick = { openUrl(release.htmlUrl) },
+                                shape = CircleShape,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
                                     .testTag("updates_view_release_button")
                             ) {
                                 Icon(AppIcons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
@@ -413,6 +517,7 @@ fun UpdateScreen(
                     }
 
                     is UpdateUiState.Downloading -> {
+                        val scheme = MaterialTheme.colorScheme
                         val animatedProgress by animateFloatAsState(
                             targetValue = currentState.progress.coerceIn(0f, 1f),
                             animationSpec = if (reducedMotion) {
@@ -426,27 +531,45 @@ fun UpdateScreen(
                             SectionHeader(
                                 title = "Downloading v${currentState.release.versionName}",
                                 subtitle = currentState.release.apkFileName ?: "Release APK",
-                                icon = AppIcons.Outlined.Download
+                                icon = AppIcons.Outlined.Download,
+                                iconShape = BonnetMaterialShapes.SoftBurst.toShape(),
+                                iconContainerColor = scheme.primaryContainer,
+                                iconTint = scheme.onPrimaryContainer
                             )
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
                             if (currentState.totalBytes > 0L) {
-                                LinearProgressIndicator(
-                                    progress = { animatedProgress },
+                                ExpressiveWavyLinearProgress(
+                                    progress = animatedProgress,
+                                    accentColor = scheme.primary,
+                                    trackColor = scheme.surfaceContainerHighest,
+                                    strokeWidth = 6.dp,
+                                    amplitude = 3.5.dp,
+                                    wavelength = 26.dp,
+                                    animateWave = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = "${FormatUtils.formatBytesBinary(currentState.downloadedBytes)} / ${FormatUtils.formatBytesBinary(currentState.totalBytes)} (${(currentState.progress * 100).toInt()}%)",
                                     style = MonoCaptionStyle,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = scheme.onSurfaceVariant
                                 )
                             } else {
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                ExpressiveWavyLinearProgress(
+                                    progress = 0.52f,
+                                    accentColor = scheme.primary,
+                                    trackColor = scheme.surfaceContainerHighest,
+                                    strokeWidth = 6.dp,
+                                    amplitude = 3.5.dp,
+                                    wavelength = 26.dp,
+                                    animateWave = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = "${FormatUtils.formatBytesBinary(currentState.downloadedBytes)} downloaded...",
                                     style = MonoCaptionStyle,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = scheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -491,14 +614,16 @@ fun UpdateScreen(
                                     tone = StatusTone.POSITIVE,
                                     icon = AppIcons.Outlined.InstallMobile
                                 )
-                                Spacer(modifier = Modifier.height(14.dp))
+                                Spacer(modifier = Modifier.height(10.dp))
                             }
 
                             if (shizukuConnected) {
                                 FilledTonalButton(
                                     onClick = { onInstallViaShizuku(currentState.release, currentState.apkPath) },
+                                    shape = CircleShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
                                         .testTag("updates_install_shizuku_button")
                                 ) {
                                     Icon(AppIcons.Outlined.InstallMobile, null, modifier = Modifier.size(18.dp))
@@ -521,8 +646,10 @@ fun UpdateScreen(
                                             context.startActivity(ApkInstaller.buildInstallPermissionIntent(context))
                                         }
                                     },
+                                    shape = CircleShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
                                         .testTag("updates_grant_install_perm_button")
                                 ) {
                                     Text("Allow Install From Bonnet")
@@ -539,8 +666,10 @@ fun UpdateScreen(
                                             onDownloadAndVerify(currentState.release)
                                         }
                                     },
+                                    shape = CircleShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
                                         .testTag("updates_install_apk_button")
                                 ) {
                                     Icon(AppIcons.Outlined.InstallMobile, null, modifier = Modifier.size(18.dp))
@@ -552,7 +681,10 @@ fun UpdateScreen(
                             Spacer(modifier = Modifier.height(10.dp))
                             OutlinedButton(
                                 onClick = { openUrl(currentState.release.htmlUrl) },
-                                modifier = Modifier.fillMaxWidth()
+                                shape = CircleShape,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Icon(AppIcons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -585,18 +717,22 @@ fun UpdateScreen(
                     }
 
                     is UpdateUiState.InstalledViaShizuku -> {
+                        val scheme = MaterialTheme.colorScheme
                         DiagnosticCard {
                             SectionHeader(
                                 title = "Update Installed via Shizuku",
                                 subtitle = "v${currentState.release.versionName}",
                                 icon = Icons.Outlined.CheckCircle,
+                                iconShape = BonnetMaterialShapes.Clover4.toShape(),
+                                iconContainerColor = scheme.secondaryContainer,
+                                iconTint = scheme.onSecondaryContainer,
                                 trailing = { StatusPill("Installed", StatusTone.POSITIVE) }
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
                                 text = currentState.message,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = scheme.onSurfaceVariant
                             )
                         }
                     }
@@ -622,8 +758,10 @@ fun UpdateScreen(
                             ) {
                                 FilledTonalButton(
                                     onClick = onCheckForUpdates,
+                                    shape = CircleShape,
                                     modifier = Modifier
                                         .weight(1f)
+                                        .heightIn(min = 48.dp)
                                         .testTag("updates_retry_button")
                                 ) {
                                     Text("Retry")
@@ -632,8 +770,10 @@ fun UpdateScreen(
                                     onClick = {
                                         openUrl(currentState.releaseUrl ?: UpdateRepository.GITHUB_RELEASES_URL)
                                     },
+                                    shape = CircleShape,
                                     modifier = Modifier
                                         .weight(1f)
+                                        .heightIn(min = 48.dp)
                                         .testTag("updates_error_github_button")
                                 ) {
                                     Icon(AppIcons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
@@ -676,7 +816,7 @@ fun UpdateScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ReleaseDetailsCard(
     release: ReleaseInfo,
@@ -684,47 +824,71 @@ private fun ReleaseDetailsCard(
     badgeTone: StatusTone,
     actions: @Composable () -> Unit
 ) {
-    DiagnosticCard {
-        SectionHeader(
-            title = release.releaseName,
-            subtitle = "v${release.versionName} · Published ${FormatUtils.formatIsoDate(release.publishedAt)}",
-            icon = AppIcons.Outlined.SystemUpdate
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            if (release.isPrerelease) {
-                StatusPill(
-                    text = "Pre-release",
-                    tone = StatusTone.WARNING,
-                    modifier = Modifier.testTag("updates_prerelease_badge")
-                )
-            }
-            StatusPill(badgeText, badgeTone)
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = "Release Notes",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = amoledCardBorder(0.55f),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = release.body,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(14.dp)
+    val scheme = MaterialTheme.colorScheme
+    val isAmoled = LocalIsAmoledTheme.current
+    Surface(
+        shape = RoundedCornerShape(30.dp),
+        color = scheme.surfaceContainerLow,
+        border = amoledCardBorder(0.72f),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            ExpressiveHeroBloomBackdrop(
+                primaryBloomColor = scheme.primary,
+                secondaryBloomColor = scheme.tertiary,
+                dotColor = scheme.onSurface.copy(alpha = if (isAmoled) 0.07f else 0.09f),
+                modifier = Modifier.matchParentSize()
             )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                SectionHeader(
+                    title = release.releaseName,
+                    subtitle = "v${release.versionName} · Published ${FormatUtils.formatIsoDate(release.publishedAt)}",
+                    icon = AppIcons.Outlined.SystemUpdate,
+                    iconShape = BonnetMaterialShapes.Arch.toShape(),
+                    iconContainerColor = scheme.tertiaryContainer,
+                    iconTint = scheme.onTertiaryContainer
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (release.isPrerelease) {
+                        StatusPill(
+                            text = "Pre-release",
+                            tone = StatusTone.WARNING,
+                            modifier = Modifier.testTag("updates_prerelease_badge")
+                        )
+                    }
+                    StatusPill(badgeText, badgeTone)
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Release Notes",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = scheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = scheme.surfaceContainerLowest.copy(alpha = if (isAmoled) 0.85f else 0.72f),
+                    border = amoledCardBorder(0.55f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = release.body,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                actions()
+            }
         }
-        Spacer(modifier = Modifier.height(16.dp))
-        actions()
     }
 }

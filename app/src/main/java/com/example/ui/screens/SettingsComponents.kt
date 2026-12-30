@@ -33,9 +33,12 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -45,6 +48,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -68,10 +73,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.StatusTone
 import com.example.model.ThemeMode
 import com.example.model.UpdateChannel
+import com.example.ui.components.BonnetMaterialShapes
+import com.example.ui.components.ExpressiveHeroBloomBackdrop
+import com.example.ui.components.MaterialShapeBadge
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
 import com.example.ui.theme.AppIcons
@@ -84,6 +93,9 @@ import com.example.ui.theme.PrimaryDark
 import com.example.ui.theme.PrimaryLight
 import com.example.ui.theme.SurfaceContainerHighDark
 import com.example.ui.theme.SurfaceContainerHighLight
+import com.example.ui.theme.rememberReducedMotionEnabled
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -91,10 +103,10 @@ import kotlinx.coroutines.withContext
  * Corner shapes for Material 3 Expressive grouped inset cards.
  */
 internal object SettingsGroupShapes {
-    val Single = RoundedCornerShape(22.dp)
-    val Top = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
-    val Middle = RoundedCornerShape(6.dp)
-    val Bottom = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
+    val Single = RoundedCornerShape(26.dp)
+    val Top = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 7.dp, bottomEnd = 7.dp)
+    val Middle = RoundedCornerShape(7.dp)
+    val Bottom = RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp, bottomStart = 26.dp, bottomEnd = 26.dp)
 }
 
 @Composable
@@ -104,13 +116,14 @@ internal fun SettingsSectionLabel(
 ) {
     Text(
         text = text.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.1.sp),
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.primary,
         modifier = modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp)
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SettingsIdentityBanner(
     versionName: String,
@@ -161,9 +174,9 @@ internal fun SettingsIdentityBanner(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(28.dp))
             .clickable(onClick = onOpenUpdates),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(28.dp),
         color = baseColor,
         border = if (isAmoled) {
             BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
@@ -171,37 +184,25 @@ internal fun SettingsIdentityBanner(
             BorderStroke(0.75.dp, primary.copy(alpha = 0.16f))
         }
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(primary.copy(alpha = if (isAmoled) 0.18f else 0.16f), Color.Transparent),
-                            center = Offset(size.width * 0.92f, size.height * 0.15f),
-                            radius = size.maxDimension * 0.55f
-                        )
-                    )
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(secondary.copy(alpha = if (isAmoled) 0.14f else 0.12f), Color.Transparent),
-                            center = Offset(size.width * 0.08f, size.height * 1.05f),
-                            radius = size.maxDimension * 0.45f
-                        )
-                    )
-                }
-                .padding(horizontal = 14.dp, vertical = 12.dp)
-        ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            ExpressiveHeroBloomBackdrop(
+                primaryBloomColor = primary,
+                secondaryBloomColor = MaterialTheme.colorScheme.tertiary,
+                dotColor = primary.copy(alpha = if (isAmoled) 0.16f else 0.14f),
+                modifier = Modifier.matchParentSize()
+            )
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                    modifier = Modifier.size(48.dp)
+                MaterialShapeBadge(
+                    polygon = BonnetMaterialShapes.Cookie9,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.94f),
+                    size = 62.dp,
+                    rotationDegrees = 10f
                 ) {
                     val icon = appIconBitmap
                     if (icon != null) {
@@ -209,7 +210,9 @@ internal fun SettingsIdentityBanner(
                             bitmap = icon,
                             contentDescription = stringResource(R.string.app_name),
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
                         )
                     } else {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
@@ -299,12 +302,13 @@ internal fun SettingsIconBadge(
     icon: ImageVector,
     containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
     iconTint: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+    shape: Shape = RoundedCornerShape(14.dp),
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = shape,
         color = containerColor,
-        modifier = modifier.size(40.dp)
+        modifier = modifier.size(42.dp)
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
             Icon(
@@ -327,6 +331,7 @@ internal fun SettingsGroupedActionRow(
     testTag: String,
     iconContainerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
     iconTint: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+    iconBadgeShape: Shape = RoundedCornerShape(14.dp),
     badgeText: String? = null,
     showProgress: Boolean = false
 ) {
@@ -351,7 +356,8 @@ internal fun SettingsGroupedActionRow(
             SettingsIconBadge(
                 icon = icon,
                 containerColor = iconContainerColor,
-                iconTint = iconTint
+                iconTint = iconTint,
+                shape = iconBadgeShape
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -406,6 +412,7 @@ internal fun SettingsGroupedSwitchRow(
     enabled: Boolean = true,
     iconContainerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
     iconTint: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+    iconBadgeShape: Shape = RoundedCornerShape(14.dp),
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
     Surface(
@@ -432,7 +439,8 @@ internal fun SettingsGroupedSwitchRow(
             SettingsIconBadge(
                 icon = icon,
                 containerColor = if (enabled) iconContainerColor else MaterialTheme.colorScheme.surfaceContainerHigh,
-                iconTint = if (enabled) iconTint else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                iconTint = if (enabled) iconTint else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                shape = iconBadgeShape
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -459,6 +467,7 @@ internal fun SettingsGroupedSwitchRow(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SettingsQuickActionTile(
     icon: ImageVector,
@@ -468,16 +477,40 @@ internal fun SettingsQuickActionTile(
     testTag: String,
     containerColor: Color,
     contentColor: Color,
+    iconBadgeShape: Shape = RoundedCornerShape(14.dp),
     isBusy: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val reducedMotion = rememberReducedMotionEnabled()
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (isPressed && !isBusy) 14.dp else 26.dp,
+        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "quick_action_corner"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && !isBusy && !reducedMotion) 0.97f else 1f,
+        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "quick_action_scale"
+    )
+    val tileShape = RoundedCornerShape(corner)
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(tileShape)
             .minimumInteractiveComponentSize()
-            .clickable(enabled = !isBusy, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                enabled = !isBusy,
+                onClick = onClick
+            )
             .testTag(testTag),
-        shape = RoundedCornerShape(22.dp),
+        shape = tileShape,
         color = containerColor,
         border = amoledCardBorder(0.65f)
     ) {
@@ -493,9 +526,9 @@ internal fun SettingsQuickActionTile(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = contentColor.copy(alpha = 0.14f),
-                    modifier = Modifier.size(38.dp)
+                    shape = iconBadgeShape,
+                    color = contentColor.copy(alpha = 0.16f),
+                    modifier = Modifier.size(42.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                         if (isBusy) {
@@ -514,12 +547,20 @@ internal fun SettingsQuickActionTile(
                         }
                     }
                 }
-                Icon(
-                    imageVector = AppIcons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    tint = contentColor.copy(alpha = 0.65f),
-                    modifier = Modifier.size(18.dp)
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.55f),
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = AppIcons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = contentColor.copy(alpha = 0.78f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
             }
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
@@ -696,7 +737,7 @@ private fun ThemeMiniWindowPreview(mode: ThemeMode) {
                     bg = BackgroundLight,
                     card = SurfaceContainerHighLight,
                     accent = PrimaryLight,
-                    bar = Color(0xFF9EA5B5),
+                    bar = Color(0xFF93A3A8),
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
@@ -705,7 +746,7 @@ private fun ThemeMiniWindowPreview(mode: ThemeMode) {
                     bg = BackgroundDark,
                     card = SurfaceContainerHighDark,
                     accent = PrimaryDark,
-                    bar = Color(0xFF5A6275),
+                    bar = Color(0xFF51636A),
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
@@ -713,9 +754,9 @@ private fun ThemeMiniWindowPreview(mode: ThemeMode) {
             }
         } else {
             val (bg, card, accent, bar) = when (mode) {
-                ThemeMode.LIGHT -> Quad(BackgroundLight, SurfaceContainerHighLight, PrimaryLight, Color(0xFF9EA5B5))
-                ThemeMode.DARK -> Quad(BackgroundDark, SurfaceContainerHighDark, PrimaryDark, Color(0xFF5A6275))
-                else -> Quad(BackgroundAmoled, Color(0xFF141820), PrimaryDark, Color(0xFF475061))
+                ThemeMode.LIGHT -> Quad(BackgroundLight, SurfaceContainerHighLight, PrimaryLight, Color(0xFF93A3A8))
+                ThemeMode.DARK -> Quad(BackgroundDark, SurfaceContainerHighDark, PrimaryDark, Color(0xFF51636A))
+                else -> Quad(BackgroundAmoled, Color(0xFF101518), PrimaryDark, Color(0xFF4F5D64))
             }
             Canvas(modifier = Modifier.fillMaxSize().background(bg)) {
                 val pad = size.width * 0.08f

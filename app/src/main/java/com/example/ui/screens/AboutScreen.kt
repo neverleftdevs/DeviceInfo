@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -36,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -61,10 +64,18 @@ import com.example.BuildConfig
 import com.example.R
 import com.example.model.SpecRow
 import com.example.model.StatusTone
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import com.example.ui.components.BonnetMaterialShapes
 import com.example.ui.components.DiagnosticCard
+import com.example.ui.components.ExpressiveHeroBloomBackdrop
+import com.example.ui.components.ExpressiveSpecGroup
+import com.example.ui.components.MaterialShapeBadge
 import com.example.ui.components.SectionHeader
-import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
+import com.example.ui.theme.AppIcons
+import com.example.ui.theme.ExpressiveGroupShapes
+import com.example.ui.theme.LocalIsAmoledTheme
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.util.ClipboardUtils
 import com.example.util.ExternalLinkOpener
@@ -72,9 +83,9 @@ import com.example.util.InstalledAppVersionReader
 import com.example.util.UpiSupportHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.example.ui.theme.AppIcons
 
 object NeverleftLinks {
+    const val WEBSITE_URL = "https://neverleftdevs.github.io/neverleftdevs/"
     const val ORGANIZATION_URL = "https://github.com/neverleftdevs"
     const val REPOSITORY_URL = ExternalLinkOpener.GITHUB_URL
     const val INSTAGRAM_URL = ExternalLinkOpener.INSTAGRAM_URL
@@ -83,7 +94,7 @@ object NeverleftLinks {
     const val LICENSE_URL = "https://github.com/neverleftdevs/DeviceInfo/blob/main/LICENSE"
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AboutScreen(
     onCopy: (String, String) -> Unit,
@@ -109,6 +120,7 @@ fun AboutScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -131,7 +143,8 @@ fun AboutScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             )
         }
@@ -169,73 +182,102 @@ fun AboutScreen(
                         }.getOrNull()
                     }
                 }
+                val scheme = MaterialTheme.colorScheme
+                val isAmoled = LocalIsAmoledTheme.current
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.extraLarge,
+                    shape = RoundedCornerShape(32.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                        containerColor = if (isAmoled) scheme.surfaceContainerLow else scheme.primaryContainer
                     )
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        val iconModifier = Modifier
-                            .size(78.dp)
-                            .clip(RoundedCornerShape(22.dp))
-                        val decoded = appIconBitmap
-                        if (decoded != null) {
-                            Image(
-                                bitmap = decoded,
-                                contentDescription = "Bonnet App Icon",
-                                contentScale = ContentScale.Crop,
-                                modifier = iconModifier
-                            )
-                        } else {
-                            Surface(
-                                shape = RoundedCornerShape(22.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = iconModifier.semantics {
-                                    contentDescription = "Bonnet App Icon"
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        ExpressiveHeroBloomBackdrop(
+                            primaryBloomColor = scheme.primary,
+                            secondaryBloomColor = scheme.tertiary,
+                            dotColor = (if (isAmoled) scheme.onSurface else scheme.onPrimaryContainer).copy(alpha = 0.14f),
+                            modifier = Modifier.matchParentSize()
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 22.dp, vertical = 18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                MaterialShapeBadge(
+                                    polygon = BonnetMaterialShapes.SoftBurst,
+                                    containerColor = scheme.primary.copy(alpha = if (isAmoled) 0.16f else 0.14f),
+                                    size = 96.dp,
+                                    rotationDegrees = 10f
+                                ) {}
+                                MaterialShapeBadge(
+                                    polygon = BonnetMaterialShapes.Cookie9,
+                                    containerColor = scheme.surfaceContainerLowest.copy(alpha = 0.94f),
+                                    size = 80.dp,
+                                    rotationDegrees = 10f
+                                ) {
+                                val iconModifier = Modifier
+                                    .size(56.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                val decoded = appIconBitmap
+                                if (decoded != null) {
+                                    Image(
+                                        bitmap = decoded,
+                                        contentDescription = "Bonnet App Icon",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = iconModifier
+                                    )
+                                } else {
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        modifier = iconModifier.semantics {
+                                            contentDescription = "Bonnet App Icon"
+                                        }
+                                    ) {}
                                 }
-                            ) {}
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = if (isAmoled) scheme.onSurface else scheme.onPrimaryContainer
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            StatusPill(
+                                text = "by ${stringResource(R.string.developer_display_name)}",
+                                tone = StatusTone.INFO
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.app_tagline),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = (if (isAmoled) scheme.onSurfaceVariant else scheme.onPrimaryContainer).copy(alpha = 0.85f)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "v${installedVersion.versionName} (Code ${installedVersion.versionCode}) · ${BuildConfig.BUILD_TYPE}",
+                                style = MonoCaptionStyle,
+                                color = (if (isAmoled) scheme.onSurfaceVariant else scheme.onPrimaryContainer).copy(alpha = 0.8f)
+                            )
                         }
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        StatusPill(
-                            text = "by ${stringResource(R.string.developer_display_name)}",
-                            tone = StatusTone.INFO
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = stringResource(R.string.app_tagline),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "v${installedVersion.versionName} (Code ${installedVersion.versionCode}) · ${BuildConfig.BUILD_TYPE}",
-                            style = MonoCaptionStyle,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        )
                     }
                 }
             }
 
             // Build & Identity Details
             item(key = "build_details", contentType = "about_card") {
+                val scheme = MaterialTheme.colorScheme
                 DiagnosticCard {
                     SectionHeader(
                         title = "Application Identity",
                         subtitle = "Developer & installed package metadata",
-                        icon = Icons.Outlined.Info
+                        icon = Icons.Outlined.Info,
+                        iconShape = BonnetMaterialShapes.Diamond.toShape(),
+                        iconContainerColor = scheme.secondaryContainer,
+                        iconTint = scheme.onSecondaryContainer
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     val developerDisplayName = stringResource(R.string.developer_display_name)
@@ -253,21 +295,21 @@ fun AboutScreen(
                             SpecRow("License", "Apache License 2.0")
                         )
                     }
-                    rows.forEachIndexed { idx, row ->
-                        key(row.label) {
-                            SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
-                        }
-                    }
+                    ExpressiveSpecGroup(rows = rows, onCopy = onCopy)
                 }
             }
 
             // Support (UPI) & Changelog
             item(key = "support_changelog", contentType = "about_card") {
+                val scheme = MaterialTheme.colorScheme
                 DiagnosticCard(modifier = Modifier.testTag("about_support_card")) {
                     SectionHeader(
                         title = stringResource(R.string.about_support_section),
                         subtitle = stringResource(R.string.about_support_section_desc),
-                        icon = Icons.Outlined.FavoriteBorder
+                        icon = Icons.Outlined.FavoriteBorder,
+                        iconShape = BonnetMaterialShapes.Clover4.toShape(),
+                        iconContainerColor = scheme.tertiaryContainer,
+                        iconTint = scheme.onTertiaryContainer
                     )
                     Spacer(modifier = Modifier.height(10.dp))
 
@@ -427,11 +469,15 @@ fun AboutScreen(
 
             // Introduction & Purpose
             item(key = "about_content", contentType = "about_card") {
+                val scheme = MaterialTheme.colorScheme
                 DiagnosticCard {
                     SectionHeader(
                         title = "About Bonnet",
                         subtitle = "Open-source native Android diagnostics",
-                        icon = AppIcons.Outlined.Code
+                        icon = AppIcons.Outlined.Code,
+                        iconShape = BonnetMaterialShapes.SoftBurst.toShape(),
+                        iconContainerColor = scheme.primaryContainer,
+                        iconTint = scheme.onPrimaryContainer
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
@@ -450,16 +496,27 @@ fun AboutScreen(
 
             // Project & Social Links
             item(key = "links", contentType = "about_card") {
+                val scheme = MaterialTheme.colorScheme
                 DiagnosticCard {
                     SectionHeader(
                         title = "Project & Social Links",
                         subtitle = "Never Left · neverleftdevs",
-                        icon = AppIcons.Outlined.Groups
+                        icon = AppIcons.Outlined.Groups,
+                        iconShape = BonnetMaterialShapes.Arch.toShape(),
+                        iconContainerColor = scheme.secondaryContainer,
+                        iconTint = scheme.onSecondaryContainer
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
                     val links = remember {
                         listOf(
+                            AboutLinkEntry(
+                                icon = AppIcons.Outlined.Public,
+                                title = "neverleftdevs Website",
+                                subtitle = NeverleftLinks.WEBSITE_URL.removePrefix("https://"),
+                                url = NeverleftLinks.WEBSITE_URL,
+                                testTag = "about_link_website"
+                            ),
                             AboutLinkEntry(
                                 drawableRes = R.drawable.ic_brand_github,
                                 title = "GitHub Repository",
@@ -510,21 +567,39 @@ fun AboutScreen(
                             )
                         )
                     }
-                    links.forEachIndexed { idx, entry ->
-                        key(entry.testTag) {
-                            ExternalLinkRow(
-                                icon = entry.icon,
-                                drawableRes = entry.drawableRes,
-                                title = entry.title,
-                                subtitle = entry.subtitle,
-                                onClick = { openExternal(entry.url, entry.preferredPackage) },
-                                testTag = entry.testTag
-                            )
-                            if (idx < links.lastIndex) {
-                                HorizontalDivider(
-                                    thickness = 0.5.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                                )
+                    val scheme = MaterialTheme.colorScheme
+                    val badgeShapes = listOf(
+                        BonnetMaterialShapes.Cookie9.toShape(),
+                        BonnetMaterialShapes.Clover4.toShape(),
+                        BonnetMaterialShapes.SoftBurst.toShape(),
+                        BonnetMaterialShapes.Arch.toShape(),
+                        BonnetMaterialShapes.Diamond.toShape()
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.5.dp)) {
+                        links.forEachIndexed { idx, entry ->
+                            key(entry.testTag) {
+                                val (badgeBg, badgeFg) = when (idx % 3) {
+                                    0 -> scheme.primaryContainer to scheme.onPrimaryContainer
+                                    1 -> scheme.secondaryContainer to scheme.onSecondaryContainer
+                                    else -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+                                }
+                                Surface(
+                                    shape = ExpressiveGroupShapes.forIndex(idx, links.size),
+                                    color = scheme.surfaceContainer,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    ExternalLinkRow(
+                                        icon = entry.icon,
+                                        drawableRes = entry.drawableRes,
+                                        title = entry.title,
+                                        subtitle = entry.subtitle,
+                                        badgeShape = badgeShapes[idx % badgeShapes.size],
+                                        badgeContainer = badgeBg,
+                                        badgeTint = badgeFg,
+                                        onClick = { openExternal(entry.url, entry.preferredPackage) },
+                                        testTag = entry.testTag
+                                    )
+                                }
                             }
                         }
                     }
@@ -554,16 +629,18 @@ private fun ExternalLinkRow(
     @DrawableRes drawableRes: Int?,
     title: String,
     subtitle: String,
+    badgeShape: Shape,
+    badgeContainer: Color,
+    badgeTint: Color,
     onClick: () -> Unit,
     testTag: String
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
             .minimumInteractiveComponentSize()
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 4.dp)
+            .padding(vertical = 12.dp, horizontal = 14.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -572,19 +649,27 @@ private fun ExternalLinkRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f)
         ) {
-            when {
-                drawableRes != null -> Icon(
-                    painter = painterResource(id = drawableRes),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-                icon != null -> Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
+            Surface(
+                shape = badgeShape,
+                color = badgeContainer,
+                modifier = Modifier.size(38.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    when {
+                        drawableRes != null -> Icon(
+                            painter = painterResource(id = drawableRes),
+                            contentDescription = null,
+                            tint = badgeTint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        icon != null -> Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = badgeTint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column {

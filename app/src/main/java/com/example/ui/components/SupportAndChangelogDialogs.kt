@@ -85,6 +85,7 @@ import com.example.util.FormatUtils
 import com.example.util.UpiSupportHelper
 import kotlinx.coroutines.delay
 import com.example.ui.theme.AppIcons
+import com.example.ui.theme.ExpressiveGroupShapes
 
 @Composable
 fun WhatsNewChangelogDialog(
@@ -142,41 +143,51 @@ fun WhatsNewChangelogDialog(
                 border = amoledCardBorder(0.9f)
             ) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Box(
+                    // Expressive hero header strip with dot-matrix texture
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        HeroDotMatrixBackdrop(
+                            dotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                            modifier = Modifier.matchParentSize()
+                        )
+                        Row(
                             modifier = Modifier
-                                .size(52.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Icon(
-                                imageVector = AppIcons.Rounded.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = dialogTitle,
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            StatusPill(text = versionBadge, tone = StatusTone.INFO)
+                            MaterialShapeBadge(
+                                polygon = BonnetMaterialShapes.Cookie9,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                size = 56.dp,
+                                rotationDegrees = 18f
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = dialogTitle,
+                                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                StatusPill(text = versionBadge, tone = StatusTone.INFO)
+                            }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 24.dp, bottom = 22.dp)
+                    ) {
 
                     Box(
                         modifier = Modifier
@@ -244,8 +255,11 @@ fun WhatsNewChangelogDialog(
                                         }
                                     }
 
-                                    state.entries.forEach { entry ->
-                                        ChangelogEntryCard(entry = entry)
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        state.entries.forEachIndexed { idx, entry ->
+                                            val entryShape = ExpressiveGroupShapes.forIndex(idx, state.entries.size)
+                                            ChangelogEntryCard(entry = entry, shape = entryShape)
+                                        }
                                     }
                                 }
                             }
@@ -286,7 +300,7 @@ fun WhatsNewChangelogDialog(
 
                         Button(
                             onClick = onPrimaryAction,
-                            shape = RoundedCornerShape(999.dp),
+                            shape = CircleShape,
                             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
@@ -301,6 +315,7 @@ fun WhatsNewChangelogDialog(
                             )
                         }
                     }
+                    }
                 }
             }
         }
@@ -308,12 +323,14 @@ fun WhatsNewChangelogDialog(
 }
 
 @Composable
-private fun ChangelogEntryCard(entry: ChangelogEntry) {
+private fun ChangelogEntryCard(
+    entry: ChangelogEntry,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(22.dp)
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column(
             modifier = Modifier
@@ -460,74 +477,87 @@ fun UpiSupportDialog(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 20.dp)
+                    .padding(horizontal = 18.dp, vertical = 14.dp)
                     .testTag("upi_support_dialog"),
-                shape = RoundedCornerShape(32.dp),
+                shape = RoundedCornerShape(30.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 tonalElevation = 6.dp,
                 border = amoledCardBorder(0.9f)
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    HeroDotMatrixBackdrop(
+                        dotColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f),
                         modifier = Modifier
-                            .size(54.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .height(126.dp)
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Favorite,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(26.dp)
+                        MaterialShapeBadge(
+                            polygon = BonnetMaterialShapes.Clover4,
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            size = 50.dp,
+                            rotationDegrees = 20f
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Favorite,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.support_title),
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
                         )
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.support_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    StatusPill(
-                        text = stringResource(R.string.support_subtitle),
-                        tone = StatusTone.INFO
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = stringResource(R.string.support_message),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Keep QR frame light & un-inverted for reliable scanning in Light, Dark, and AMOLED modes
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = Color(0xFFF6F2EC),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
-                        modifier = Modifier.size(212.dp)
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.upi_qr_neverleftdevs),
-                            contentDescription = stringResource(R.string.support_qr_cd),
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .padding(10.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .testTag("upi_qr_image")
+                        Spacer(modifier = Modifier.height(4.dp))
+                        StatusPill(
+                            text = stringResource(R.string.support_subtitle),
+                            tone = StatusTone.INFO
                         )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = stringResource(R.string.support_message),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Scalloped Material You halo behind the light un-inverted QR card for reliable scanning
+                        Box(contentAlignment = Alignment.Center) {
+                            MaterialShapeBadge(
+                                polygon = BonnetMaterialShapes.SoftBurst,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                size = 198.dp
+                            ) {}
+                            Surface(
+                                shape = RoundedCornerShape(22.dp),
+                                color = Color(0xFFF6F2EC),
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                modifier = Modifier.size(172.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.upi_qr_neverleftdevs),
+                                    contentDescription = stringResource(R.string.support_qr_cd),
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier
+                                        .padding(8.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .testTag("upi_qr_image")
+                                )
+                            }
+                        }
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = stringResource(R.string.support_scan_qr_hint),
                         style = MaterialTheme.typography.labelSmall,
@@ -535,7 +565,7 @@ fun UpiSupportDialog(
                         textAlign = TextAlign.Center
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     // Copyable UPI ID row
                     Surface(
@@ -583,7 +613,7 @@ fun UpiSupportDialog(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     Text(
                         text = stringResource(R.string.support_amount_label),
@@ -677,7 +707,7 @@ fun UpiSupportDialog(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     Button(
                         onClick = {
@@ -730,6 +760,7 @@ fun UpiSupportDialog(
                                 stringResource(R.string.support_close)
                             }
                         )
+                    }
                     }
                 }
             }

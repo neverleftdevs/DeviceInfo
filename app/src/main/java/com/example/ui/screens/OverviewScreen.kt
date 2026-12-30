@@ -1,6 +1,13 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,25 +24,31 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -45,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.graphics.shapes.RoundedPolygon
 import com.example.R
 import com.example.model.CopyMode
 import com.example.model.CpuInfo
@@ -55,23 +69,32 @@ import com.example.model.OverviewInfo
 import com.example.model.OverviewSectionId
 import com.example.model.SpecRow
 import com.example.model.StatusTone
+import com.example.ui.components.BonnetMaterialShapes
 import com.example.ui.components.CircularMetricGauge
-import com.example.ui.components.DiagnosticActionCard
 import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.DraggableHorizontalItemBox
 import com.example.ui.components.DraggableVerticalCardSlot
+import com.example.ui.components.ExpressiveHeroBloomBackdrop
+import com.example.ui.components.ExpressiveMorphSurface
+import com.example.ui.components.ExpressiveSectionLabel
+import com.example.ui.components.ExpressiveSpecGroup
 import com.example.ui.components.LocalCopyMode
+import com.example.ui.components.MaterialShapeBadge
+import com.example.ui.components.MorphingMaterialShapeBadge
 import com.example.ui.components.ProvideHorizontalReorderState
 import com.example.ui.components.ProvideVerticalReorderState
 import com.example.ui.components.SectionHeader
-import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
 import com.example.ui.components.horizontalReorderContainer
 import com.example.ui.components.verticalReorderContainer
-import com.example.ui.theme.MonoCaptionStyle
-import com.example.util.FormatUtils
 import com.example.ui.theme.AppIcons
+import com.example.ui.theme.ExpressiveCornerTokens
+import com.example.ui.theme.LocalIsAmoledTheme
+import com.example.ui.theme.MonoCaptionStyle
+import com.example.ui.theme.rememberReducedMotionEnabled
+import com.example.util.FormatUtils
+import java.util.Locale
 
 @Composable
 fun OverviewScreen(
@@ -116,153 +139,240 @@ fun OverviewScreen(
                 .fillMaxSize()
                 .verticalReorderContainer(verticalReorderState)
                 .testTag("overview_screen_list"),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-        itemsIndexed(
-            items = displayedSections,
-            key = { _, section -> section.name },
-            contentType = { _, section -> section.name }
-        ) { index, section ->
-            val isVisible = section !in normalizedConfig.hiddenSections
-            DraggableVerticalCardSlot(
-                itemKey = "overview_${section.name.lowercase()}",
-                label = section.label,
-                index = normalizedConfig.sectionOrder.indexOf(section).coerceAtLeast(0),
-                itemCount = normalizedConfig.sectionOrder.size,
-                isEditMode = isEditMode,
-                isVisible = isVisible,
-                canHide = visibleSectionCount > 1,
-                onToggleVisibility = {
-                    onUpdateCustomization(normalizedConfig.toggleSectionVisible(section))
-                },
-                onEnterEditMode = onEnterEditMode,
-                onMove = { from, to ->
-                    onUpdateCustomization(normalizedConfig.moveSection(from, to))
-                },
-                spacingDp = 16.dp
-            ) {
-                when (section) {
-                    OverviewSectionId.HERO -> OverviewHeroCard(overview = overview)
-                    OverviewSectionId.TELEMETRY -> OverviewTelemetryCard(
-                        overview = overview,
-                        cpu = snapshot.hardware.cpu,
-                        config = normalizedConfig,
-                        lastUpdatedMillis = lastUpdatedMillis,
-                        isEditMode = isEditMode,
-                        onEnterEditMode = onEnterEditMode,
-                        onMoveGauge = { from, to ->
-                            onUpdateCustomization(normalizedConfig.moveGauge(from, to))
-                        },
-                        onToggleGauge = { gauge ->
-                            onUpdateCustomization(normalizedConfig.toggleGaugeVisible(gauge))
-                        },
-                        onNavigateToHardware = onNavigateToHardware,
-                        onNavigateToBatteryStorage = onNavigateToBatteryStorage
-                    )
-                    OverviewSectionId.ACCESS_AND_TOOLS -> OverviewAccessAndExportSection(
-                        rootSummary = overview.rootSummary,
-                        rootTone = overview.rootTone,
-                        shizukuSummary = overview.shizukuSummary,
-                        shizukuTone = overview.shizukuTone,
-                        onNavigateToAccess = onNavigateToAccess,
-                        onNavigateToApps = onNavigateToApps,
-                        onNavigateToSpeedTest = onNavigateToSpeedTest,
-                        onNavigateToAtlas = onNavigateToAtlas,
-                        atlasConfigured = atlasConfigured,
-                        isExportingReport = isExportingReport,
-                        onExportReportPdf = onExportReportPdf
-                    )
-                    OverviewSectionId.SUMMARY -> OverviewSummaryCard(
-                        overview = overview,
-                        chargingStatus = chargingStatus,
-                        onCopy = onCopy
-                    )
-                }
-            }
-        }
-
-            item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(12.dp)) }
-        }
-    }
-}
-
-@Composable
-private fun OverviewHeroCard(overview: OverviewInfo) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("overview_hero_card"),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(22.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = overview.manufacturer.uppercase(),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = overview.model,
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "${overview.deviceName} · ${overview.marketCodename}",
-                        style = MonoCaptionStyle,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(48.dp)
+            itemsIndexed(
+                items = displayedSections,
+                key = { _, section -> section.name },
+                contentType = { _, section -> section.name }
+            ) { _, section ->
+                val isVisible = section !in normalizedConfig.hiddenSections
+                DraggableVerticalCardSlot(
+                    itemKey = "overview_${section.name.lowercase()}",
+                    label = section.label,
+                    index = normalizedConfig.sectionOrder.indexOf(section).coerceAtLeast(0),
+                    itemCount = normalizedConfig.sectionOrder.size,
+                    isEditMode = isEditMode,
+                    isVisible = isVisible,
+                    canHide = visibleSectionCount > 1,
+                    onToggleVisibility = {
+                        onUpdateCustomization(normalizedConfig.toggleSectionVisible(section))
+                    },
+                    onEnterEditMode = onEnterEditMode,
+                    onMove = { from, to ->
+                        onUpdateCustomization(normalizedConfig.moveSection(from, to))
+                    },
+                    spacingDp = 16.dp
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = AppIcons.Outlined.PhoneAndroid,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(26.dp)
+                    when (section) {
+                        OverviewSectionId.HERO -> OverviewHeroCard(overview = overview)
+                        OverviewSectionId.TELEMETRY -> OverviewTelemetryCard(
+                            overview = overview,
+                            cpu = snapshot.hardware.cpu,
+                            config = normalizedConfig,
+                            lastUpdatedMillis = lastUpdatedMillis,
+                            isEditMode = isEditMode,
+                            onEnterEditMode = onEnterEditMode,
+                            onMoveGauge = { from, to ->
+                                onUpdateCustomization(normalizedConfig.moveGauge(from, to))
+                            },
+                            onToggleGauge = { gauge ->
+                                onUpdateCustomization(normalizedConfig.toggleGaugeVisible(gauge))
+                            },
+                            onNavigateToHardware = onNavigateToHardware,
+                            onNavigateToBatteryStorage = onNavigateToBatteryStorage
+                        )
+                        OverviewSectionId.ACCESS_AND_TOOLS -> OverviewAccessAndExportSection(
+                            rootSummary = overview.rootSummary,
+                            rootTone = overview.rootTone,
+                            shizukuSummary = overview.shizukuSummary,
+                            shizukuTone = overview.shizukuTone,
+                            onNavigateToAccess = onNavigateToAccess,
+                            onNavigateToApps = onNavigateToApps,
+                            onNavigateToSpeedTest = onNavigateToSpeedTest,
+                            onNavigateToAtlas = onNavigateToAtlas,
+                            atlasConfigured = atlasConfigured,
+                            isExportingReport = isExportingReport,
+                            onExportReportPdf = onExportReportPdf
+                        )
+                        OverviewSectionId.SUMMARY -> OverviewSummaryCard(
+                            overview = overview,
+                            chargingStatus = chargingStatus,
+                            onCopy = onCopy
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(10.dp)) }
+        }
+    }
+}
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun OverviewHeroCard(overview: OverviewInfo) {
+    val scheme = MaterialTheme.colorScheme
+    val isAmoled = LocalIsAmoledTheme.current
+    val reducedMotion = rememberReducedMotionEnabled()
+    val heroInteraction = remember { MutableInteractionSource() }
+    val heroPressed by heroInteraction.collectIsPressedAsState()
+
+    val heroCorner by animateDpAsState(
+        targetValue = if (heroPressed) 22.dp else ExpressiveCornerTokens.Hero,
+        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "hero_corner_morph"
+    )
+    val heroScale by animateFloatAsState(
+        targetValue = if (heroPressed && !reducedMotion) 0.985f else 1f,
+        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "hero_press_scale"
+    )
+
+    val heroContainer = if (isAmoled) scheme.surfaceContainerLow else scheme.primaryContainer
+    val heroOnContainer = if (isAmoled) scheme.onSurface else scheme.onPrimaryContainer
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = heroScale
+                scaleY = heroScale
+            }
+            .clip(RoundedCornerShape(heroCorner))
+            .clickable(
+                interactionSource = heroInteraction,
+                indication = null,
+                onClick = {}
+            )
+            .testTag("overview_hero_card"),
+        shape = RoundedCornerShape(heroCorner),
+        colors = CardDefaults.cardColors(containerColor = heroContainer),
+        border = if (isAmoled) {
+            BorderStroke(0.75.dp, scheme.outlineVariant.copy(alpha = 0.72f))
+        } else {
+            null
+        },
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            ExpressiveHeroBloomBackdrop(
+                primaryBloomColor = scheme.primary,
+                secondaryBloomColor = scheme.tertiary,
+                dotColor = heroOnContainer.copy(alpha = if (isAmoled) 0.10f else 0.12f),
+                modifier = Modifier.matchParentSize()
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp, vertical = 22.dp)
             ) {
-                HeroTagChip(
-                    icon = AppIcons.Outlined.Android,
-                    label = "Android ${overview.androidVersion}",
-                    subLabel = "API ${overview.apiLevel}",
-                    modifier = Modifier.weight(1f)
-                )
-                HeroTagChip(
-                    icon = AppIcons.Outlined.Security,
-                    label = "Security Patch",
-                    subLabel = overview.securityPatchLevel,
-                    modifier = Modifier.weight(1f)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 14.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = heroOnContainer.copy(alpha = if (isAmoled) 0.12f else 0.10f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(scheme.primary)
+                                )
+                                Text(
+                                    text = overview.manufacturer.uppercase(Locale.US),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.15.sp
+                                    ),
+                                    color = heroOnContainer
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = overview.model,
+                            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = heroOnContainer,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "${overview.deviceName} · ${overview.marketCodename}",
+                            style = MonoCaptionStyle,
+                            color = heroOnContainer.copy(alpha = 0.78f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    // Official MaterialShapes halo + press-morphing device mark
+                    Box(contentAlignment = Alignment.Center) {
+                        MaterialShapeBadge(
+                            polygon = BonnetMaterialShapes.Sunny,
+                            containerColor = scheme.primary.copy(alpha = if (isAmoled) 0.18f else 0.16f),
+                            size = 78.dp,
+                            rotationDegrees = if (heroPressed) 24f else 8f
+                        ) {}
+                        MorphingMaterialShapeBadge(
+                            startPolygon = BonnetMaterialShapes.Cookie9,
+                            endPolygon = BonnetMaterialShapes.SoftBurst,
+                            morphed = heroPressed,
+                            containerColor = scheme.primary,
+                            size = 58.dp,
+                            rotationDegrees = 10f
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Outlined.PhoneAndroid,
+                                contentDescription = "Device identity badge",
+                                tint = scheme.onPrimary,
+                                modifier = Modifier.size(27.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HeroTagChip(
+                        icon = AppIcons.Outlined.Android,
+                        label = "Android ${overview.androidVersion}",
+                        subLabel = "API ${overview.apiLevel}",
+                        badgePolygon = BonnetMaterialShapes.Cookie4,
+                        badgeContainer = scheme.secondaryContainer,
+                        badgeTint = scheme.onSecondaryContainer,
+                        modifier = Modifier.weight(1f)
+                    )
+                    HeroTagChip(
+                        icon = AppIcons.Outlined.Security,
+                        label = "Security Patch",
+                        subLabel = overview.securityPatchLevel,
+                        badgePolygon = BonnetMaterialShapes.Clover4,
+                        badgeContainer = scheme.tertiaryContainer,
+                        badgeTint = scheme.onTertiaryContainer,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -281,6 +391,8 @@ private fun OverviewTelemetryCard(
     onNavigateToHardware: () -> Unit,
     onNavigateToBatteryStorage: () -> Unit
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val isAmoled = LocalIsAmoledTheme.current
     val displayedGauges = remember(config, isEditMode) {
         if (isEditMode) {
             config.gaugeOrder
@@ -292,9 +404,40 @@ private fun OverviewTelemetryCard(
         SectionHeader(
             title = "Live Telemetry",
             subtitle = if (isEditMode) {
-                "Drag gauges left/right or tap to show/hide"
+                "Drag to reorder · tap to toggle"
             } else {
-                "Updated ${FormatUtils.formatTimestamp(lastUpdatedMillis)}"
+                FormatUtils.formatTimestamp(lastUpdatedMillis)
+            },
+            trailing = if (!isEditMode) {
+                {
+                    Surface(
+                        shape = CircleShape,
+                        color = scheme.primaryContainer.copy(alpha = if (isAmoled) 0.55f else 0.72f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(scheme.primary)
+                            )
+                            Text(
+                                text = "LIVE",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.85.sp
+                                ),
+                                color = scheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
+            } else {
+                null
             }
         )
         Spacer(modifier = Modifier.height(14.dp))
@@ -305,14 +448,19 @@ private fun OverviewTelemetryCard(
 
             val renderTile: @Composable (OverviewGaugeId, Dp, () -> Unit) -> Unit =
                 { gauge, ringSize, onGaugeClick ->
-                    val ringStroke = if (ringSize < 68.dp) 6.5.dp else 7.5.dp
+                    val ringStroke = if (ringSize < 68.dp) 6.5.dp else 8.5.dp
                     when (gauge) {
                         OverviewGaugeId.RAM -> GaugeTile(
                             title = "RAM",
                             progress = overview.ramUsagePercent / 100f,
                             centerLabel = "${overview.ramUsagePercent}%",
                             detailLabel = "${FormatUtils.formatBytesBinary(overview.usedRamBytes)} / ${FormatUtils.formatBytesBinary(overview.totalRamBytes)}",
-                            accentColor = MaterialTheme.colorScheme.primary,
+                            accentColor = scheme.primary,
+                            tileContainer = if (isAmoled) scheme.surfaceContainer else scheme.primaryContainer.copy(alpha = 0.36f),
+                            badgeStart = BonnetMaterialShapes.Cookie7,
+                            badgeEnd = BonnetMaterialShapes.SoftBurst,
+                            badgeColor = scheme.primaryContainer,
+                            badgeTint = scheme.onPrimaryContainer,
                             gaugeSize = ringSize,
                             strokeWidth = ringStroke,
                             onClick = onGaugeClick,
@@ -323,7 +471,12 @@ private fun OverviewTelemetryCard(
                             progress = overview.internalStoragePercent / 100f,
                             centerLabel = "${overview.internalStoragePercent}%",
                             detailLabel = "${FormatUtils.formatStorageDecimal(overview.internalStorageUsedBytes)} / ${FormatUtils.formatStorageDecimal(overview.internalStorageTotalBytes)}",
-                            accentColor = MaterialTheme.colorScheme.secondary,
+                            accentColor = scheme.secondary,
+                            tileContainer = if (isAmoled) scheme.surfaceContainer else scheme.secondaryContainer.copy(alpha = 0.40f),
+                            badgeStart = BonnetMaterialShapes.Clover4,
+                            badgeEnd = BonnetMaterialShapes.Cookie4,
+                            badgeColor = scheme.secondaryContainer,
+                            badgeTint = scheme.onSecondaryContainer,
                             gaugeSize = ringSize,
                             strokeWidth = ringStroke,
                             onClick = onGaugeClick,
@@ -343,7 +496,12 @@ private fun OverviewTelemetryCard(
                                 progress = (overview.batteryPercent ?: 0) / 100f,
                                 centerLabel = overview.batteryPercent?.let { "$it%" } ?: "N/A",
                                 detailLabel = batterySubLabel,
-                                accentColor = MaterialTheme.colorScheme.tertiary,
+                                accentColor = scheme.tertiary,
+                                tileContainer = if (isAmoled) scheme.surfaceContainer else scheme.tertiaryContainer.copy(alpha = 0.40f),
+                                badgeStart = BonnetMaterialShapes.Sunny,
+                                badgeEnd = BonnetMaterialShapes.VerySunny,
+                                badgeColor = scheme.tertiaryContainer,
+                                badgeTint = scheme.onTertiaryContainer,
                                 gaugeSize = ringSize,
                                 strokeWidth = ringStroke,
                                 onClick = onGaugeClick,
@@ -383,7 +541,12 @@ private fun OverviewTelemetryCard(
                                 progress = ratio,
                                 centerLabel = ringCenterText,
                                 detailLabel = cpuDetailText,
-                                accentColor = MaterialTheme.colorScheme.primary,
+                                accentColor = scheme.primary,
+                                tileContainer = if (isAmoled) scheme.surfaceContainer else scheme.surfaceContainerHigh,
+                                badgeStart = BonnetMaterialShapes.Pill,
+                                badgeEnd = BonnetMaterialShapes.Diamond,
+                                badgeColor = scheme.primaryContainer,
+                                badgeTint = scheme.onPrimaryContainer,
                                 gaugeSize = ringSize,
                                 strokeWidth = ringStroke,
                                 onClick = onGaugeClick,
@@ -394,17 +557,17 @@ private fun OverviewTelemetryCard(
                 }
 
             if (useTwoColumnGrid) {
-                val ringSize = ((maxWidth / 2f) - 24.dp).coerceIn(66.dp, 80.dp)
+                val ringSize = ((maxWidth / 2f) - 24.dp).coerceIn(66.dp, 82.dp)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     displayedGauges.chunked(2).forEach { rowGauges ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             rowGauges.forEach { gauge ->
                                 val onGaugeClick = when (gauge) {
@@ -425,15 +588,15 @@ private fun OverviewTelemetryCard(
                     }
                 }
             } else {
-                val tileWidth = (maxWidth - 12.dp) / displayedGauges.size.coerceAtLeast(1)
-                val ringSize = (tileWidth - 8.dp).coerceIn(60.dp, 76.dp)
+                val tileWidth = (maxWidth - 18.dp) / displayedGauges.size.coerceAtLeast(1)
+                val ringSize = (tileWidth - 14.dp).coerceIn(58.dp, 76.dp)
                 ProvideHorizontalReorderState { reorderState ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalReorderContainer(reorderState)
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            .padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         displayedGauges.forEachIndexed { index, gauge ->
                             key(gauge.name) {
@@ -461,9 +624,9 @@ private fun OverviewTelemetryCard(
                                     isEditMode = isEditMode,
                                     onEnterEditMode = onEnterEditMode,
                                     onMove = onMoveGauge,
-                                    spacingDp = 4.dp,
+                                    spacingDp = 8.dp,
                                     wobbleDegrees = 1.2f,
-                                    cornerRadius = 16.dp,
+                                    cornerRadius = 22.dp,
                                     modifier = Modifier
                                         .weight(1f)
                                         .alpha(if (isEditMode && !isVisible) 0.45f else 1f)
@@ -474,10 +637,10 @@ private fun OverviewTelemetryCard(
                                             Icon(
                                                 imageVector = if (isVisible) Icons.Filled.CheckCircle else AppIcons.Filled.AddCircleOutline,
                                                 contentDescription = if (isVisible) "Hide ${gauge.label}" else "Show ${gauge.label}",
-                                                tint = if (isVisible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                tint = if (isVisible) scheme.primary else scheme.onSurfaceVariant,
                                                 modifier = Modifier
                                                     .align(Alignment.TopEnd)
-                                                    .padding(4.dp)
+                                                    .padding(6.dp)
                                                     .size(18.dp)
                                                     .testTag("customize_gauge_${gauge.name.lowercase()}")
                                             )
@@ -507,21 +670,23 @@ private fun OverviewAccessAndExportSection(
     isExportingReport: Boolean,
     onExportReportPdf: () -> Unit
 ) {
-    Column {
-        SectionHeader(
-            title = "System Access",
-            subtitle = "Passive security & privilege status"
-        )
-        Spacer(modifier = Modifier.height(8.dp))
+    val scheme = MaterialTheme.colorScheme
+    val isAmoled = LocalIsAmoledTheme.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ExpressiveSectionLabel(text = "System Access")
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             QuickStatusCard(
-                title = "Root Status",
+                title = "Root",
                 statusText = if (rootSummary == "Root Not Detected") "Not Detected" else rootSummary,
                 tone = rootTone,
                 icon = AppIcons.Outlined.AdminPanelSettings,
+                startPolygon = BonnetMaterialShapes.Arch,
+                endPolygon = BonnetMaterialShapes.Cookie4,
+                badgeContainerColor = scheme.primaryContainer.copy(alpha = if (isAmoled) 0.85f else 0.92f),
+                badgeIconTint = scheme.onPrimaryContainer,
                 onClick = onNavigateToAccess,
                 modifier = Modifier
                     .weight(1f)
@@ -532,91 +697,181 @@ private fun OverviewAccessAndExportSection(
                 statusText = shizukuSummary,
                 tone = shizukuTone,
                 icon = AppIcons.Outlined.Terminal,
+                startPolygon = BonnetMaterialShapes.Sunny,
+                endPolygon = BonnetMaterialShapes.SoftBurst,
+                badgeContainerColor = scheme.tertiaryContainer.copy(alpha = if (isAmoled) 0.85f else 0.92f),
+                badgeIconTint = scheme.onTertiaryContainer,
                 onClick = onNavigateToAccess,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("overview_shizuku_card")
             )
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        DiagnosticActionCard(
-            title = stringResource(R.string.screen_atlas_ai),
-            subtitle = stringResource(R.string.atlas_overview_desc),
-            icon = AppIcons.Outlined.AutoAwesome,
-            onClick = onNavigateToAtlas,
-            testTag = "overview_atlas_ai_card",
-            trailing = {
-                StatusPill(
-                    text = if (atlasConfigured) {
-                        stringResource(R.string.atlas_status_ready)
-                    } else {
-                        stringResource(R.string.atlas_status_setup)
-                    },
-                    tone = if (atlasConfigured) StatusTone.POSITIVE else StatusTone.INFO,
-                    icon = null
-                )
-            }
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        val appsTitle = stringResource(R.string.screen_apps_analyzer)
-        DiagnosticActionCard(
-            title = appsTitle,
-            subtitle = "Inspect APK certificates, permissions, extract & decompile APKs",
-            icon = AppIcons.Outlined.Apps,
-            onClick = onNavigateToApps,
-            testTag = "overview_apps_analyzer_card",
-            trailing = {
-                Icon(
-                    imageVector = AppIcons.Rounded.ChevronRight,
-                    contentDescription = appsTitle,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        val speedTestTitle = stringResource(R.string.screen_speed_test)
-        DiagnosticActionCard(
-            title = speedTestTitle,
-            subtitle = "Measure live download, upload, ping & jitter throughput",
-            icon = AppIcons.Outlined.Speed,
-            onClick = onNavigateToSpeedTest,
-            testTag = "overview_speed_test_card",
-            trailing = {
-                Icon(
-                    imageVector = AppIcons.Rounded.ChevronRight,
-                    contentDescription = speedTestTitle,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        val exportTitle = stringResource(R.string.export_report_title)
-        DiagnosticActionCard(
-            title = exportTitle,
-            subtitle = if (isExportingReport) {
-                stringResource(R.string.export_report_preparing)
-            } else {
-                stringResource(R.string.export_report_desc)
-            },
-            icon = AppIcons.Outlined.PictureAsPdf,
-            onClick = onExportReportPdf,
-            enabled = !isExportingReport,
-            testTag = "overview_export_pdf_card",
-            trailing = {
-                if (isExportingReport) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp
-                    )
+
+        Spacer(modifier = Modifier.height(2.dp))
+        ExpressiveSectionLabel(text = "Tools")
+
+        // 2x2 Material 3 Expressive Color-Triad Bento Grid with press shape morphing
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ExpressiveBentoToolTile(
+                title = stringResource(R.string.screen_atlas_ai),
+                badgeText = if (atlasConfigured) {
+                    stringResource(R.string.atlas_status_ready)
                 } else {
-                    Icon(
-                        imageVector = AppIcons.Rounded.ChevronRight,
-                        contentDescription = exportTitle,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    stringResource(R.string.atlas_status_setup)
+                },
+                icon = AppIcons.Outlined.AutoAwesome,
+                cardContainer = if (isAmoled) scheme.surfaceContainerLow else scheme.primaryContainer.copy(alpha = 0.45f),
+                accentContainer = scheme.primaryContainer,
+                accentContent = scheme.onPrimaryContainer,
+                startPolygon = BonnetMaterialShapes.Cookie9,
+                endPolygon = BonnetMaterialShapes.SoftBurst,
+                onClick = onNavigateToAtlas,
+                testTag = "overview_atlas_ai_card",
+                modifier = Modifier.weight(1f)
+            )
+            ExpressiveBentoToolTile(
+                title = "App Analyzer",
+                badgeText = "APK & Perms",
+                icon = AppIcons.Outlined.Apps,
+                cardContainer = if (isAmoled) scheme.surfaceContainerLow else scheme.secondaryContainer.copy(alpha = 0.48f),
+                accentContainer = scheme.secondaryContainer,
+                accentContent = scheme.onSecondaryContainer,
+                startPolygon = BonnetMaterialShapes.Clover4,
+                endPolygon = BonnetMaterialShapes.Cookie4,
+                onClick = onNavigateToApps,
+                testTag = "overview_apps_analyzer_card",
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ExpressiveBentoToolTile(
+                title = "Speed Test",
+                badgeText = "Live Mbps",
+                icon = AppIcons.Outlined.Speed,
+                cardContainer = if (isAmoled) scheme.surfaceContainerLow else scheme.tertiaryContainer.copy(alpha = 0.46f),
+                accentContainer = scheme.tertiaryContainer,
+                accentContent = scheme.onTertiaryContainer,
+                startPolygon = BonnetMaterialShapes.VerySunny,
+                endPolygon = BonnetMaterialShapes.Sunny,
+                onClick = onNavigateToSpeedTest,
+                testTag = "overview_speed_test_card",
+                modifier = Modifier.weight(1f)
+            )
+            ExpressiveBentoToolTile(
+                title = "Export PDF",
+                badgeText = if (isExportingReport) "Preparing…" else "IP Masked",
+                icon = AppIcons.Outlined.PictureAsPdf,
+                cardContainer = scheme.surfaceContainerLow,
+                accentContainer = scheme.surfaceContainerHighest,
+                accentContent = scheme.onSurface,
+                startPolygon = BonnetMaterialShapes.Pill,
+                endPolygon = BonnetMaterialShapes.Diamond,
+                isBusy = isExportingReport,
+                enabled = !isExportingReport,
+                onClick = onExportReportPdf,
+                testTag = "overview_export_pdf_card",
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExpressiveBentoToolTile(
+    title: String,
+    badgeText: String,
+    icon: ImageVector,
+    cardContainer: Color,
+    accentContainer: Color,
+    accentContent: Color,
+    startPolygon: RoundedPolygon,
+    endPolygon: RoundedPolygon,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+    isBusy: Boolean = false,
+    enabled: Boolean = true
+) {
+    ExpressiveMorphSurface(
+        onClick = onClick,
+        color = cardContainer,
+        enabled = enabled,
+        restCorner = ExpressiveCornerTokens.Card,
+        pressedCorner = ExpressiveCornerTokens.TilePressed,
+        modifier = modifier.testTag(testTag)
+    ) { isPressed ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MorphingMaterialShapeBadge(
+                    startPolygon = startPolygon,
+                    endPolygon = endPolygon,
+                    morphed = isPressed || isBusy,
+                    containerColor = accentContainer,
+                    size = 46.dp
+                ) {
+                    if (isBusy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = accentContent
+                        )
+                    } else {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = accentContent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.62f),
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = AppIcons.Rounded.ChevronRight,
+                            contentDescription = title,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
-        )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = badgeText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 
@@ -668,65 +923,97 @@ private fun OverviewSummaryCard(
         ).distinctBy { it.label }
     }
     val copyMode = LocalCopyMode.current
-    DiagnosticCard(modifier = Modifier.testTag("overview_summary_card")) {
-        SectionHeader(
-            title = "Device Summary",
-            subtitle = when (copyMode) {
-                CopyMode.ALL -> "Tap any value to copy"
-                CopyMode.IMPORTANT -> "Key specs only are copyable"
-                CopyMode.NONE -> "Read-only (copying disabled)"
-            },
-            icon = AppIcons.Outlined.Memory
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        rows.forEachIndexed { index, row ->
-            key(row.label) {
-                SpecRowItem(
-                    row = row,
-                    onCopy = onCopy,
-                    showDivider = index < rows.lastIndex
-                )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("overview_summary_card"),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        ExpressiveSectionLabel(
+            text = "Device Summary",
+            trailing = {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Text(
+                        text = when (copyMode) {
+                            CopyMode.ALL -> "Tap to copy"
+                            CopyMode.IMPORTANT -> "Key specs"
+                            CopyMode.NONE -> "Read-only"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
             }
-        }
+        )
+        ExpressiveSpecGroup(
+            rows = rows,
+            onCopy = onCopy,
+            tileColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HeroTagChip(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     subLabel: String,
+    badgePolygon: RoundedPolygon,
+    badgeContainer: Color,
+    badgeTint: Color,
     modifier: Modifier = Modifier
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val isAmoled = LocalIsAmoledTheme.current
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
+        shape = RoundedCornerShape(ExpressiveCornerTokens.Chip),
+        color = if (isAmoled) {
+            scheme.surfaceContainerHigh
+        } else {
+            scheme.surfaceContainerLowest.copy(alpha = 0.78f)
+        },
+        border = if (isAmoled) {
+            BorderStroke(0.5.dp, scheme.outlineVariant.copy(alpha = 0.5f))
+        } else {
+            null
+        }
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
-            )
+            MaterialShapeBadge(
+                polygon = badgePolygon,
+                containerColor = badgeContainer,
+                size = 30.dp
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = badgeTint,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
             Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = scheme.onSurface,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subLabel,
                     style = MonoCaptionStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -734,57 +1021,109 @@ private fun HeroTagChip(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun GaugeTile(
     title: String,
     progress: Float,
     centerLabel: String,
     detailLabel: String,
-    accentColor: androidx.compose.ui.graphics.Color,
+    accentColor: Color,
+    tileContainer: Color,
+    badgeStart: RoundedPolygon,
+    badgeEnd: RoundedPolygon,
+    badgeColor: Color,
+    badgeTint: Color,
     gaugeSize: Dp = 70.dp,
-    strokeWidth: Dp = 7.dp,
+    strokeWidth: Dp = 8.dp,
     onClick: () -> Unit,
     testTag: String
 ) {
-    Column(
+    val reducedMotion = rememberReducedMotionEnabled()
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (isPressed) 14.dp else 22.dp,
+        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "gauge_corner_morph"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && !reducedMotion) 0.96f else 1f,
+        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "gauge_press_scale"
+    )
+    val shape = RoundedCornerShape(corner)
+
+    Surface(
+        shape = shape,
+        color = tileContainer,
+        border = amoledCardBorder(0.55f),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
             .minimumInteractiveComponentSize()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 2.dp, vertical = 4.dp)
-            .testTag(testTag),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick
+            )
+            .testTag(testTag)
     ) {
-        CircularMetricGauge(
-            progress = progress,
-            centerLabel = centerLabel,
-            centerSubLabel = null,
-            accentColor = accentColor,
-            size = gaugeSize,
-            strokeWidth = strokeWidth
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = detailLabel,
-            style = MonoCaptionStyle.copy(
-                fontSize = 11.sp,
-                lineHeight = 14.sp
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                CircularMetricGauge(
+                    progress = progress,
+                    centerLabel = centerLabel,
+                    centerSubLabel = null,
+                    accentColor = accentColor,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.65f),
+                    size = gaugeSize,
+                    strokeWidth = strokeWidth
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                MorphingMaterialShapeBadge(
+                    startPolygon = badgeStart,
+                    endPolygon = badgeEnd,
+                    morphed = isPressed,
+                    containerColor = badgeColor,
+                    size = 10.dp
+                ) {}
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = detailLabel,
+                style = MonoCaptionStyle.copy(
+                    fontSize = 10.5.sp,
+                    lineHeight = 13.5.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -793,41 +1132,51 @@ private fun QuickStatusCard(
     title: String,
     statusText: String,
     tone: StatusTone,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
+    startPolygon: RoundedPolygon,
+    endPolygon: RoundedPolygon,
+    badgeContainerColor: Color,
+    badgeIconTint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    ExpressiveMorphSurface(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        restCorner = ExpressiveCornerTokens.Tile,
+        pressedCorner = ExpressiveCornerTokens.TilePressed,
         modifier = modifier
-            .clip(MaterialTheme.shapes.large)
-            .minimumInteractiveComponentSize()
-            .clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        border = amoledCardBorder()
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    ) { isPressed ->
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
+                MorphingMaterialShapeBadge(
+                    startPolygon = startPolygon,
+                    endPolygon = endPolygon,
+                    morphed = isPressed,
+                    containerColor = badgeContainerColor,
+                    size = 40.dp
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = badgeIconTint,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(modifier = Modifier.height(10.dp))
             StatusPill(text = statusText, tone = tone)
         }
     }

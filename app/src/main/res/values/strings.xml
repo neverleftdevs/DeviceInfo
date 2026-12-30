@@ -67,8 +67,8 @@
     <string name="settings_status_shizuku_ready">Shizuku ready</string>
     <string name="settings_status_shizuku_off">Shizuku off</string>
     <string name="settings_theme_preview_system_desc">Follows Android system Light or Dark appearance automatically</string>
-    <string name="settings_theme_preview_light_desc">Bright canvas with crisp cobalt accents and soft tinted cards</string>
-    <string name="settings_theme_preview_dark_desc">Elevated slate-charcoal dark surfaces for comfortable low-light viewing</string>
+    <string name="settings_theme_preview_light_desc">Crisp frost canvas with glacier teal accents and tonal grouped surfaces</string>
+    <string name="settings_theme_preview_dark_desc">Deep obsidian surfaces with luminous teal highlights for low-light clarity</string>
     <string name="settings_theme_preview_amoled_desc">Pure black (#000000) background with deep outlined surfaces for OLED displays</string>
     <string name="settings_about">About Bonnet</string>
     <string name="settings_about_desc">Developer identity, installed version, GitHub &amp; Instagram links</string>

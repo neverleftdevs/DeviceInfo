@@ -15,10 +15,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,9 +28,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,22 +44,25 @@ import androidx.compose.ui.unit.dp
 import com.example.model.SensorDetail
 import com.example.model.SpecRow
 import com.example.model.StatusTone
+import com.example.ui.components.BonnetMaterialShapes
 import com.example.ui.components.DiagnosticCard
+import com.example.ui.components.ExpressiveSpecGroup
 import com.example.ui.components.SectionHeader
-import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
 import com.example.ui.theme.AnimatedExpandChevron
-import com.example.ui.theme.MonoCaptionStyle
-import java.util.Locale
 import com.example.ui.theme.AppIcons
+import com.example.ui.theme.DeviceInfoMotion
+import com.example.ui.theme.MonoCaptionStyle
+import com.example.ui.theme.rememberReducedMotionEnabled
+import java.util.Locale
 
-private val SensorSearchShape = RoundedCornerShape(16.dp)
-private val SensorCardShape = RoundedCornerShape(16.dp)
-private val SensorToggleShape = RoundedCornerShape(10.dp)
-private val SensorDetailsShape = RoundedCornerShape(12.dp)
-private val SensorMetaChipShape = RoundedCornerShape(8.dp)
+private val SensorSearchShape = CircleShape
+private val SensorCardShape = RoundedCornerShape(22.dp)
+private val SensorToggleShape = CircleShape
+private val SensorMetaChipShape = CircleShape
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SensorsHeaderCard(
     totalCount: Int,
@@ -66,6 +71,7 @@ fun SensorsHeaderCard(
     onSensorQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scheme = MaterialTheme.colorScheme
     DiagnosticCard(
         modifier = modifier.testTag("hardware_sensors_card")
     ) {
@@ -73,6 +79,9 @@ fun SensorsHeaderCard(
             title = "Sensors",
             subtitle = "$totalCount unique sensors detected",
             icon = AppIcons.Outlined.Sensors,
+            iconShape = BonnetMaterialShapes.Diamond.toShape(),
+            iconContainerColor = scheme.secondaryContainer,
+            iconTint = scheme.onSecondaryContainer,
             trailing = {
                 StatusPill(
                     text = if (sensorQuery.isBlank()) "$totalCount sensors" else "$filteredCount/$totalCount",
@@ -218,7 +227,12 @@ internal fun SensorEntryCard(
                 )
             }
 
-            if (detailsExpanded) {
+            val reducedMotion = rememberReducedMotionEnabled()
+            AnimatedVisibility(
+                visible = detailsExpanded,
+                enter = DeviceInfoMotion.expandEnter(reducedMotion),
+                exit = DeviceInfoMotion.expandExit(reducedMotion)
+            ) {
                 val detailRows = remember(sensor) {
                     listOf(
                         SpecRow("Raw Name", sensor.rawName, isMonospace = true),
@@ -240,30 +254,12 @@ internal fun SensorEntryCard(
                         )
                     )
                 }
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    shape = SensorDetailsShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = amoledCardBorder(0.55f)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        detailRows.forEachIndexed { idx, row ->
-                            key(row.label) {
-                                SpecRowItem(
-                                    row = row,
-                                    onCopy = onCopy,
-                                    showDivider = idx < detailRows.lastIndex
-                                )
-                            }
-                        }
-                    }
-                }
+                ExpressiveSpecGroup(
+                    rows = detailRows,
+                    onCopy = onCopy,
+                    tileColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
             }
         }
     }

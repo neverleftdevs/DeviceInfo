@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,6 +77,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.RoundedPolygon
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.atlas.AtlasConfigSnapshot
@@ -84,8 +88,15 @@ import com.example.data.atlas.AtlasQuickPrompts
 import com.example.data.atlas.AtlasRole
 import com.example.model.DeviceDiagnosticsSnapshot
 import com.example.model.StatusTone
+import com.example.ui.components.BonnetMaterialShapes
+import com.example.ui.components.ExpressiveHeroBloomBackdrop
+import com.example.ui.components.ExpressiveMorphSurface
+import com.example.ui.components.ExpressiveSectionLabel
+import com.example.ui.components.ExpressiveTone
+import com.example.ui.components.MaterialShapeBadge
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
+import com.example.ui.components.expressiveColorPair
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.LocalIsAmoledTheme
 import com.example.ui.theme.LocalStatusColors
@@ -515,81 +526,95 @@ private fun AtlasEmptyStateHero(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(26.dp),
+            shape = RoundedCornerShape(30.dp),
             color = if (isAmoled) {
                 MaterialTheme.colorScheme.surfaceContainerLow
             } else {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                MaterialTheme.colorScheme.surfaceContainerLow
             },
-            border = amoledCardBorder(0.7f),
+            border = amoledCardBorder(0.75f),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .drawBehind {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(primary.copy(alpha = 0.16f), Color.Transparent),
-                                center = Offset(size.width * 0.5f, 0f),
-                                radius = size.maxDimension * 0.7f
-                            )
-                        )
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(secondary.copy(alpha = 0.12f), Color.Transparent),
-                                center = Offset(size.width * 0.9f, size.height),
-                                radius = size.maxDimension * 0.5f
-                            )
-                        )
+            Box(modifier = Modifier.fillMaxWidth()) {
+                ExpressiveHeroBloomBackdrop(
+                    primaryBloomColor = primary,
+                    secondaryBloomColor = MaterialTheme.colorScheme.tertiary,
+                    dotColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.065f),
+                    modifier = Modifier.matchParentSize()
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 26.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    MaterialShapeBadge(
+                        polygon = BonnetMaterialShapes.Cookie9,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                        size = 82.dp
+                    ) {
+                        AtlasOrbBadge(size = 60.dp, animated = true)
                     }
-                    .padding(horizontal = 20.dp, vertical = 22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                AtlasOrbBadge(size = 64.dp, animated = true)
-                Text(
-                    text = "Meet ATLAS AI",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = if (snapshot != null) {
-                        "Ready to inspect your ${snapshot.overview.manufacturer} ${snapshot.overview.model} " +
-                            "or answer any question about Bonnet and Android ($modelLabel)."
-                    } else {
-                        "Ask anything about your Android device, diagnostics, or Bonnet ($modelLabel)."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
+                    Text(
+                        text = "Meet ATLAS AI",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = if (snapshot != null) {
+                            "Ready to inspect your ${snapshot.overview.manufacturer} ${snapshot.overview.model} " +
+                                "or answer any question about Bonnet and Android ($modelLabel)."
+                        } else {
+                            "Ask anything about your Android device, diagnostics, or Bonnet ($modelLabel)."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
 
-        Text(
-            text = "SUGGESTED DIAGNOSTICS",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
+        ExpressiveSectionLabel(
+            text = "Suggested Diagnostics",
             modifier = Modifier.padding(start = 6.dp)
         )
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val useTwoColumns = maxWidth >= 340.dp
+            val tones = listOf(
+                ExpressiveTone.PRIMARY,
+                ExpressiveTone.SECONDARY,
+                ExpressiveTone.TERTIARY,
+                ExpressiveTone.PRIMARY,
+                ExpressiveTone.TERTIARY,
+                ExpressiveTone.SECONDARY
+            )
+            val badgePolygons = listOf(
+                BonnetMaterialShapes.Cookie9,
+                BonnetMaterialShapes.Clover4,
+                BonnetMaterialShapes.SoftBurst,
+                BonnetMaterialShapes.Arch,
+                BonnetMaterialShapes.Diamond,
+                BonnetMaterialShapes.Cookie7
+            )
             if (useTwoColumns) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AtlasQuickPrompts.starterCards.chunked(2).forEach { pair ->
+                    AtlasQuickPrompts.starterCards.chunked(2).forEachIndexed { rowIdx, pair ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            pair.forEach { card ->
+                            pair.forEachIndexed { colIdx, card ->
+                                val idx = rowIdx * 2 + colIdx
                                 AtlasStarterCard(
                                     prompt = card,
                                     icon = starterPromptIcon(card.id),
+                                    tone = tones[idx % tones.size],
+                                    badgePolygon = badgePolygons[idx % badgePolygons.size],
                                     onClick = { onSelectPrompt(card) },
                                     modifier = Modifier.weight(1f)
                                 )
@@ -599,10 +624,12 @@ private fun AtlasEmptyStateHero(
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AtlasQuickPrompts.starterCards.forEach { card ->
+                    AtlasQuickPrompts.starterCards.forEachIndexed { idx, card ->
                         AtlasStarterCard(
                             prompt = card,
                             icon = starterPromptIcon(card.id),
+                            tone = tones[idx % tones.size],
+                            badgePolygon = badgePolygons[idx % badgePolygons.size],
                             onClick = { onSelectPrompt(card) },
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -628,42 +655,47 @@ private fun AtlasStarterCard(
     prompt: AtlasQuickPrompt,
     icon: ImageVector,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tone: ExpressiveTone = ExpressiveTone.SECONDARY,
+    badgePolygon: RoundedPolygon = BonnetMaterialShapes.Cookie9
 ) {
-    Surface(
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .minimumInteractiveComponentSize()
-            .clickable(onClick = onClick)
-            .testTag("atlas_prompt_${prompt.id}"),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = amoledCardBorder(0.65f)
-    ) {
+    val palette = expressiveColorPair(tone)
+    val isAmoled = LocalIsAmoledTheme.current
+    ExpressiveMorphSurface(
+        onClick = onClick,
+        color = if (isAmoled) {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        } else {
+            palette.container.copy(alpha = 0.42f)
+        },
+        restCorner = 24.dp,
+        pressedCorner = 14.dp,
+        border = amoledCardBorder(0.75f),
+        modifier = modifier.testTag("atlas_prompt_${prompt.id}")
+    ) { _ ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
-                modifier = Modifier.size(34.dp)
+            MaterialShapeBadge(
+                polygon = badgePolygon,
+                containerColor = palette.container,
+                size = 42.dp
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = palette.onContainer,
+                    modifier = Modifier.size(20.dp)
+                )
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = prompt.title,
                     style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -850,21 +882,27 @@ private fun AtlasComposerBar(
     onStop: () -> Unit,
     onOpenSetup: () -> Unit
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = amoledCardBorder(0.85f),
+            shape = RoundedCornerShape(30.dp),
+            tonalElevation = 4.dp,
+            shadowElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth()
         ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
             if (!hasApiKey) {
                 Surface(
                     modifier = Modifier
@@ -960,6 +998,7 @@ private fun AtlasComposerBar(
                     }
                 }
             }
+        }
         }
     }
 }

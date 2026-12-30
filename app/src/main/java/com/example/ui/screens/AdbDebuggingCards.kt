@@ -12,17 +12,18 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -33,15 +34,17 @@ import androidx.compose.ui.unit.dp
 import com.example.model.AdbInfo
 import com.example.model.SpecRow
 import com.example.model.StatusTone
+import com.example.ui.components.BonnetMaterialShapes
 import com.example.ui.components.DiagnosticCard
+import com.example.ui.components.ExpressiveSpecGroup
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.SectionHeader
-import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.DeviceInfoMotion
+import com.example.ui.theme.ExpressiveGroupShapes
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.AccessStatusToneMapper
-import com.example.ui.theme.AppIcons
 
 private data class GuideStep(
     val number: Int,
@@ -49,6 +52,7 @@ private data class GuideStep(
     val detail: String
 )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AdbStatusCard(
     adb: AdbInfo,
@@ -57,6 +61,7 @@ fun AdbStatusCard(
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
 
+    val scheme = MaterialTheme.colorScheme
     DiagnosticCard(
         modifier = modifier.testTag("access_adb_card")
     ) {
@@ -64,6 +69,9 @@ fun AdbStatusCard(
             title = "ADB & Debugging",
             subtitle = "USB debugging state, authorization & properties",
             icon = AppIcons.Outlined.Adb,
+            iconShape = BonnetMaterialShapes.Clover4.toShape(),
+            iconContainerColor = scheme.secondaryContainer,
+            iconTint = scheme.onSecondaryContainer,
             trailing = {
                 StatusPill(
                     text = adb.statusHeadline,
@@ -125,9 +133,7 @@ fun AdbStatusCard(
             ) + adb.adbProperties
         }
 
-        baseRows.forEachIndexed { idx, row ->
-            SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < baseRows.lastIndex)
-        }
+        ExpressiveSpecGroup(rows = baseRows, onCopy = onCopy)
 
         val combinedRestrictionNote = remember(adb.restrictionNotes) {
             val cleaned = adb.restrictionNotes.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
@@ -148,6 +154,7 @@ fun AdbStatusCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun UsbDebuggingGuideCard(
     adb: AdbInfo,
@@ -157,6 +164,7 @@ fun UsbDebuggingGuideCard(
     val reducedMotion = rememberReducedMotionEnabled()
     val (pillText, pillTone) = AccessStatusToneMapper.mapUsbGuideBadge(adb)
 
+    val scheme = MaterialTheme.colorScheme
     DiagnosticCard(
         modifier = modifier.testTag("access_usb_debugging_guide_card")
     ) {
@@ -164,6 +172,9 @@ fun UsbDebuggingGuideCard(
             title = "USB Debugging Guide",
             subtitle = "Wired ADB setup & RSA trust",
             icon = AppIcons.Outlined.Usb,
+            iconShape = BonnetMaterialShapes.Diamond.toShape(),
+            iconContainerColor = scheme.primaryContainer,
+            iconTint = scheme.onPrimaryContainer,
             trailing = { StatusPill(text = pillText, tone = pillTone) }
         )
         Spacer(modifier = Modifier.height(10.dp))
@@ -204,6 +215,7 @@ fun UsbDebuggingGuideCard(
             if (adb.developerOptionsEnabled == false) {
                 FilledTonalButton(
                     onClick = onOpenUsbDebuggingSettings,
+                    shape = CircleShape,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
@@ -222,6 +234,7 @@ fun UsbDebuggingGuideCard(
             } else {
                 Button(
                     onClick = onOpenUsbDebuggingSettings,
+                    shape = CircleShape,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
@@ -270,53 +283,66 @@ private val UsbGuideSteps = listOf(
     )
 )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun GuideStepList(steps: List<GuideStep>) {
+    val scheme = MaterialTheme.colorScheme
+    val cookieShape = BonnetMaterialShapes.Cookie9.toShape()
+    val cloverShape = BonnetMaterialShapes.Cookie7.toShape()
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(2.5.dp)
     ) {
         steps.forEachIndexed { index, step ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
+            val shape = ExpressiveGroupShapes.forIndex(index, steps.size)
+            val stepShape = if (index % 2 == 0) cookieShape else cloverShape
+            val (badgeBg, badgeFg) = when (index % 3) {
+                0 -> scheme.primaryContainer to scheme.onPrimaryContainer
+                1 -> scheme.secondaryContainer to scheme.onSecondaryContainer
+                else -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+            }
+            Surface(
+                shape = shape,
+                color = scheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
+                Row(
                     modifier = Modifier
-                        .padding(top = 2.dp)
-                        .size(24.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Surface(
+                        shape = stepShape,
+                        color = badgeBg,
+                        modifier = Modifier
+                            .padding(top = 1.dp)
+                            .size(30.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = step.number.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = badgeFg,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = step.number.toString(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            fontWeight = FontWeight.Bold
+                            text = step.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = step.detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = step.title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = step.detail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            if (index < steps.lastIndex) {
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                )
             }
         }
     }

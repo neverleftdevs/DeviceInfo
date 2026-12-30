@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.example.ui.screens
 
 import android.os.Build
@@ -52,6 +54,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -93,6 +96,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.graphics.shapes.RoundedPolygon
 import com.example.BuildConfig
 import com.example.R
 import com.example.model.RootStatusInfo
@@ -100,6 +104,9 @@ import com.example.model.ShizukuConnectionState
 import com.example.model.ShizukuStatusInfo
 import com.example.model.StatusTone
 import com.example.model.ThemeMode
+import com.example.ui.components.BonnetMaterialShapes
+import com.example.ui.components.ExpressiveHeroBloomBackdrop
+import com.example.ui.components.MaterialShapeBadge
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
@@ -107,6 +114,7 @@ import com.example.ui.theme.BackgroundAmoled
 import com.example.ui.theme.BackgroundDark
 import com.example.ui.theme.BackgroundLight
 import com.example.ui.theme.DeviceInfoMotion
+import com.example.ui.theme.ExpressiveGroupShapes
 import com.example.ui.theme.LocalIsAmoledTheme
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.ui.theme.PrimaryDark
@@ -116,6 +124,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
 import com.example.ui.theme.AppIcons
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.shape.CircleShape
 
 private const val WELCOME_PAGE_COUNT = 5
 
@@ -171,52 +181,17 @@ fun WelcomeScreen(
         modifier = modifier
             .fillMaxSize()
             .background(backgroundColor)
-            .drawBehind {
-                if (!isAmoled) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                primaryGlow.copy(alpha = 0.14f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.88f, size.height * 0.12f),
-                            radius = size.maxDimension * 0.55f
-                        ),
-                        radius = size.maxDimension * 0.55f,
-                        center = Offset(size.width * 0.88f, size.height * 0.12f)
-                    )
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                secondaryGlow.copy(alpha = 0.11f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.12f, size.height * 0.86f),
-                            radius = size.maxDimension * 0.5f
-                        ),
-                        radius = size.maxDimension * 0.5f,
-                        center = Offset(size.width * 0.12f, size.height * 0.86f)
-                    )
-                } else {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                primaryGlow.copy(alpha = 0.08f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.5f, size.height * 0.24f),
-                            radius = size.maxDimension * 0.45f
-                        ),
-                        radius = size.maxDimension * 0.45f,
-                        center = Offset(size.width * 0.5f, size.height * 0.24f)
-                    )
-                }
-            }
             .statusBarsPadding()
             .navigationBarsPadding()
             .testTag("welcome_screen"),
         contentAlignment = Alignment.TopCenter
     ) {
+        ExpressiveHeroBloomBackdrop(
+            primaryBloomColor = primaryGlow,
+            secondaryBloomColor = if (isAmoled) primaryGlow else scheme.tertiary,
+            dotColor = scheme.onBackground.copy(alpha = if (isAmoled) 0.055f else 0.065f),
+            modifier = Modifier.fillMaxSize()
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -515,15 +490,21 @@ private fun WelcomeDiagnosticsPage(
             ) {
                 WelcomeCapabilityChip(
                     icon = AppIcons.Outlined.Memory,
-                    label = stringResource(R.string.welcome_page1_pill_telemetry)
+                    label = stringResource(R.string.welcome_page1_pill_telemetry),
+                    containerColor = scheme.primaryContainer,
+                    contentColor = scheme.onPrimaryContainer
                 )
                 WelcomeCapabilityChip(
                     icon = AppIcons.Outlined.Sensors,
-                    label = stringResource(R.string.welcome_page1_pill_sensors)
+                    label = stringResource(R.string.welcome_page1_pill_sensors),
+                    containerColor = scheme.secondaryContainer,
+                    contentColor = scheme.onSecondaryContainer
                 )
                 WelcomeCapabilityChip(
                     icon = AppIcons.Outlined.PictureAsPdf,
-                    label = stringResource(R.string.welcome_page1_pill_pdf)
+                    label = stringResource(R.string.welcome_page1_pill_pdf),
+                    containerColor = scheme.tertiaryContainer,
+                    contentColor = scheme.onTertiaryContainer
                 )
             }
         }
@@ -540,6 +521,38 @@ private fun WelcomePowerToolsPage() {
             .padding(vertical = 12.dp),
         verticalArrangement = Arrangement.Center
     ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MaterialShapeBadge(
+                polygon = BonnetMaterialShapes.Clover4,
+                containerColor = scheme.secondaryContainer,
+                size = 54.dp,
+                rotationDegrees = 18f
+            ) {
+                Icon(
+                    imageVector = AppIcons.Outlined.AdminPanelSettings,
+                    contentDescription = null,
+                    tint = scheme.onSecondaryContainer,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+            MaterialShapeBadge(
+                polygon = BonnetMaterialShapes.Cookie9,
+                containerColor = scheme.tertiaryContainer,
+                size = 42.dp,
+                rotationDegrees = 10f
+            ) {
+                Icon(
+                    imageVector = AppIcons.Outlined.Apps,
+                    contentDescription = null,
+                    tint = scheme.onTertiaryContainer,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = stringResource(R.string.welcome_page2_eyebrow),
             style = MaterialTheme.typography.labelMedium.copy(
@@ -563,27 +576,33 @@ private fun WelcomePowerToolsPage() {
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             WelcomeFeatureCard(
                 icon = AppIcons.Outlined.AdminPanelSettings,
                 title = stringResource(R.string.welcome_page2_feat1_title),
                 description = stringResource(R.string.welcome_page2_feat1_desc),
                 containerColor = scheme.primaryContainer,
-                onContainerColor = scheme.onPrimaryContainer
+                onContainerColor = scheme.onPrimaryContainer,
+                badgePolygon = BonnetMaterialShapes.Cookie9,
+                cardShape = ExpressiveGroupShapes.Top
             )
             WelcomeFeatureCard(
                 icon = AppIcons.Outlined.Apps,
                 title = stringResource(R.string.welcome_page2_feat2_title),
                 description = stringResource(R.string.welcome_page2_feat2_desc),
                 containerColor = scheme.secondaryContainer,
-                onContainerColor = scheme.onSecondaryContainer
+                onContainerColor = scheme.onSecondaryContainer,
+                badgePolygon = BonnetMaterialShapes.Clover4,
+                cardShape = ExpressiveGroupShapes.Middle
             )
             WelcomeFeatureCard(
                 icon = AppIcons.Outlined.DashboardCustomize,
                 title = stringResource(R.string.welcome_page2_feat3_title),
                 description = stringResource(R.string.welcome_page2_feat3_desc),
                 containerColor = scheme.tertiaryContainer,
-                onContainerColor = scheme.onTertiaryContainer
+                onContainerColor = scheme.onTertiaryContainer,
+                badgePolygon = BonnetMaterialShapes.SoftBurst,
+                cardShape = ExpressiveGroupShapes.Bottom
             )
         }
     }
@@ -599,6 +618,20 @@ private fun WelcomeAtlasAiPage() {
             .padding(vertical = 12.dp),
         verticalArrangement = Arrangement.Center
     ) {
+        MaterialShapeBadge(
+            polygon = BonnetMaterialShapes.SoftBurst,
+            containerColor = scheme.primaryContainer,
+            size = 58.dp,
+            rotationDegrees = 10f
+        ) {
+            Icon(
+                imageVector = AppIcons.Outlined.AutoAwesome,
+                contentDescription = null,
+                tint = scheme.onPrimaryContainer,
+                modifier = Modifier.size(28.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = stringResource(R.string.welcome_page3_eyebrow),
             style = MaterialTheme.typography.labelMedium.copy(
@@ -622,27 +655,33 @@ private fun WelcomeAtlasAiPage() {
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             WelcomeFeatureCard(
                 icon = AppIcons.Outlined.Key,
                 title = stringResource(R.string.welcome_page3_feat1_title),
                 description = stringResource(R.string.welcome_page3_feat1_desc),
                 containerColor = scheme.primaryContainer,
-                onContainerColor = scheme.onPrimaryContainer
+                onContainerColor = scheme.onPrimaryContainer,
+                badgePolygon = BonnetMaterialShapes.Diamond,
+                cardShape = ExpressiveGroupShapes.Top
             )
             WelcomeFeatureCard(
                 icon = AppIcons.Outlined.Memory,
                 title = stringResource(R.string.welcome_page3_feat2_title),
                 description = stringResource(R.string.welcome_page3_feat2_desc),
                 containerColor = scheme.secondaryContainer,
-                onContainerColor = scheme.onSecondaryContainer
+                onContainerColor = scheme.onSecondaryContainer,
+                badgePolygon = BonnetMaterialShapes.Arch,
+                cardShape = ExpressiveGroupShapes.Middle
             )
             WelcomeFeatureCard(
                 icon = AppIcons.Outlined.AutoAwesome,
                 title = stringResource(R.string.welcome_page3_feat3_title),
                 description = stringResource(R.string.welcome_page3_feat3_desc),
                 containerColor = scheme.tertiaryContainer,
-                onContainerColor = scheme.onTertiaryContainer
+                onContainerColor = scheme.onTertiaryContainer,
+                badgePolygon = BonnetMaterialShapes.Cookie7,
+                cardShape = ExpressiveGroupShapes.Bottom
             )
         }
     }
@@ -874,6 +913,7 @@ private fun WelcomePermissionsPage(
             statusTone = rootTone,
             containerColor = scheme.secondaryContainer,
             onContainerColor = scheme.onSecondaryContainer,
+            badgePolygon = BonnetMaterialShapes.Arch,
             modifier = Modifier.testTag("welcome_perm_root_card"),
             actions = rootActions
         )
@@ -912,6 +952,7 @@ private fun WelcomePermissionsPage(
             statusTone = notifTone,
             containerColor = scheme.tertiaryContainer,
             onContainerColor = scheme.onTertiaryContainer,
+            badgePolygon = BonnetMaterialShapes.Sunny,
             modifier = Modifier.testTag("welcome_perm_notifications_card"),
             actions = notifActions
         )
@@ -948,6 +989,7 @@ private fun WelcomePermissionsPage(
             statusTone = installTone,
             containerColor = scheme.surfaceContainerHighest,
             onContainerColor = scheme.onSurface,
+            badgePolygon = BonnetMaterialShapes.Diamond,
             modifier = Modifier.testTag("welcome_perm_install_card"),
             actions = installActions
         )
@@ -972,11 +1014,13 @@ private fun WelcomePermissionCard(
     containerColor: Color,
     onContainerColor: Color,
     modifier: Modifier = Modifier,
+    badgePolygon: RoundedPolygon = BonnetMaterialShapes.Cookie9,
+    cardShape: Shape = RoundedCornerShape(24.dp),
     actions: (@Composable () -> Unit)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = cardShape,
         color = scheme.surfaceContainerLow,
         border = amoledCardBorder(0.75f),
         modifier = modifier.fillMaxWidth()
@@ -984,7 +1028,7 @@ private fun WelcomePermissionCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
@@ -992,19 +1036,17 @@ private fun WelcomePermissionCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = containerColor,
-                    modifier = Modifier.size(40.dp)
+                MaterialShapeBadge(
+                    polygon = badgePolygon,
+                    containerColor = containerColor,
+                    size = 44.dp
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = onContainerColor,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = onContainerColor,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
                 Text(
                     text = title,
@@ -1053,20 +1095,17 @@ private fun WelcomeThemeAndPrivacyPage(
             .padding(vertical = 12.dp),
         verticalArrangement = Arrangement.Center
     ) {
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = scheme.primaryContainer.copy(alpha = 0.72f),
-            border = amoledCardBorder(0.7f),
-            modifier = Modifier.size(56.dp)
+        MaterialShapeBadge(
+            polygon = BonnetMaterialShapes.Arch,
+            containerColor = scheme.primaryContainer,
+            size = 62.dp
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = AppIcons.Outlined.Shield,
-                    contentDescription = null,
-                    tint = scheme.onPrimaryContainer,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
+            Icon(
+                imageVector = AppIcons.Outlined.Shield,
+                contentDescription = null,
+                tint = scheme.onPrimaryContainer,
+                modifier = Modifier.size(28.dp)
+            )
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -1205,15 +1244,16 @@ private fun WelcomeThemeTile(
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = if (selected) scheme.primaryContainer else scheme.surfaceContainer,
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 0.75.dp,
-            color = if (selected) scheme.primary else scheme.outlineVariant.copy(alpha = 0.65f)
-        ),
+        border = if (selected) {
+            BorderStroke(1.5.dp, scheme.primary)
+        } else {
+            amoledCardBorder(0.45f)
+        },
         modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
     ) {
         Row(
@@ -1275,29 +1315,29 @@ private fun WelcomeThemeTile(
 @Composable
 private fun WelcomeCapabilityChip(
     icon: ImageVector,
-    label: String
+    label: String,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface
 ) {
-    val scheme = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = scheme.surfaceContainerHigh,
-        border = amoledCardBorder(0.7f)
+        shape = CircleShape,
+        color = containerColor
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = scheme.primary,
+                tint = contentColor,
                 modifier = Modifier.size(18.dp)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                color = scheme.onSurface
+                color = contentColor
             )
         }
     }
@@ -1309,13 +1349,15 @@ private fun WelcomeFeatureCard(
     title: String,
     description: String,
     containerColor: Color,
-    onContainerColor: Color
+    onContainerColor: Color,
+    badgePolygon: RoundedPolygon = BonnetMaterialShapes.Cookie9,
+    cardShape: Shape = RoundedCornerShape(24.dp)
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = cardShape,
         color = scheme.surfaceContainerLow,
-        border = amoledCardBorder(0.75f),
+        border = amoledCardBorder(0.7f),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -1325,19 +1367,17 @@ private fun WelcomeFeatureCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = containerColor,
-                modifier = Modifier.size(48.dp)
+            MaterialShapeBadge(
+                polygon = badgePolygon,
+                containerColor = containerColor,
+                size = 50.dp
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = onContainerColor,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = onContainerColor,
+                    modifier = Modifier.size(24.dp)
+                )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -1382,6 +1422,12 @@ private fun WelcomeTelemetryHeroGraphic(
         modifier = modifier.semantics { contentDescription = "Bonnet precision diagnostics emblem" },
         contentAlignment = Alignment.Center
     ) {
+        MaterialShapeBadge(
+            polygon = BonnetMaterialShapes.Cookie9,
+            containerColor = scheme.primaryContainer.copy(alpha = 0.34f),
+            size = 160.dp,
+            rotationDegrees = rotationDeg * 0.25f
+        ) {}
         Canvas(modifier = Modifier.fillMaxSize()) {
             val minDim = size.minDimension
             val center = Offset(size.width / 2f, size.height / 2f)
@@ -1395,7 +1441,7 @@ private fun WelcomeTelemetryHeroGraphic(
                 style = Stroke(width = 1.5.dp.toPx())
             )
             drawCircle(
-                color = scheme.primary.copy(alpha = 0.12f),
+                color = scheme.primary.copy(alpha = 0.14f),
                 radius = innerRadius,
                 center = center
             )
@@ -1409,16 +1455,16 @@ private fun WelcomeTelemetryHeroGraphic(
                 useCenter = false,
                 topLeft = arcTopLeft,
                 size = Size(arcDiameter, arcDiameter),
-                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
             )
             drawArc(
-                color = scheme.secondary,
+                color = scheme.tertiary,
                 startAngle = rotationDeg + 135f,
                 sweepAngle = 80f,
                 useCenter = false,
                 topLeft = arcTopLeft,
                 size = Size(arcDiameter, arcDiameter),
-                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
             )
 
             val nodeRad = Math.toRadians((rotationDeg - 65f).toDouble())
@@ -1428,12 +1474,12 @@ private fun WelcomeTelemetryHeroGraphic(
             )
             drawCircle(
                 color = scheme.primary,
-                radius = 5.dp.toPx(),
+                radius = 5.5.dp.toPx(),
                 center = nodePos
             )
             drawCircle(
                 color = scheme.surface,
-                radius = 2.dp.toPx(),
+                radius = 2.2.dp.toPx(),
                 center = nodePos
             )
         }
@@ -1441,7 +1487,7 @@ private fun WelcomeTelemetryHeroGraphic(
         WelcomeMiniIconMark(
             modifier = Modifier
                 .fillMaxSize(0.46f)
-                .clip(RoundedCornerShape(percent = 26))
+                .clip(RoundedCornerShape(percent = 28))
         )
     }
 }

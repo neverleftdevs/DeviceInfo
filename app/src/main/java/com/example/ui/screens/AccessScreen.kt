@@ -9,21 +9,25 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,18 +45,19 @@ import com.example.model.ShizukuConnectionState
 import com.example.model.ShizukuStatusInfo
 import com.example.model.SpecRow
 import com.example.model.StatusTone
+import com.example.ui.components.BonnetMaterialShapes
 import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.DraggableVerticalCardSlot
+import com.example.ui.components.ExpressiveSpecGroup
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.ProvideVerticalReorderState
 import com.example.ui.components.SectionHeader
-import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.components.verticalReorderContainer
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.DeviceInfoMotion
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.AccessStatusToneMapper
-import com.example.ui.theme.AppIcons
 
 @Composable
 fun AccessScreen(
@@ -171,6 +176,7 @@ fun AccessScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RootStatusCard(
     root: RootStatusInfo,
@@ -186,6 +192,7 @@ private fun RootStatusCard(
         rootAccessVerified = root.rootAccessVerified
     )
 
+    val scheme = MaterialTheme.colorScheme
     DiagnosticCard(
         modifier = modifier.testTag("access_root_card")
     ) {
@@ -193,6 +200,13 @@ private fun RootStatusCard(
             title = "Root Status",
             subtitle = "Passive detection & explicit verification",
             icon = AppIcons.Outlined.AdminPanelSettings,
+            iconShape = if (root.rootAccessVerified == true) {
+                BonnetMaterialShapes.Cookie9.toShape()
+            } else {
+                BonnetMaterialShapes.Arch.toShape()
+            },
+            iconContainerColor = scheme.primaryContainer,
+            iconTint = scheme.onPrimaryContainer,
             trailing = { StatusPill(text = rootAccessLabel, tone = rootAccessTone) }
         )
         Spacer(modifier = Modifier.height(10.dp))
@@ -241,9 +255,7 @@ private fun RootStatusCard(
             }
         }
 
-        rows.forEachIndexed { idx, row ->
-            SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
-        }
+        ExpressiveSpecGroup(rows = rows, onCopy = onCopy)
 
         val combinedCheckNote = remember(root.checkNotes) {
             val cleaned = root.checkNotes.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
@@ -267,8 +279,10 @@ private fun RootStatusCard(
         FilledTonalButton(
             onClick = onRequestVerify,
             enabled = !isVerifying,
+            shape = CircleShape,
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .testTag("verify_root_access_button")
         ) {
             Row(
@@ -292,6 +306,7 @@ private fun RootStatusCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ShizukuStatusCard(
     shizuku: ShizukuStatusInfo,
@@ -304,6 +319,7 @@ private fun ShizukuStatusCard(
     val reducedMotion = rememberReducedMotionEnabled()
     val tone = AccessStatusToneMapper.mapShizukuTone(shizuku.state)
 
+    val scheme = MaterialTheme.colorScheme
     DiagnosticCard(
         modifier = modifier.testTag("access_shizuku_card")
     ) {
@@ -311,6 +327,13 @@ private fun ShizukuStatusCard(
             title = "Shizuku Integration",
             subtitle = "Official dev.rikka.shizuku API",
             icon = AppIcons.Outlined.Terminal,
+            iconShape = if (shizuku.state == ShizukuConnectionState.CONNECTED) {
+                BonnetMaterialShapes.Sunny.toShape()
+            } else {
+                BonnetMaterialShapes.SoftBurst.toShape()
+            },
+            iconContainerColor = scheme.tertiaryContainer,
+            iconTint = scheme.onTertiaryContainer,
             trailing = { StatusPill(text = shizuku.headline, tone = tone) }
         )
         Spacer(modifier = Modifier.height(10.dp))
@@ -388,9 +411,7 @@ private fun ShizukuStatusCard(
                 )
             }
         }
-        rows.forEachIndexed { idx, row ->
-            SpecRowItem(row = row, onCopy = onCopy, showDivider = idx < rows.lastIndex)
-        }
+        ExpressiveSpecGroup(rows = rows, onCopy = onCopy)
 
         AnimatedContent(
             targetState = shizuku.state,
@@ -411,8 +432,10 @@ private fun ShizukuStatusCard(
                         Spacer(modifier = Modifier.height(14.dp))
                         Button(
                             onClick = onRequestPermission,
+                            shape = CircleShape,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .testTag("request_shizuku_permission_button")
                         ) {
                             Icon(AppIcons.Outlined.Key, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -426,8 +449,10 @@ private fun ShizukuStatusCard(
                         ) {
                             FilledTonalButton(
                                 onClick = onReconnect,
+                                shape = CircleShape,
                                 modifier = Modifier
                                     .weight(1f)
+                                    .heightIn(min = 48.dp)
                                     .testTag("reconnect_shizuku_button")
                             ) {
                                 Text("Refresh Status")
@@ -435,8 +460,10 @@ private fun ShizukuStatusCard(
                             shizuku.managerPackageName?.let { pkg ->
                                 androidx.compose.material3.OutlinedButton(
                                     onClick = { onOpenShizukuApp(pkg) },
+                                    shape = CircleShape,
                                     modifier = Modifier
                                         .weight(1f)
+                                        .heightIn(min = 48.dp)
                                         .testTag("open_shizuku_app_button")
                                 ) {
                                     Text("Open Shizuku")
@@ -451,7 +478,10 @@ private fun ShizukuStatusCard(
                         FilledTonalButton(
                             onClick = {},
                             enabled = false,
-                            modifier = Modifier.fillMaxWidth()
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                         ) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
@@ -472,8 +502,10 @@ private fun ShizukuStatusCard(
                         ) {
                             FilledTonalButton(
                                 onClick = onReconnect,
+                                shape = CircleShape,
                                 modifier = Modifier
                                     .weight(1f)
+                                    .heightIn(min = 48.dp)
                                     .testTag("reconnect_shizuku_button")
                             ) {
                                 Text("Reconnect")
@@ -481,8 +513,10 @@ private fun ShizukuStatusCard(
                             shizuku.managerPackageName?.let { pkg ->
                                 androidx.compose.material3.OutlinedButton(
                                     onClick = { onOpenShizukuApp(pkg) },
+                                    shape = CircleShape,
                                     modifier = Modifier
                                         .weight(1f)
+                                        .heightIn(min = 48.dp)
                                         .testTag("open_shizuku_app_button")
                                 ) {
                                     Text("Open Shizuku")

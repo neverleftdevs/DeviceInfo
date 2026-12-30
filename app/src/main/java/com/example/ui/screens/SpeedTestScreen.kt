@@ -1,8 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -27,10 +32,10 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -38,9 +43,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,9 +56,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -69,15 +76,20 @@ import com.example.model.CopyMode
 import com.example.model.SpecRow
 import com.example.model.SpeedTestPhase
 import com.example.model.StatusTone
+import com.example.ui.components.BonnetMaterialShapes
 import com.example.ui.components.DiagnosticCard
+import com.example.ui.components.ExpressiveHeroBloomBackdrop
+import com.example.ui.components.ExpressiveSpecGroup
+import com.example.ui.components.ExpressiveWavyLinearProgress
 import com.example.ui.components.LocalCopyMode
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.SectionHeader
-import com.example.ui.components.SpecRowItem
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
 import com.example.ui.components.isCopyAllowed
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.DeviceInfoMotion
+import com.example.ui.theme.LocalIsAmoledTheme
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.FormatUtils
@@ -87,9 +99,8 @@ import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.sin
-import com.example.ui.theme.AppIcons
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SpeedTestScreen(
     viewModel: SpeedTestViewModel,
@@ -123,6 +134,7 @@ fun SpeedTestScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -145,7 +157,8 @@ fun SpeedTestScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             )
         }
@@ -160,17 +173,41 @@ fun SpeedTestScreen(
         ) {
             // Live Speedometer Hero Card
             item(key = "speedometer_hero", contentType = "speedometer") {
-                DiagnosticCard(modifier = Modifier.testTag("speed_test_gauge_card")) {
-                    SectionHeader(
-                        title = "Throughput Meter",
-                        subtitle = if (connectivity.isConnected) {
-                            "${connectivity.activeTransport} · ${state.serverLabel}"
-                        } else {
-                            "Offline · No active internet connection"
-                        },
-                        icon = AppIcons.Outlined.Speed,
-                        trailing = { StatusPill(text = phasePill.first, tone = phasePill.second) }
-                    )
+                val scheme = MaterialTheme.colorScheme
+                val isAmoled = LocalIsAmoledTheme.current
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("speed_test_gauge_card"),
+                    shape = RoundedCornerShape(30.dp),
+                    color = scheme.surfaceContainerLow,
+                    border = amoledCardBorder(0.72f)
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        ExpressiveHeroBloomBackdrop(
+                            primaryBloomColor = if (state.phase == SpeedTestPhase.UPLOAD) scheme.tertiary else scheme.primary,
+                            secondaryBloomColor = scheme.secondary,
+                            dotColor = scheme.onSurface.copy(alpha = if (isAmoled) 0.08f else 0.09f),
+                            modifier = Modifier.matchParentSize()
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp)
+                        ) {
+                            SectionHeader(
+                                title = "Throughput Meter",
+                                subtitle = if (connectivity.isConnected) {
+                                    "${connectivity.activeTransport} · ${state.serverLabel}"
+                                } else {
+                                    "Offline · No active internet connection"
+                                },
+                                icon = AppIcons.Outlined.Speed,
+                                iconShape = BonnetMaterialShapes.SoftBurst.toShape(),
+                                iconContainerColor = scheme.primaryContainer,
+                                iconTint = scheme.onPrimaryContainer,
+                                trailing = { StatusPill(text = phasePill.first, tone = phasePill.second) }
+                            )
 
                     Spacer(modifier = Modifier.height(14.dp))
 
@@ -200,7 +237,7 @@ fun SpeedTestScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 210.dp),
+                            .heightIn(min = 236.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         SpeedometerArcGauge(
@@ -209,20 +246,20 @@ fun SpeedTestScreen(
                             gaugeSecondary = gaugeSecondary,
                             gaugeAccent = gaugeAccent,
                             trackColor = trackColor,
-                            modifier = Modifier.size(210.dp)
+                            modifier = Modifier.size(234.dp)
                         )
 
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
-                                .widthIn(max = 152.dp)
+                                .widthIn(max = 170.dp)
                                 .padding(top = 12.dp, start = 4.dp, end = 4.dp)
                         ) {
                             Text(
                                 text = mainNumberText,
-                                style = MaterialTheme.typography.displaySmall.copy(
+                                style = MaterialTheme.typography.displayMedium.copy(
                                     fontFeatureSettings = "tnum",
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.ExtraBold
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center,
@@ -258,12 +295,16 @@ fun SpeedTestScreen(
                     }
 
                     if (isRunning) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        LinearProgressIndicator(
-                            progress = { state.progress.coerceIn(0f, 1f) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        ExpressiveWavyLinearProgress(
+                            progress = state.progress.coerceIn(0f, 1f),
+                            accentColor = gaugeAccent,
+                            trackColor = trackColor,
+                            strokeWidth = 5.5.dp,
+                            amplitude = 3.dp,
+                            wavelength = 24.dp,
+                            animateWave = true,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
 
@@ -277,44 +318,65 @@ fun SpeedTestScreen(
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
+                    val ctaInteraction = remember { MutableInteractionSource() }
+                    val ctaPressed by ctaInteraction.collectIsPressedAsState()
+                    val ctaCorner by animateDpAsState(
+                        targetValue = if (ctaPressed) 14.dp else 28.dp,
+                        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
+                        label = "speed_cta_corner"
+                    )
                     if (isRunning) {
                         FilledTonalButton(
                             onClick = { viewModel.stopTest() },
+                            interactionSource = ctaInteraction,
+                            shape = RoundedCornerShape(ctaCorner),
                             colors = ButtonDefaults.filledTonalButtonColors(
                                 containerColor = MaterialTheme.colorScheme.errorContainer,
                                 contentColor = MaterialTheme.colorScheme.onErrorContainer
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 56.dp)
                                 .testTag("speed_test_action_button")
                         ) {
-                            Icon(AppIcons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Stop Speed Test")
+                            Text(
+                                "Stop Speed Test",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                            )
                         }
                     } else {
                         Button(
                             onClick = { viewModel.startTest(connectivity) },
+                            interactionSource = ctaInteraction,
+                            shape = RoundedCornerShape(ctaCorner),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 56.dp)
                                 .testTag("speed_test_action_button")
                         ) {
-                            Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(22.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 when (state.phase) {
                                     SpeedTestPhase.COMPLETED -> "Run Speed Test Again"
                                     SpeedTestPhase.ERROR -> "Retry Speed Test"
                                     else -> "Start Speed Test"
-                                }
+                                },
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                             )
+                        }
+                    }
                         }
                     }
                 }
             }
 
-            // Live 4-Metric Summary Grid (Ping, Jitter, Download, Upload)
+            // Live 4-Metric Material You Color-Triad Grid
             item(key = "metric_tiles", contentType = "metric_tiles") {
+                val scheme = MaterialTheme.colorScheme
+                val isAmoled = LocalIsAmoledTheme.current
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -325,7 +387,11 @@ fun SpeedTestScreen(
                             value = state.pingMs?.let { "${formatDecimal(it, 1)} ms" } ?: "—",
                             subLabel = "Median RTT",
                             icon = AppIcons.Outlined.Timer,
-                            accent = MaterialTheme.colorScheme.primary,
+                            accent = scheme.primary,
+                            badgeShape = BonnetMaterialShapes.Diamond.toShape(),
+                            cardContainer = if (isAmoled) scheme.surfaceContainerLow else scheme.primaryContainer.copy(alpha = 0.40f),
+                            badgeContainer = scheme.primaryContainer,
+                            badgeContent = scheme.onPrimaryContainer,
                             onClick = {
                                 state.pingMs?.let { onCopy("Ping", "${formatDecimal(it, 1)} ms") }
                             },
@@ -338,7 +404,11 @@ fun SpeedTestScreen(
                             value = state.jitterMs?.let { "${formatDecimal(it, 1)} ms" } ?: "—",
                             subLabel = "RTT Variance",
                             icon = AppIcons.Outlined.Timeline,
-                            accent = MaterialTheme.colorScheme.secondary,
+                            accent = scheme.secondary,
+                            badgeShape = BonnetMaterialShapes.Clover4.toShape(),
+                            cardContainer = if (isAmoled) scheme.surfaceContainerLow else scheme.secondaryContainer.copy(alpha = 0.46f),
+                            badgeContainer = scheme.secondaryContainer,
+                            badgeContent = scheme.onSecondaryContainer,
                             onClick = {
                                 state.jitterMs?.let { onCopy("Jitter", "${formatDecimal(it, 1)} ms") }
                             },
@@ -356,7 +426,11 @@ fun SpeedTestScreen(
                             value = state.downloadMbps?.let { "${formatSpeedNumber(it)} Mbps" } ?: "—",
                             subLabel = state.peakDownloadMbps?.let { "Peak ${formatSpeedNumber(it)} Mbps" } ?: "Sustained",
                             icon = AppIcons.Outlined.ArrowDownward,
-                            accent = MaterialTheme.colorScheme.primary,
+                            accent = scheme.primary,
+                            badgeShape = BonnetMaterialShapes.Arch.toShape(),
+                            cardContainer = if (isAmoled) scheme.surfaceContainerLow else scheme.primaryContainer.copy(alpha = 0.30f),
+                            badgeContainer = scheme.primaryContainer,
+                            badgeContent = scheme.onPrimaryContainer,
                             onClick = {
                                 state.downloadMbps?.let { onCopy("Download Speed", "${formatSpeedNumber(it)} Mbps") }
                             },
@@ -369,7 +443,11 @@ fun SpeedTestScreen(
                             value = state.uploadMbps?.let { "${formatSpeedNumber(it)} Mbps" } ?: "—",
                             subLabel = state.peakUploadMbps?.let { "Peak ${formatSpeedNumber(it)} Mbps" } ?: "Sustained",
                             icon = AppIcons.Outlined.ArrowUpward,
-                            accent = MaterialTheme.colorScheme.tertiary,
+                            accent = scheme.tertiary,
+                            badgeShape = BonnetMaterialShapes.SoftBurst.toShape(),
+                            cardContainer = if (isAmoled) scheme.surfaceContainerLow else scheme.tertiaryContainer.copy(alpha = 0.44f),
+                            badgeContainer = scheme.tertiaryContainer,
+                            badgeContent = scheme.onTertiaryContainer,
                             onClick = {
                                 state.uploadMbps?.let { onCopy("Upload Speed", "${formatSpeedNumber(it)} Mbps") }
                             },
@@ -437,15 +515,7 @@ fun SpeedTestScreen(
                             }
                         }
                     }
-                    rows.forEachIndexed { idx, row ->
-                        key(row.label) {
-                            SpecRowItem(
-                                row = row,
-                                onCopy = onCopy,
-                                showDivider = idx < rows.lastIndex
-                            )
-                        }
-                    }
+                    ExpressiveSpecGroup(rows = rows, onCopy = onCopy)
                 }
             }
 
@@ -537,6 +607,7 @@ private fun SpeedometerArcGauge(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SpeedMetricTile(
     label: String,
@@ -544,37 +615,78 @@ private fun SpeedMetricTile(
     subLabel: String,
     icon: ImageVector,
     accent: Color,
+    badgeShape: Shape,
+    cardContainer: Color,
+    badgeContainer: Color,
+    badgeContent: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val canCopy = isCopyAllowed(LocalCopyMode.current, label)
+    val reducedMotion = rememberReducedMotionEnabled()
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val tileCorner by animateDpAsState(
+        targetValue = if (isPressed && canCopy) 14.dp else 24.dp,
+        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "speed_tile_corner"
+    )
+    val tileScale by animateFloatAsState(
+        targetValue = if (isPressed && canCopy && !reducedMotion) 0.97f else 1f,
+        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "speed_tile_scale"
+    )
+    val tileShape = RoundedCornerShape(tileCorner)
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
+            .graphicsLayer {
+                scaleX = tileScale
+                scaleY = tileScale
+            }
+            .clip(tileShape)
             .minimumInteractiveComponentSize()
-            .then(if (canCopy) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = amoledCardBorder()
+            .then(
+                if (canCopy) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = androidx.compose.material3.ripple(),
+                        role = Role.Button,
+                        onClick = onClick
+                    )
+                } else {
+                    Modifier
+                }
+            ),
+        shape = tileShape,
+        color = cardContainer,
+        border = amoledCardBorder(0.65f)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(16.dp)
-                )
+                Surface(
+                    shape = badgeShape,
+                    color = badgeContainer,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = badgeContent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleMedium.copy(
@@ -589,7 +701,7 @@ private fun SpeedMetricTile(
             Text(
                 text = subLabel,
                 style = MonoCaptionStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = accent.copy(alpha = 0.85f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

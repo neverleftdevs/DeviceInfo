@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Info
@@ -37,18 +35,20 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.example.model.CopyMode
-import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -60,24 +60,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.CopyMode
 import com.example.model.SpecRow
 import com.example.model.StatusTone
 import com.example.ui.theme.AnimatedExpandChevron
+import com.example.ui.theme.AppIcons
 import com.example.ui.theme.DeviceInfoMotion
+import com.example.ui.theme.ExpressiveGroupShapes
 import com.example.ui.theme.LocalIsAmoledTheme
 import com.example.ui.theme.LocalStatusColors
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.ui.theme.MonoValueStyle
 import com.example.ui.theme.rememberReducedMotionEnabled
-import com.example.ui.theme.AppIcons
+import java.util.Locale
 
-private val IconContainerShape12 = RoundedCornerShape(12.dp)
 private val IconContainerShape14 = RoundedCornerShape(14.dp)
 private val SpecRowClipShape = RoundedCornerShape(10.dp)
-private val StatusPillShape = RoundedCornerShape(50)
+private val StatusPillShape = CircleShape
 
 @Composable
-fun amoledCardBorder(alpha: Float = 0.7f): BorderStroke? =
+fun amoledCardBorder(alpha: Float = 0.72f): BorderStroke? =
     if (LocalIsAmoledTheme.current) {
         BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = alpha))
     } else {
@@ -90,7 +92,7 @@ fun StatusColorsFor(tone: StatusTone): Triple<Color, Color, Color> {
     val scheme = MaterialTheme.colorScheme
     return when (tone) {
         StatusTone.POSITIVE -> Triple(colors.positive, colors.positiveContainer, colors.onPositiveContainer)
-        StatusTone.INFO -> Triple(scheme.secondary, scheme.secondaryContainer, scheme.onSecondaryContainer)
+        StatusTone.INFO -> Triple(scheme.primary, scheme.primaryContainer, scheme.onPrimaryContainer)
         StatusTone.WARNING -> Triple(colors.warning, colors.warningContainer, colors.onWarningContainer)
         StatusTone.CRITICAL -> Triple(colors.critical, colors.criticalContainer, colors.onCriticalContainer)
         StatusTone.NEUTRAL -> Triple(scheme.onSurfaceVariant, scheme.surfaceContainerHigh, scheme.onSurfaceVariant)
@@ -102,7 +104,7 @@ private fun statusAccentColor(tone: StatusTone): Color {
     val colors = LocalStatusColors.current
     return when (tone) {
         StatusTone.POSITIVE -> colors.positive
-        StatusTone.INFO -> MaterialTheme.colorScheme.secondary
+        StatusTone.INFO -> MaterialTheme.colorScheme.primary
         StatusTone.WARNING -> colors.warning
         StatusTone.CRITICAL -> colors.critical
         StatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -115,12 +117,15 @@ fun SectionHeader(
     subtitle: String? = null,
     icon: ImageVector? = null,
     modifier: Modifier = Modifier,
+    iconShape: Shape = IconContainerShape14,
+    iconContainerColor: Color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
+    iconTint: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     trailing: (@Composable () -> Unit)? = null
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -130,16 +135,16 @@ fun SectionHeader(
         ) {
             if (icon != null) {
                 Surface(
-                    shape = IconContainerShape12,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.size(36.dp)
+                    shape = iconShape,
+                    color = iconContainerColor,
+                    modifier = Modifier.size(40.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(20.dp)
+                            tint = iconTint,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
@@ -153,7 +158,7 @@ fun SectionHeader(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (subtitle != null) {
+                if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
@@ -166,6 +171,35 @@ fun SectionHeader(
         }
         if (trailing != null) {
             Spacer(modifier = Modifier.width(8.dp))
+            trailing()
+        }
+    }
+}
+
+/**
+ * Clean uppercase section kicker inspired by Material 3 Expressive & Android 16 layouts.
+ */
+@Composable
+fun ExpressiveSectionLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 6.dp, end = 4.dp, top = 4.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = text.uppercase(Locale.US),
+            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.1.sp),
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (trailing != null) {
             trailing()
         }
     }
@@ -203,12 +237,12 @@ fun StatusPill(
                     imageVector = icon,
                     contentDescription = null,
                     tint = accent,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(13.dp)
                 )
             } else {
                 Box(
                     modifier = Modifier
-                        .size(7.dp)
+                        .size(6.dp)
                         .clip(CircleShape)
                         .background(accent)
                 )
@@ -250,7 +284,6 @@ fun DiagnosticCard(
 val LocalCopyMode = compositionLocalOf { CopyMode.ALL }
 
 private val importantSpecLabels: Set<String> = setOf(
-    // Identity & OS
     "model",
     "device codename",
     "android version",
@@ -258,20 +291,17 @@ private val importantSpecLabels: Set<String> = setOf(
     "build id",
     "build fingerprint",
     "kernel version",
-    // Core Hardware
     "processor model",
     "soc model",
     "gpu renderer",
     "total ram",
     "total internal storage",
     "screen resolution",
-    // Network & Speeds
     "ipv4 address",
     "ipv6 address",
     "ping",
     "download",
     "upload",
-    // Access & Package / Certificate Digests
     "su binary",
     "package name",
     "apk sha-256",
@@ -289,6 +319,104 @@ fun isCopyAllowed(mode: CopyMode, label: String): Boolean = when (mode) {
     CopyMode.ALL -> true
     CopyMode.IMPORTANT -> isImportantSpecLabel(label)
     CopyMode.NONE -> false
+}
+
+/**
+ * Renders a list of [SpecRow] entries using Material 3 Expressive grouped inset tiles
+ * (generous outer corners, crisp tight inner seams, 2.5dp breathing gaps, zero hairline clutter).
+ */
+@Composable
+fun ExpressiveSpecGroup(
+    rows: List<SpecRow>,
+    onCopy: ((String, String) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    tileColor: Color = MaterialTheme.colorScheme.surfaceContainer
+) {
+    val isAmoled = LocalIsAmoledTheme.current
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.5.dp)
+    ) {
+        rows.forEachIndexed { index, row ->
+            key(row.label, index) {
+                val shape = ExpressiveGroupShapes.forIndex(index, rows.size)
+                val copyMode = LocalCopyMode.current
+                val effectiveOnCopy = if (onCopy != null && isCopyAllowed(copyMode, row.label)) onCopy else null
+                val valueColor = if (row.tone != null) {
+                    statusAccentColor(row.tone)
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+                val clickHandler = remember(effectiveOnCopy, row.label, row.value) {
+                    effectiveOnCopy?.let { callback -> { callback(row.label, row.value) } }
+                }
+
+                Surface(
+                    shape = shape,
+                    color = tileColor,
+                    border = if (isAmoled) {
+                        BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                    } else {
+                        null
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(shape)
+                        .then(
+                            if (clickHandler != null) {
+                                Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clickable(onClick = clickHandler)
+                            } else {
+                                Modifier
+                            }
+                        )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = if (effectiveOnCopy != null) 10.dp else 0.dp)
+                        ) {
+                            Text(
+                                text = row.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = row.value,
+                                style = if (row.isMonospace) MonoValueStyle else MaterialTheme.typography.titleSmall,
+                                color = valueColor
+                            )
+                            if (row.note != null) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = row.note,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
+                        if (effectiveOnCopy != null) {
+                            Icon(
+                                imageVector = AppIcons.Outlined.ContentCopy,
+                                contentDescription = "Copy ${row.label}",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -334,7 +462,7 @@ fun SpecRowItem(
             ) {
                 Text(
                     text = row.label,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(2.dp))
@@ -356,7 +484,7 @@ fun SpecRowItem(
                 Icon(
                     imageVector = AppIcons.Outlined.ContentCopy,
                     contentDescription = "Copy ${row.label}",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -364,7 +492,7 @@ fun SpecRowItem(
         if (showDivider) {
             HorizontalDivider(
                 thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
             )
         }
     }
@@ -378,6 +506,9 @@ fun ExpandableDiagnosticCard(
     initiallyExpanded: Boolean = true,
     badgeText: String? = null,
     badgeTone: StatusTone = StatusTone.INFO,
+    iconShape: Shape = IconContainerShape14,
+    iconContainerColor: Color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
+    iconTint: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     testTag: String,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -410,15 +541,15 @@ fun ExpandableDiagnosticCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Surface(
-                        shape = IconContainerShape14,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(40.dp)
+                        shape = iconShape,
+                        color = iconContainerColor,
+                        modifier = Modifier.size(44.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                tint = iconTint,
                                 modifier = Modifier.size(21.dp)
                             )
                         }
@@ -430,13 +561,15 @@ fun ExpandableDiagnosticCard(
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        if (subtitle.isNotBlank()) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
                 if (badgeText != null) {
@@ -444,11 +577,19 @@ fun ExpandableDiagnosticCard(
                     StatusPill(text = badgeText, tone = badgeTone)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                AnimatedExpandChevron(
-                    expanded = expanded,
-                    contentDescription = if (expanded) "Collapse $title" else "Expand $title",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        AnimatedExpandChevron(
+                            expanded = expanded,
+                            contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
 
             AnimatedVisibility(
@@ -459,7 +600,7 @@ fun ExpandableDiagnosticCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 18.dp, end = 18.dp, bottom = 16.dp),
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                     content = content
                 )
             }
@@ -475,7 +616,7 @@ fun CircularMetricGauge(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
     size: Dp = 88.dp,
-    strokeWidth: Dp = 9.dp,
+    strokeWidth: Dp = 9.5.dp,
     modifier: Modifier = Modifier
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
@@ -499,6 +640,9 @@ fun CircularMetricGauge(
                     val topLeft = Offset(inset, inset)
                     val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
                     val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
+                    val trackStroke = Stroke(width = strokePx * 0.85f, cap = StrokeCap.Round)
+                    val haloColor = accentColor.copy(alpha = 0.14f)
+                    val haloStroke = Stroke(width = strokePx * 1.45f, cap = StrokeCap.Round)
                     onDrawBehind {
                         drawArc(
                             color = trackColor,
@@ -507,17 +651,29 @@ fun CircularMetricGauge(
                             useCenter = false,
                             topLeft = topLeft,
                             size = arcSize,
-                            style = stroke
+                            style = trackStroke
                         )
-                        drawArc(
-                            color = accentColor,
-                            startAngle = 135f,
-                            sweepAngle = 270f * animatedProgressState.value,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = stroke
-                        )
+                        val sweep = 270f * animatedProgressState.value
+                        if (sweep > 1f) {
+                            drawArc(
+                                color = haloColor,
+                                startAngle = 135f,
+                                sweepAngle = sweep,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = haloStroke
+                            )
+                            drawArc(
+                                color = accentColor,
+                                startAngle = 135f,
+                                sweepAngle = sweep,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = stroke
+                            )
+                        }
                     }
                 }
         )
@@ -527,17 +683,17 @@ fun CircularMetricGauge(
         val baseValueSp = when {
             compactGauge && hasSubLabel -> 13f
             compactGauge -> 14.5f
-            else -> 16f
+            else -> 16.5f
         }
         val lengthFactor = if (centerLabel.length >= 6) 0.86f else 1f
         val scaleCompensation = (1.12f / fontScale).coerceIn(0.74f, 1f)
-        val effectiveValueSp = (baseValueSp * lengthFactor * scaleCompensation).coerceIn(10.5f, 16f)
+        val effectiveValueSp = (baseValueSp * lengthFactor * scaleCompensation).coerceIn(10.5f, 16.5f)
 
         val centerValueStyle = MaterialTheme.typography.titleMedium.copy(
             fontSize = effectiveValueSp.sp,
             lineHeight = (effectiveValueSp + 3f).sp,
             fontFeatureSettings = "tnum",
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.ExtraBold
         )
         val subBaseSp = if (compactGauge) 10.5f else 11.5f
         val effectiveSubSp = (subBaseSp * scaleCompensation).coerceIn(9.5f, 12f)
@@ -599,12 +755,22 @@ fun ExpressiveLinearMeter(
                         color = trackColor,
                         cornerRadius = corner
                     )
+                    val gap = (this.size.height * 0.45f).coerceAtLeast(3f)
                     val fillWidth = (this.size.width * animatedProgressState.value).coerceIn(0f, this.size.width)
                     if (fillWidth > 0f) {
                         drawRoundRect(
                             color = accentColor,
                             size = Size(fillWidth, this.size.height),
                             cornerRadius = corner
+                        )
+                    }
+                    // M3 Expressive end-stop indicator dot when partially filled
+                    if (animatedProgressState.value in 0.02f..0.96f && this.size.width - fillWidth > gap + this.size.height) {
+                        val dotRadius = (this.size.height * 0.24f).coerceAtLeast(2f)
+                        drawCircle(
+                            color = accentColor.copy(alpha = 0.72f),
+                            radius = dotRadius,
+                            center = Offset(this.size.width - this.size.height * 0.55f, this.size.height / 2f)
                         )
                     }
                 }
@@ -621,6 +787,10 @@ fun DiagnosticActionCard(
     testTag: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    iconShape: Shape = IconContainerShape14,
+    iconContainerColor: Color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
+    iconTint: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     trailing: (@Composable () -> Unit)? = null
 ) {
     Card(
@@ -631,15 +801,13 @@ fun DiagnosticActionCard(
             .clickable(enabled = enabled, onClick = onClick)
             .testTag(testTag),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
         border = amoledCardBorder()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 15.dp),
+                .padding(horizontal = 16.dp, vertical = 15.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -648,15 +816,15 @@ fun DiagnosticActionCard(
                 modifier = Modifier.weight(1f)
             ) {
                 Surface(
-                    shape = IconContainerShape12,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.size(40.dp)
+                    shape = iconShape,
+                    color = iconContainerColor,
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            tint = iconTint,
                             modifier = Modifier.size(21.dp)
                         )
                     }
@@ -675,7 +843,9 @@ fun DiagnosticActionCard(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -696,7 +866,7 @@ fun NoticeBanner(
     val (accent, container, onContainer) = StatusColorsFor(tone)
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(18.dp),
         color = container
     ) {
         Row(

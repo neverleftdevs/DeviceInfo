@@ -1,6 +1,8 @@
 package com.example.navigation
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -126,6 +128,8 @@ import com.example.ui.components.DraggableHorizontalItemBox
 import com.example.ui.components.DraggableVerticalItemBox
 import com.example.ui.components.ExpressiveMorphRefreshButton
 import com.example.ui.components.LocalCopyMode
+import com.example.ui.components.PdfExportDialogStage
+import com.example.ui.components.PdfReportExportDialog
 import com.example.ui.components.ProvideEditModeWobble
 import com.example.ui.components.ProvideHorizontalReorderState
 import com.example.ui.components.ProvideVerticalReorderState
@@ -324,6 +328,10 @@ fun DeviceInfoApp(
     var showManualSupportDialog by rememberSaveable { mutableStateOf(false) }
     var showPdfExportOptionsDialog by rememberSaveable { mutableStateOf(false) }
     var includeFullIpAddressInPdf by rememberSaveable { mutableStateOf(false) }
+    var savedPdfFileName by rememberSaveable { mutableStateOf<String?>(null) }
+    var savedPdfUriString by rememberSaveable { mutableStateOf<String?>(null) }
+    var pdfExportErrorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    val activePdfExportState by deviceInfoViewModel.pdfExportState.collectAsStateWithLifecycle()
 
     LaunchedEffect(enableAutoReleasePopup, hasLoadedSettings, currentVersionCode, currentVersionName) {
         if (enableAutoReleasePopup && hasLoadedSettings && !hasEvaluatedReleasePopup) {
@@ -347,6 +355,7 @@ fun DeviceInfoApp(
     ) { uri ->
         if (uri == null) {
             deviceInfoViewModel.clearPendingPdfExport()
+            showPdfExportOptionsDialog = false
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
                 snackbarHostState.showSnackbar(context.getString(R.string.export_report_cancelled))
@@ -357,15 +366,23 @@ fun DeviceInfoApp(
                 snackbarHostState.currentSnackbarData?.dismiss()
                 writeResult
                     .onSuccess { fileName ->
+                        savedPdfFileName = fileName
+                        savedPdfUriString = uri.toString()
+                        pdfExportErrorMessage = null
+                        showPdfExportOptionsDialog = true
                         snackbarHostState.showSnackbar(
                             context.getString(R.string.export_report_success, fileName)
                         )
                     }
                     .onFailure { err ->
+                        val msg = err.message ?: "Unable to write file"
+                        pdfExportErrorMessage = msg
+                        savedPdfFileName = null
+                        showPdfExportOptionsDialog = true
                         snackbarHostState.showSnackbar(
                             context.getString(
                                 R.string.export_report_failed,
-                                err.message ?: "Unable to write file"
+                                msg
                             )
                         )
                     }
@@ -381,6 +398,10 @@ fun DeviceInfoApp(
     ) {
         { includeFullIp ->
             if (deviceInfoViewModel.pdfExportState.value == PdfExportUiState.Idle) {
+                savedPdfFileName = null
+                savedPdfUriString = null
+                pdfExportErrorMessage = null
+                showPdfExportOptionsDialog = true
                 scope.launch {
                     val prepResult = deviceInfoViewModel.preparePdfExport(
                         includeFullIpAddress = includeFullIp
@@ -391,21 +412,25 @@ fun DeviceInfoApp(
                                 createPdfLauncher.launch(defaultFileName)
                             } catch (t: Throwable) {
                                 deviceInfoViewModel.clearPendingPdfExport()
+                                val msg = t.message ?: "No document picker available"
+                                pdfExportErrorMessage = msg
                                 snackbarHostState.currentSnackbarData?.dismiss()
                                 snackbarHostState.showSnackbar(
                                     context.getString(
                                         R.string.export_report_failed,
-                                        t.message ?: "No document picker available"
+                                        msg
                                     )
                                 )
                             }
                         }
                         .onFailure { err ->
+                            val msg = err.message ?: "Unable to generate PDF"
+                            pdfExportErrorMessage = msg
                             snackbarHostState.currentSnackbarData?.dismiss()
                             snackbarHostState.showSnackbar(
                                 context.getString(
                                     R.string.export_report_failed,
-                                    err.message ?: "Unable to generate PDF"
+                                    msg
                                 )
                             )
                         }
@@ -418,6 +443,9 @@ fun DeviceInfoApp(
         {
             if (deviceInfoViewModel.pdfExportState.value == PdfExportUiState.Idle) {
                 includeFullIpAddressInPdf = false
+                savedPdfFileName = null
+                savedPdfUriString = null
+                pdfExportErrorMessage = null
                 showPdfExportOptionsDialog = true
             }
         }
@@ -750,6 +778,7 @@ fun DeviceInfoApp(
         CompositionLocalProvider(LocalCopyMode provides copyMode) {
             ProvideEditModeWobble(isEditMode = isEditMode) {
                 Scaffold(
+                    containerColor = MaterialTheme.colorScheme.background,
                     snackbarHost = {
                         SnackbarHost(
                             hostState = snackbarHostState,
@@ -788,63 +817,98 @@ fun DeviceInfoApp(
         },
         bottomBar = {
             if (showPrimaryChrome && !useNavigationRail) {
-                Column {
-                    if (LocalIsAmoledTheme.current) {
-                        HorizontalDivider(
-                            thickness = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-                        )
-                    }
-                    ProvideHorizontalReorderState { reorderState ->
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier
-                                .horizontalReorderContainer(reorderState)
-                                .testTag("main_bottom_navigation_bar")
-                        ) {
-                            orderedDestinations.forEachIndexed { index, dest ->
-                                val selected = currentRoute == dest.route
-                                key(dest.route) {
-                                    DraggableHorizontalItemBox(
-                                        itemKey = "nav_${dest.route}",
-                                        index = index,
-                                        itemCount = orderedDestinations.size,
-                                        isEditMode = isEditMode,
-                                        onEnterEditMode = onEnterEditMode,
-                                        onMove = { from, to ->
-                                            settingsViewModel.updateOverviewCustomization {
-                                                it.moveBottomNav(from, to)
+                val isAmoled = LocalIsAmoledTheme.current
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(30.dp),
+                        color = if (isAmoled) {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLowest
+                        },
+                        tonalElevation = if (isAmoled) 0.dp else 4.dp,
+                        shadowElevation = if (isAmoled) 0.dp else 6.dp,
+                        border = if (isAmoled) {
+                            androidx.compose.foundation.BorderStroke(
+                                0.75.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f)
+                            )
+                        } else {
+                            androidx.compose.foundation.BorderStroke(
+                                0.5.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        ProvideHorizontalReorderState { reorderState ->
+                            NavigationBar(
+                                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                                tonalElevation = 0.dp,
+                                windowInsets = WindowInsets(0, 0, 0, 0),
+                                modifier = Modifier
+                                    .height(72.dp)
+                                    .padding(horizontal = 4.dp)
+                                    .horizontalReorderContainer(reorderState)
+                                    .testTag("main_bottom_navigation_bar")
+                            ) {
+                                orderedDestinations.forEachIndexed { index, dest ->
+                                    val selected = currentRoute == dest.route
+                                    key(dest.route) {
+                                        DraggableHorizontalItemBox(
+                                            itemKey = "nav_${dest.route}",
+                                            index = index,
+                                            itemCount = orderedDestinations.size,
+                                            isEditMode = isEditMode,
+                                            onEnterEditMode = onEnterEditMode,
+                                            onMove = { from, to ->
+                                                settingsViewModel.updateOverviewCustomization {
+                                                    it.moveBottomNav(from, to)
+                                                }
+                                            },
+                                            spacingDp = 0.dp,
+                                            wobbleDegrees = 1.4f,
+                                            cornerRadius = 22.dp,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(horizontal = 1.dp, vertical = 2.dp)
+                                                .testTag("nav_drag_slot_${dest.route}")
+                                        ) {
+                                            Row(modifier = Modifier.fillMaxWidth()) {
+                                                NavigationBarItem(
+                                                    selected = selected,
+                                                    onClick = { navigateToMainTab(dest.route) },
+                                                    alwaysShowLabel = true,
+                                                    colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
+                                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    ),
+                                                    icon = {
+                                                        Icon(
+                                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                                            contentDescription = dest.title
+                                                        )
+                                                    },
+                                                    label = {
+                                                        Text(
+                                                            text = dest.navLabel,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            textAlign = TextAlign.Center,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    },
+                                                    modifier = Modifier.testTag("nav_tab_${dest.route}")
+                                                )
                                             }
-                                        },
-                                        spacingDp = 0.dp,
-                                        wobbleDegrees = 1.4f,
-                                        cornerRadius = 18.dp,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .padding(horizontal = 2.dp, vertical = 2.dp)
-                                            .testTag("nav_drag_slot_${dest.route}")
-                                    ) {
-                                        Row(modifier = Modifier.fillMaxWidth()) {
-                                            NavigationBarItem(
-                                                selected = selected,
-                                                onClick = { navigateToMainTab(dest.route) },
-                                                icon = {
-                                                    Icon(
-                                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                                        contentDescription = dest.title
-                                                    )
-                                                },
-                                                label = {
-                                                    Text(
-                                                        text = dest.navLabel,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        textAlign = TextAlign.Center,
-                                                        maxLines = 2,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                },
-                                                modifier = Modifier.testTag("nav_tab_${dest.route}")
-                                            )
                                         }
                                     }
                                 }
@@ -1454,15 +1518,8 @@ fun DeviceInfoApp(
   }
 }
 
-    val showAtlasFab = !isEditMode &&
-        currentRoute != DeviceInfoRoutes.SETTINGS &&
-        currentRoute != DeviceInfoRoutes.ATLAS_AI &&
-        currentRoute != DeviceInfoRoutes.WELCOME
-
-    DraggableAtlasFab(
-        onClick = onOpenAtlas,
-        isVisible = showAtlasFab
-    )
+    // Floating Atlas bubble intentionally removed to keep telemetry screens uncluttered.
+    // Atlas AI remains cleanly accessible inside the Overview Tools bento grid.
 
     when (releaseFlowStage) {
         ReleaseFlowStage.CHANGELOG -> {
@@ -1546,52 +1603,49 @@ fun DeviceInfoApp(
     }
 
     if (showPdfExportOptionsDialog) {
-        AlertDialog(
-            onDismissRequest = { showPdfExportOptionsDialog = false },
-            title = { Text(stringResource(R.string.export_report_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "IP addresses are masked by default (e.g., 192.168.*.*) so you can share your report safely.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("pdf_include_full_ip_row"),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = includeFullIpAddressInPdf,
-                            onCheckedChange = { includeFullIpAddressInPdf = it },
-                            modifier = Modifier.testTag("pdf_include_full_ip_checkbox")
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Include full IP address",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+        val dialogStage = when {
+            activePdfExportState != PdfExportUiState.Idle -> PdfExportDialogStage.InProgress(activePdfExportState)
+            savedPdfFileName != null -> PdfExportDialogStage.Success(
+                fileName = savedPdfFileName.orEmpty(),
+                canShare = savedPdfUriString != null
+            )
+            pdfExportErrorMessage != null -> PdfExportDialogStage.Error(pdfExportErrorMessage.orEmpty())
+            else -> PdfExportDialogStage.Options
+        }
+        PdfReportExportDialog(
+            stage = dialogStage,
+            includeFullIpAddress = includeFullIpAddressInPdf,
+            onToggleIncludeFullIp = { includeFullIpAddressInPdf = it },
+            onGeneratePdf = { launchPdfExport(includeFullIpAddressInPdf) },
+            onShareSavedPdf = {
+                val uriStr = savedPdfUriString ?: return@PdfReportExportDialog
+                runCatching {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = DeviceReportNaming.REPORT_MIME_TYPE
+                        putExtra(Intent.EXTRA_STREAM, Uri.parse(uriStr))
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "Share PDF Report"))
+                }.onFailure { err ->
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(
+                            err.message ?: "Unable to share PDF report."
                         )
                     }
                 }
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val includeFullIp = includeFullIpAddressInPdf
-                        showPdfExportOptionsDialog = false
-                        launchPdfExport(includeFullIp)
-                    },
-                    modifier = Modifier.testTag("pdf_export_confirm_button")
-                ) {
-                    Text("Export PDF")
-                }
+            onSaveAnotherCopy = {
+                savedPdfFileName = null
+                savedPdfUriString = null
+                pdfExportErrorMessage = null
+                launchPdfExport(includeFullIpAddressInPdf)
             },
-            dismissButton = {
-                TextButton(onClick = { showPdfExportOptionsDialog = false }) {
-                    Text("Cancel")
-                }
+            onDismiss = {
+                showPdfExportOptionsDialog = false
+                savedPdfFileName = null
+                savedPdfUriString = null
+                pdfExportErrorMessage = null
             }
         )
     }
@@ -1720,7 +1774,8 @@ internal fun DeviceInfoPrimaryTopBar(
             ) { currentTitle ->
                 Text(
                     text = currentTitle,
-                    style = MaterialTheme.typography.headlineSmall
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground
                 )
             }
         },
@@ -1775,7 +1830,8 @@ internal fun DeviceInfoPrimaryTopBar(
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = MaterialTheme.colorScheme.background,
+            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
         )
     )
 }
@@ -1786,11 +1842,12 @@ private fun EditModeBanner(
     onDone: () -> Unit
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+        color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
+        shape = RoundedCornerShape(20.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
             .testTag("edit_mode_banner")
     ) {
         Row(
@@ -1855,68 +1912,5 @@ private fun EditModeBanner(
     }
 }
 
-@Composable
-private fun DraggableAtlasFab(
-    onClick: () -> Unit,
-    isVisible: Boolean
-) {
-    if (!isVisible) return
 
-    val density = LocalDensity.current
-    var offsetXDp by rememberSaveable { mutableFloatStateOf(-1f) }
-    var offsetYDp by rememberSaveable { mutableFloatStateOf(-1f) }
-
-    val atlasCd = stringResource(R.string.screen_atlas_ai)
-    val fabSize = 56.dp
-    val edgeMargin = 12.dp
-    val topSafeMargin = 48.dp
-    val bottomSafeMargin = 96.dp
-
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val maxX = (maxWidth - fabSize - edgeMargin).value.coerceAtLeast(edgeMargin.value)
-        val minY = topSafeMargin.value
-        val maxY = (maxHeight - fabSize - bottomSafeMargin).value.coerceAtLeast(minY)
-
-        val defaultX = (maxWidth - 76.dp).value.coerceIn(edgeMargin.value, maxX)
-        val defaultY = (maxHeight - 220.dp).value.coerceIn(minY, maxY)
-
-        val currentX = (if (offsetXDp < 0f) defaultX else offsetXDp).coerceIn(edgeMargin.value, maxX)
-        val currentY = (if (offsetYDp < 0f) defaultY else offsetYDp).coerceIn(minY, maxY)
-
-        Box(
-            modifier = Modifier
-                .offset(x = currentX.dp, y = currentY.dp)
-                .pointerInput(maxX, maxY, minY, edgeMargin) {
-                    detectDragGestures(
-                        onDrag = { change, dragAmount ->
-                            change.consume()
-                            val baseX = (if (offsetXDp < 0f) defaultX else offsetXDp).coerceIn(edgeMargin.value, maxX)
-                            val baseY = (if (offsetYDp < 0f) defaultY else offsetYDp).coerceIn(minY, maxY)
-                            with(density) {
-                                offsetXDp = (baseX + dragAmount.x.toDp().value).coerceIn(edgeMargin.value, maxX)
-                                offsetYDp = (baseY + dragAmount.y.toDp().value).coerceIn(minY, maxY)
-                            }
-                        }
-                    )
-                }
-        ) {
-            FloatingActionButton(
-                onClick = onClick,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.primary,
-                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
-                shape = RoundedCornerShape(22.dp),
-                modifier = Modifier
-                    .size(fabSize)
-                    .testTag("atlas_fab_button")
-            ) {
-                AtlasOrbBadge(
-                    size = 36.dp,
-                    animated = false,
-                    modifier = Modifier.semantics { contentDescription = atlasCd }
-                )
-            }
-        }
-    }
-}
 
