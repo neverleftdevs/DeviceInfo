@@ -272,10 +272,11 @@ class UpiAndChangelogFeatureTest {
         composeTestRule.onNodeWithTag("settings_changelog_row").performClick()
         assertEquals(1, settingsChangelogClicks)
 
-        composeTestRule.onNodeWithTag("settings_screen_list")
-            .performScrollToNode(hasTestTag("settings_support_row"))
-        composeTestRule.onNodeWithTag("settings_support_row").performClick()
-        assertEquals(1, settingsSupportClicks)
+        assertTrue(
+            composeTestRule.onAllNodes(hasTestTag("settings_support_row"))
+                .fetchSemanticsNodes().isEmpty()
+        )
+        assertEquals(0, settingsSupportClicks)
     }
 
     @Test

@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -144,14 +145,15 @@ internal fun SettingsIdentityBanner(
         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
     }
 
+    val resources = LocalResources.current
     val appIconBitmap by produceState<ImageBitmap?>(
         initialValue = null,
-        key1 = context,
+        key1 = resources,
         key2 = R.drawable.ic_deviceinfo_mark_1796660230747
     ) {
         value = withContext(Dispatchers.IO) {
             runCatching {
-                val res = context.resources
+                val res = resources
                 val resId = R.drawable.ic_deviceinfo_mark_1796660230747
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeResource(res, resId, bounds)

@@ -76,7 +76,6 @@
     <string name="settings_about">About Bonnet</string>
     <string name="settings_about_desc">Developer identity, installed version, GitHub &amp; Instagram links</string>
     <string name="settings_privacy">Privacy commitment</string>
-    <string name="settings_privacy_desc">100% local diagnostics with zero analytics or telemetry</string>
     <string name="social_github">GitHub</string>
     <string name="social_instagram">Instagram</string>
     <string name="cd_social_github">Open Bonnet on GitHub</string>
@@ -120,8 +119,6 @@
     <string name="support_amount_custom_hint">Enter amount in ₹</string>
     <string name="support_maybe_later">Maybe later</string>
     <string name="support_close">Close</string>
-    <string name="support_row_title">Support Development (UPI)</string>
-    <string name="support_row_desc">QR code, copy UPI ID &amp; open UPI app · 6006029540@fam</string>
 
     <string name="changelog_title">What\'s New</string>
     <string name="changelog_welcome_title">Welcome to Bonnet</string>
@@ -224,7 +221,6 @@
     <string name="atlas_composer_needs_key">Add a Gemini API key to start chatting</string>
     <string name="atlas_clear_chat">Clear chat</string>
     <string name="atlas_thinking">ATLAS is analyzing telemetry…</string>
-    <string name="atlas_overview_desc">Ask AI to inspect live specs, battery health &amp; Bonnet tools</string>
     <string name="atlas_status_ready">Ready</string>
     <string name="atlas_status_verified">Verified</string>
     <string name="atlas_status_invalid">Invalid key</string>

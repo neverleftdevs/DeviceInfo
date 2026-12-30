@@ -595,11 +595,12 @@ fun UpiSupportDialog(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
+                            val copiedUpiMessage = stringResource(R.string.support_copied_upi)
                             IconButton(
                                 onClick = {
                                     ClipboardUtils.copyText(context, "UPI ID", UpiSupportHelper.UPI_ID)
                                     justCopied = true
-                                    inlineFeedback = context.getString(R.string.support_copied_upi)
+                                    inlineFeedback = copiedUpiMessage
                                     onCopiedUpiId()
                                 },
                                 modifier = Modifier.testTag("upi_copy_button")

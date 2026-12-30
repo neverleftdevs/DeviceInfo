@@ -4,6 +4,7 @@ import android.os.Binder
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import androidx.annotation.Keep
+import com.example.util.ProcessUtils
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
@@ -94,9 +95,9 @@ class ShizukuUserService : Binder() {
         val stdoutThread = drainStreamAsync(process.inputStream, stdoutRef, "bonnet-shizuku-stdout")
         val stderrThread = drainStreamAsync(process.errorStream, stderrRef, "bonnet-shizuku-stderr")
 
-        val finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
+        val finished = ProcessUtils.waitForCompat(process, timeoutSeconds, TimeUnit.SECONDS)
         if (!finished) {
-            process.destroyForcibly()
+            ProcessUtils.destroyForciblyCompat(process)
             stdoutThread.join(1_000)
             stderrThread.join(1_000)
             return ExecOutput(-1, stdoutRef.get().trim(), timeoutMessage)
@@ -158,9 +159,9 @@ class ShizukuUserService : Binder() {
                     }
                 }
             } catch (e: IOException) {
-                val exitedEarly = runCatching { process.waitFor(2, TimeUnit.SECONDS) }.getOrDefault(false)
+                val exitedEarly = runCatching { ProcessUtils.waitForCompat(process, 2, TimeUnit.SECONDS) }.getOrDefault(false)
                 if (!exitedEarly) {
-                    process.destroyForcibly()
+                    ProcessUtils.destroyForciblyCompat(process)
                 }
                 stdoutThread.join(1_000)
                 stderrThread.join(1_000)
@@ -176,9 +177,9 @@ class ShizukuUserService : Binder() {
                 )
             }
 
-            val finished = process.waitFor(120, TimeUnit.SECONDS)
+            val finished = ProcessUtils.waitForCompat(process, 120, TimeUnit.SECONDS)
             if (!finished) {
-                process.destroyForcibly()
+                ProcessUtils.destroyForciblyCompat(process)
                 stdoutThread.join(1_000)
                 stderrThread.join(1_000)
                 ExecOutput(-1, stdoutRef.get().trim(), "Package installation timed out")

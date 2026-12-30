@@ -8,12 +8,15 @@ import com.example.model.HardwareInfo
 import com.example.model.StatusTone
 import com.example.model.StorageInfo
 import com.example.model.SystemInfo
+import android.os.Build
+import androidx.annotation.RequiresApi
 import com.example.util.AccessStatusToneMapper
 import com.example.util.FormatUtils
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.time.ZoneId
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.truncate
 
@@ -24,11 +27,26 @@ import kotlin.math.truncate
  */
 object DeviceReportBuilder {
 
+    @RequiresApi(Build.VERSION_CODES.O)
+    fun build(
+        snapshot: DeviceDiagnosticsSnapshot,
+        appVersion: String,
+        generatedAtMillis: Long,
+        zoneId: ZoneId,
+        maskIpAddresses: Boolean = true
+    ): DeviceReportDocument = build(
+        snapshot = snapshot,
+        appVersion = appVersion,
+        generatedAtMillis = generatedAtMillis,
+        timeZone = TimeZone.getTimeZone(zoneId.id),
+        maskIpAddresses = maskIpAddresses
+    )
+
     fun build(
         snapshot: DeviceDiagnosticsSnapshot,
         appVersion: String,
         generatedAtMillis: Long = System.currentTimeMillis(),
-        zoneId: ZoneId = ZoneId.systemDefault(),
+        timeZone: TimeZone = TimeZone.getDefault(),
         maskIpAddresses: Boolean = true
     ): DeviceReportDocument {
         val overview = snapshot.overview
@@ -67,7 +85,7 @@ object DeviceReportBuilder {
             schemaVersion = DeviceReportNaming.REPORT_SCHEMA_VERSION,
             appVersion = appVersion.ifBlank { "Unknown" },
             generatedAtMillis = generatedAtMillis,
-            generatedAtFormatted = DeviceReportNaming.formatGeneratedTimestamp(generatedAtMillis, zoneId),
+            generatedAtFormatted = DeviceReportNaming.formatGeneratedTimestamp(generatedAtMillis, timeZone),
             deviceSummary = deviceSummary,
             deviceSubtitle = deviceSubtitle,
             privacyStatement = privacyStatement,

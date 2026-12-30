@@ -267,7 +267,9 @@ object SensorNameFormatter {
 
     private val uncalibratedOrLimitedTypes: Set<Int> by lazy {
         buildSet {
-            add(Sensor.TYPE_ACCELEROMETER_UNCALIBRATED)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                add(Sensor.TYPE_ACCELEROMETER_UNCALIBRATED)
+            }
             add(Sensor.TYPE_GYROSCOPE_UNCALIBRATED)
             add(Sensor.TYPE_MAGNETIC_FIELD_UNCALIBRATED)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

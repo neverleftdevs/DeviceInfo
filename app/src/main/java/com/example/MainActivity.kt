@@ -106,6 +106,8 @@ class MainActivity : ComponentActivity() {
             splashScreenProvider.remove()
         }
 
+        val initialThemeConfig = settingsViewModel.settings.value.let { it.themeMode to it.dynamicColor }
+
         setContent {
             val windowSizeClass = calculateWindowSizeClass(this)
             val themeConfig by remember(settingsViewModel) {
@@ -113,7 +115,7 @@ class MainActivity : ComponentActivity() {
                     .map { it.themeMode to it.dynamicColor }
                     .distinctUntilChanged()
             }.collectAsStateWithLifecycle(
-                initialValue = settingsViewModel.settings.value.let { it.themeMode to it.dynamicColor }
+                initialValue = initialThemeConfig
             )
             val settingsSnapshot by settingsViewModel.settings.collectAsStateWithLifecycle()
             val hasLoadedSettings by settingsViewModel.hasLoadedSettings.collectAsStateWithLifecycle()

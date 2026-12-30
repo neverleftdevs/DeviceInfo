@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -63,12 +64,12 @@ class AtlasKeyStore(context: Context) {
             val encrypted = cipher.doFinal(cleaned.toByteArray(StandardCharsets.UTF_8))
             val iv = cipher.iv
             val preview = buildMaskedPreview(cleaned)
-            prefs.edit()
-                .putString(KEY_API_KEY_CIPHER, Base64.encodeToString(encrypted, Base64.NO_WRAP))
-                .putString(KEY_API_KEY_IV, Base64.encodeToString(iv, Base64.NO_WRAP))
-                .putString(KEY_MASKED_PREVIEW, preview)
-                .putString(KEY_CONNECTION_STATE, AtlasConnectionState.CONFIGURED.name)
-                .apply()
+            prefs.edit {
+                putString(KEY_API_KEY_CIPHER, Base64.encodeToString(encrypted, Base64.NO_WRAP))
+                putString(KEY_API_KEY_IV, Base64.encodeToString(iv, Base64.NO_WRAP))
+                putString(KEY_MASKED_PREVIEW, preview)
+                putString(KEY_CONNECTION_STATE, AtlasConnectionState.CONFIGURED.name)
+            }
             true
         }.getOrDefault(false)
 
@@ -91,43 +92,43 @@ class AtlasKeyStore(context: Context) {
         } else {
             state
         }
-        prefs.edit()
-            .putString(KEY_CONNECTION_STATE, effective.name)
-            .apply()
+        prefs.edit {
+            putString(KEY_CONNECTION_STATE, effective.name)
+        }
         _configFlow.value = readConfigSnapshot()
     }
 
     @Synchronized
     fun setSelectedModel(model: AtlasModelOption) {
-        prefs.edit()
-            .putString(KEY_SELECTED_MODEL, model.name)
-            .apply()
+        prefs.edit {
+            putString(KEY_SELECTED_MODEL, model.name)
+        }
         _configFlow.value = readConfigSnapshot()
     }
 
     @Synchronized
     fun setIncludeDeviceContext(enabled: Boolean) {
-        prefs.edit()
-            .putBoolean(KEY_INCLUDE_DEVICE_CONTEXT, enabled)
-            .apply()
+        prefs.edit {
+            putBoolean(KEY_INCLUDE_DEVICE_CONTEXT, enabled)
+        }
         _configFlow.value = readConfigSnapshot()
     }
 
     @Synchronized
     fun setIncludeAccessStatus(enabled: Boolean) {
-        prefs.edit()
-            .putBoolean(KEY_INCLUDE_ACCESS_STATUS, enabled)
-            .apply()
+        prefs.edit {
+            putBoolean(KEY_INCLUDE_ACCESS_STATUS, enabled)
+        }
         _configFlow.value = readConfigSnapshot()
     }
 
     private fun clearEncryptedKeyFields() {
-        prefs.edit()
-            .remove(KEY_API_KEY_CIPHER)
-            .remove(KEY_API_KEY_IV)
-            .remove(KEY_MASKED_PREVIEW)
-            .putString(KEY_CONNECTION_STATE, AtlasConnectionState.UNCONFIGURED.name)
-            .apply()
+        prefs.edit {
+            remove(KEY_API_KEY_CIPHER)
+            remove(KEY_API_KEY_IV)
+            remove(KEY_MASKED_PREVIEW)
+            putString(KEY_CONNECTION_STATE, AtlasConnectionState.UNCONFIGURED.name)
+        }
     }
 
     private fun readConfigSnapshot(): AtlasConfigSnapshot {
@@ -141,7 +142,7 @@ class AtlasKeyStore(context: Context) {
         val rawStoredModel = prefs.getString(KEY_SELECTED_MODEL, null)
         val model = AtlasModelOption.fromStorage(rawStoredModel)
         if (rawStoredModel != null && rawStoredModel != model.name && rawStoredModel != model.apiId) {
-            prefs.edit().putString(KEY_SELECTED_MODEL, model.name).apply()
+            prefs.edit { putString(KEY_SELECTED_MODEL, model.name) }
         }
         val rawState = prefs.getString(KEY_CONNECTION_STATE, null)
         val connectionState = if (!hasKey) {

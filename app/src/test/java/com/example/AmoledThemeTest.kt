@@ -300,13 +300,10 @@ class AmoledThemeTest {
         assertEquals(Color.Black, capturedScheme?.background)
         assertEquals(Color.Black, capturedScheme?.surface)
 
-        // Open Privacy dialog under AMOLED Black theme and verify dialog renders
+        // Verify About row renders under AMOLED Black theme (Privacy & Support now live inside About Bonnet)
         composeTestRule.onNodeWithTag("settings_screen_list")
-            .performScrollToNode(hasTestTag("settings_privacy_row"))
-        composeTestRule.onNodeWithTag("settings_privacy_row").performClick()
-        composeTestRule.waitForIdle()
-
-        composeTestRule.onNodeWithText("Close").assertIsDisplayed().performClick()
+            .performScrollToNode(hasTestTag("settings_about_row"))
+        composeTestRule.onNodeWithTag("settings_about_row").assertIsDisplayed()
         composeTestRule.waitForIdle()
     }
 

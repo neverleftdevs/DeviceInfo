@@ -41,9 +41,13 @@ class SystemInfoCollector(private val context: Context) {
         if (!forceRefresh) {
             cachedDeviceName?.let { return it }
         }
-        val globalName = try {
-            Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
-        } catch (_: Throwable) {
+        val globalName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
+            try {
+                Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
+            } catch (_: Throwable) {
+                null
+            }
+        } else {
             null
         }
         return (globalName?.takeIf { it.isNotBlank() }

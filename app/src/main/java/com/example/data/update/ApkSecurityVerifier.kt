@@ -189,14 +189,22 @@ object ApkSecurityVerifier {
 
 object ApkInstaller {
     fun canRequestPackageInstalls(context: Context): Boolean {
-        return context.packageManager.canRequestPackageInstalls()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.packageManager.canRequestPackageInstalls()
+        } else {
+            true
+        }
     }
 
     fun buildInstallPermissionIntent(context: Context): Intent {
-        return Intent(
-            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-            "package:${context.packageName}".toUri()
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                "package:${context.packageName}".toUri()
+            )
+        } else {
+            Intent(Settings.ACTION_SECURITY_SETTINGS)
+        }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     fun buildInstallApkIntent(context: Context, apkFile: File): Intent {

@@ -6,6 +6,7 @@ import android.os.Build
 import com.example.model.RootDetectionState
 import com.example.model.RootManagerMatch
 import com.example.model.RootStatusInfo
+import com.example.util.ProcessUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -100,10 +101,10 @@ class RootDetector(private val context: Context) {
             val process = ProcessBuilder("su", "-c", "id")
                 .redirectErrorStream(true)
                 .start()
-            val finished = process.waitFor(4, TimeUnit.SECONDS)
+            val finished = ProcessUtils.waitForCompat(process, 4, TimeUnit.SECONDS)
             if (!finished) {
                 runCatching { process.inputStream.close() }
-                process.destroyForcibly()
+                ProcessUtils.destroyForciblyCompat(process)
                 false
             } else {
                 val output = process.inputStream.bufferedReader().use { it.readText() }
@@ -125,10 +126,10 @@ class RootDetector(private val context: Context) {
         val process = ProcessBuilder("su", "-v")
             .redirectErrorStream(true)
             .start()
-        val finished = process.waitFor(2, TimeUnit.SECONDS)
+        val finished = ProcessUtils.waitForCompat(process, 2, TimeUnit.SECONDS)
         if (!finished) {
             runCatching { process.inputStream.close() }
-            process.destroyForcibly()
+            ProcessUtils.destroyForciblyCompat(process)
             null
         } else {
             val output = process.inputStream.bufferedReader().use { it.readText().trim() }

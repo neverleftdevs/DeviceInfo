@@ -74,7 +74,11 @@ class DisplayInfoCollector(private val context: Context) {
         } else null
 
         val hdrTypes = mutableListOf<String>()
-        val hdrSupported = display?.isHdr == true
+        val hdrSupported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            display?.isHdr == true
+        } else {
+            false
+        }
         val hdrCapabilities = display?.hdrCapabilities
         if (hdrCapabilities != null) {
             val supportedTypes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -93,7 +97,11 @@ class DisplayInfoCollector(private val context: Context) {
             }
         }
 
-        val wideColorGamut = context.resources.configuration.isScreenWideColorGamut
+        val wideColorGamut = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.resources.configuration.isScreenWideColorGamut
+        } else {
+            false
+        }
         val cutoutPresent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             display?.cutout != null
         } else false

@@ -2,8 +2,8 @@ package com.example.navigation
 
 import android.Manifest
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
+import androidx.core.net.toUri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -86,6 +86,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -300,17 +301,16 @@ fun DeviceInfoApp(
     val hasLoadedSettings by settingsViewModel.hasLoadedSettings.collectAsStateWithLifecycle()
     val lastSeenVersion by remember(settingsViewModel) {
         settingsViewModel.settings
-            .map { it.lastSeenVersionCode to it.lastSeenVersionName }
+            .map<_, Pair<Long, String?>?> { it.lastSeenVersionCode to it.lastSeenVersionName }
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(
-        initialValue = settingsViewModel.settings.value.let {
-            it.lastSeenVersionCode to it.lastSeenVersionName
-        }
+        initialValue = null
     )
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val installedVersion = remember(context) { InstalledAppVersionReader.read(context) }
     val currentVersionCode = remember(installedVersion) {
@@ -332,10 +332,17 @@ fun DeviceInfoApp(
     var pdfExportErrorMessage by rememberSaveable { mutableStateOf<String?>(null) }
     val activePdfExportState by deviceInfoViewModel.pdfExportState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(enableAutoReleasePopup, hasLoadedSettings, currentVersionCode, currentVersionName) {
+    LaunchedEffect(
+        enableAutoReleasePopup,
+        hasLoadedSettings,
+        lastSeenVersion,
+        currentVersionCode,
+        currentVersionName
+    ) {
+        val loadedVersion = lastSeenVersion ?: return@LaunchedEffect
         if (enableAutoReleasePopup && hasLoadedSettings && !hasEvaluatedReleasePopup) {
             hasEvaluatedReleasePopup = true
-            val (lastSeenCode, prevName) = lastSeenVersion
+            val (lastSeenCode, prevName) = loadedVersion
             if (lastSeenCode < currentVersionCode) {
                 releaseFlowPreviousVersion = prevName
                 releaseFlowStage = ReleaseFlowStage.CHANGELOG
@@ -357,7 +364,7 @@ fun DeviceInfoApp(
             showPdfExportOptionsDialog = false
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(context.getString(R.string.export_report_cancelled))
+                snackbarHostState.showSnackbar(resources.getString(R.string.export_report_cancelled))
             }
         } else {
             scope.launch {
@@ -370,7 +377,7 @@ fun DeviceInfoApp(
                         pdfExportErrorMessage = null
                         showPdfExportOptionsDialog = true
                         snackbarHostState.showSnackbar(
-                            context.getString(R.string.export_report_success, fileName)
+                            resources.getString(R.string.export_report_success, fileName)
                         )
                     }
                     .onFailure { err ->
@@ -379,7 +386,7 @@ fun DeviceInfoApp(
                         savedPdfFileName = null
                         showPdfExportOptionsDialog = true
                         snackbarHostState.showSnackbar(
-                            context.getString(
+                            resources.getString(
                                 R.string.export_report_failed,
                                 msg
                             )
@@ -415,7 +422,7 @@ fun DeviceInfoApp(
                                 pdfExportErrorMessage = msg
                                 snackbarHostState.currentSnackbarData?.dismiss()
                                 snackbarHostState.showSnackbar(
-                                    context.getString(
+                                    resources.getString(
                                         R.string.export_report_failed,
                                         msg
                                     )
@@ -427,7 +434,7 @@ fun DeviceInfoApp(
                             pdfExportErrorMessage = msg
                             snackbarHostState.currentSnackbarData?.dismiss()
                             snackbarHostState.showSnackbar(
-                                context.getString(
+                                resources.getString(
                                     R.string.export_report_failed,
                                     msg
                                 )
@@ -482,7 +489,7 @@ fun DeviceInfoApp(
                     scope.launch {
                         snackbarHostState.currentSnackbarData?.dismiss()
                         snackbarHostState.showSnackbar(
-                            context.getString(R.string.settings_update_notifications_perm_denied)
+                            resources.getString(R.string.settings_update_notifications_perm_denied)
                         )
                     }
                 }
@@ -503,7 +510,7 @@ fun DeviceInfoApp(
                     settingsViewModel.setUpdateNotificationsEnabled(false)
                     UpdateCheckScheduler.syncSchedule(context, false)
                     replayPermissionFeedback =
-                        context.getString(R.string.settings_update_notifications_perm_denied)
+                        resources.getString(R.string.settings_update_notifications_perm_denied)
                 }
             }
             else -> {
@@ -1427,7 +1434,7 @@ fun DeviceInfoApp(
                                 runCatching {
                                     context.startActivity(ApkInstaller.buildInstallPermissionIntent(context))
                                 }.onFailure {
-                                    replayPermissionFeedback = context.getString(R.string.update_install_permission_needed)
+                                    replayPermissionFeedback = resources.getString(R.string.update_install_permission_needed)
                                 }
                             },
                             permissionFeedbackMessage = replayPermissionFeedback,
@@ -1481,7 +1488,7 @@ fun DeviceInfoApp(
                 onCopiedUpiId = {
                     scope.launch {
                         snackbarHostState.currentSnackbarData?.dismiss()
-                        snackbarHostState.showSnackbar(context.getString(R.string.support_copied_upi))
+                        snackbarHostState.showSnackbar(resources.getString(R.string.support_copied_upi))
                     }
                 },
                 onFeedback = onLinkOpenFailed
@@ -1518,7 +1525,7 @@ fun DeviceInfoApp(
             onCopiedUpiId = {
                 scope.launch {
                     snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar(context.getString(R.string.support_copied_upi))
+                    snackbarHostState.showSnackbar(resources.getString(R.string.support_copied_upi))
                 }
             },
             onFeedback = onLinkOpenFailed
@@ -1545,7 +1552,7 @@ fun DeviceInfoApp(
                 runCatching {
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                         type = DeviceReportNaming.REPORT_MIME_TYPE
-                        putExtra(Intent.EXTRA_STREAM, Uri.parse(uriStr))
+                        putExtra(Intent.EXTRA_STREAM, uriStr.toUri())
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                     context.startActivity(Intent.createChooser(shareIntent, "Share PDF Report"))

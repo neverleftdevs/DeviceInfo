@@ -9,7 +9,8 @@
 -keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault
 
 # Moshi codegen adapters and GitHub release DTOs
--keep class com.example.data.update.** { *; }
+-keep class com.example.data.update.GitHubReleaseDto { *; }
+-keep class com.example.data.update.GitHubAssetDto { *; }
 -keep class com.squareup.moshi.** { *; }
 -keepclassmembers class * {
     @com.squareup.moshi.Json <fields>;

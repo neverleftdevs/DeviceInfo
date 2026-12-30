@@ -85,7 +85,7 @@ import com.example.ui.theme.AppIcons
 
 private val EditDashPathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f), 0f)
 private val DragHandleShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
-private val ZeroFloatState: State<Float> = mutableStateOf(0f)
+private val ZeroFloatState: State<Float> = mutableFloatStateOf(0f)
 
 /**
  * Shared normalized edit-mode wobble phase in [-1f, 1f], driven by a single

@@ -1,10 +1,13 @@
 package com.example.report
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import com.example.model.StatusTone
-import java.time.Instant
+import java.text.SimpleDateFormat
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 data class ReportKeyValueRow(
     val label: String,
@@ -63,22 +66,35 @@ object DeviceReportNaming {
     const val REPORT_MIME_TYPE = "application/pdf"
     const val REPORT_SCHEMA_VERSION = "1.0"
 
-    private val fileDateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.US)
-    private val timestampFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss z", Locale.US)
-
     fun defaultFileName(
         epochMillis: Long = System.currentTimeMillis(),
-        zoneId: ZoneId = ZoneId.systemDefault()
+        timeZone: TimeZone = TimeZone.getDefault()
     ): String {
-        val date = Instant.ofEpochMilli(epochMillis).atZone(zoneId).toLocalDate()
-        return "Bonnet_Report_${fileDateFormatter.format(date)}.pdf"
+        val formatter = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            this.timeZone = timeZone
+        }
+        return "Bonnet_Report_${formatter.format(Date(epochMillis))}.pdf"
     }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    fun defaultFileName(
+        epochMillis: Long,
+        zoneId: ZoneId
+    ): String = defaultFileName(epochMillis, TimeZone.getTimeZone(zoneId.id))
 
     fun formatGeneratedTimestamp(
         epochMillis: Long,
-        zoneId: ZoneId = ZoneId.systemDefault()
+        timeZone: TimeZone = TimeZone.getDefault()
     ): String {
-        val zoned = Instant.ofEpochMilli(epochMillis).atZone(zoneId)
-        return timestampFormatter.format(zoned)
+        val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US).apply {
+            this.timeZone = timeZone
+        }
+        return formatter.format(Date(epochMillis))
     }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    fun formatGeneratedTimestamp(
+        epochMillis: Long,
+        zoneId: ZoneId
+    ): String = formatGeneratedTimestamp(epochMillis, TimeZone.getTimeZone(zoneId.id))
 }

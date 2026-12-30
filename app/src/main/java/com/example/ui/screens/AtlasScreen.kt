@@ -282,7 +282,6 @@ fun AtlasScreen(
                 modifier = Modifier
                     .widthIn(max = 820.dp)
                     .fillMaxSize()
-                    .imePadding()
             ) {
                 // Live Telemetry Context Strip
                 AtlasContextRibbon(

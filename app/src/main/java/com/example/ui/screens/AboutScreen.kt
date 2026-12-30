@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -159,14 +160,15 @@ fun AboutScreen(
         ) {
             // Hero Developer & App Identity Card
             item(key = "hero_identity", contentType = "hero_identity") {
+                val resources = LocalResources.current
                 val appIconBitmap by produceState<ImageBitmap?>(
                     initialValue = null,
-                    key1 = context,
+                    key1 = resources,
                     key2 = R.drawable.ic_deviceinfo_mark_1796660230747
                 ) {
                     value = withContext(Dispatchers.IO) {
                         runCatching {
-                            val res = context.resources
+                            val res = resources
                             val resId = R.drawable.ic_deviceinfo_mark_1796660230747
                             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                             BitmapFactory.decodeResource(res, resId, bounds)
@@ -395,10 +397,11 @@ fun AboutScreen(
                                     )
                                 }
                             }
+                            val copiedUpiMessage = stringResource(R.string.support_copied_upi)
                             OutlinedButton(
                                 onClick = {
                                     ClipboardUtils.copyText(context, "UPI ID", UpiSupportHelper.UPI_ID)
-                                    onLinkOpenFailed(context.getString(R.string.support_copied_upi))
+                                    onLinkOpenFailed(copiedUpiMessage)
                                 },
                                 shape = RoundedCornerShape(999.dp),
                                 modifier = Modifier

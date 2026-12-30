@@ -800,10 +800,9 @@ object DeviceReportPdfGenerator {
         canvas.drawText(report.deviceSummary, leftX, y, suite.reportDevice)
         y += 6f
 
-        canvas.save()
-        canvas.translate(leftX, y)
-        element.subtitleLayout.draw(canvas)
-        canvas.restore()
+        canvas.withTranslation(leftX, y) {
+            element.subtitleLayout.draw(this)
+        }
         y += element.subtitleLayout.height + 8f
 
         // Metadata line
