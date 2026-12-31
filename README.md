@@ -50,7 +50,7 @@
   <h2>👥 Project Contributors</h2>
   <p>
     A big thank you to everyone who has contributed
-    to making <strong>DeviceInfo</strong> better.
+    to making <strong>Bonnet</strong> better.
   </p>
 
   <a href="https://github.com/neverleftdevs/DeviceInfo/graphs/contributors">
