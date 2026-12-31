@@ -75,14 +75,12 @@
     <string name="settings_theme_preview_amoled_desc">Pure black (#000000) background with deep outlined surfaces for OLED displays</string>
     <string name="settings_about">About Bonnet</string>
     <string name="settings_about_desc">Developer identity, installed version, GitHub &amp; Instagram links</string>
-    <string name="settings_privacy">Privacy commitment</string>
     <string name="social_github">GitHub</string>
     <string name="social_instagram">Instagram</string>
     <string name="cd_social_github">Open Bonnet on GitHub</string>
     <string name="cd_social_instagram">Open @rather_jahanzeb on Instagram</string>
 
     <!-- Privacy & About -->
-    <string name="privacy_statement_full">Bonnet processes all hardware, system, sensor, battery, storage, root, Shizuku, ADB, and connectivity diagnostics strictly on your device. No personal information or device telemetry is collected, tracked, or transmitted to external servers. There are no analytics, crash-reporting trackers, or advertising SDKs. Network access is used exclusively when you choose to check GitHub Releases for app updates or run an internet speed test.</string>
     <string name="about_intro">Bonnet is a native, privacy-first Android hardware and system diagnostics utility engineered for both everyday users and Android enthusiasts. Built with Kotlin, Jetpack Compose, and Material 3 Expressive, it surfaces accurate real-time system telemetry without guesswork or background bloat.</string>
     <string name="about_purpose">Designed to provide transparent, verifiable insights into CPU, GPU, display, sensors, kernel, bootloader, root access, Shizuku integration, power, storage, and local connectivity.</string>
 
@@ -168,8 +166,8 @@
     <string name="welcome_page3_feat1_desc">Hardware-backed encryption keeps your Gemini key private</string>
     <string name="welcome_page3_feat2_title">Live Hardware Telemetry</string>
     <string name="welcome_page3_feat2_desc">Instant answers inspecting your exact CPU, RAM, and battery state</string>
-    <string name="welcome_page3_feat3_title">Always-Available Floating Orb</string>
-    <string name="welcome_page3_feat3_desc">Tap the floating AI assistant button on any screen to chat instantly</string>
+    <string name="welcome_page3_feat3_title">Built into Overview Tools</string>
+    <string name="welcome_page3_feat3_desc">Open ATLAS AI directly from the Overview tools grid whenever you need help</string>
     <string name="welcome_page4_eyebrow">PRIVACY-FIRST &amp; YOURS</string>
     <string name="welcome_page4_title">Zero trackers. Purely local.</string>
     <string name="welcome_page4_body">No ads, no analytics, and no cloud telemetry. Choose your preferred look now—you can change it anytime in Settings.</string>

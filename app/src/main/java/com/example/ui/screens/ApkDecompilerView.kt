@@ -35,15 +35,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -80,7 +77,6 @@ import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.ExpressiveHeroBloomBackdrop
 import com.example.ui.components.ExpressiveWavyLinearProgress
 import com.example.ui.components.MaterialShapeBadge
-import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
 import com.example.ui.components.amoledCardBorder
 import com.example.ui.theme.AppIcons
@@ -91,7 +87,6 @@ import com.example.util.FormatUtils
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.foundation.background
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

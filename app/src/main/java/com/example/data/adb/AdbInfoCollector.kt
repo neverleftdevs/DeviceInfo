@@ -60,7 +60,6 @@ class AdbInfoCollector(
             "persist.sys.usb.config" to "USB Configuration",
             "sys.usb.state" to "Active USB State",
             "ro.adb.secure" to "ADB Authentication Required",
-            "ro.debuggable" to "Build Debuggable Flag",
             "init.svc.adbd" to "adbd Daemon State"
         )
 
@@ -182,12 +181,7 @@ class AdbInfoCollector(
                     note = note
                 )
             }
-            "ro.debuggable" -> SpecRow(
-                label = label,
-                value = if (raw.trim() == "1") "Debuggable (1)" else "User Build (0)",
-                isMonospace = true,
-                note = key
-            )
+
             "sys.usb.state" -> SpecRow(
                 label = label,
                 value = raw,

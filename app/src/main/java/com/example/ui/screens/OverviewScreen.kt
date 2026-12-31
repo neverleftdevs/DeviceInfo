@@ -139,7 +139,7 @@ fun OverviewScreen(
                 .fillMaxSize()
                 .verticalReorderContainer(verticalReorderState)
                 .testTag("overview_screen_list"),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             itemsIndexed(
@@ -889,6 +889,14 @@ private fun OverviewSummaryCard(
         } else {
             "${overview.screenResolution} @ $activeHz"
         }
+        val displayNote = buildList {
+            if (overview.isResolutionOverridden && !overview.nativeScreenResolution.isNullOrBlank()) {
+                add("Original res: ${overview.nativeScreenResolution}")
+            }
+            if (overview.isDensityOverridden && overview.nativeDensityDpi != null && overview.densityDpi > 0) {
+                add("DPI: ${overview.densityDpi} override (orig ${overview.nativeDensityDpi})")
+            }
+        }.takeIf { it.isNotEmpty() }?.joinToString(" · ")
         listOf(
             SpecRow("Manufacturer", overview.manufacturer),
             SpecRow("Model", overview.model),
@@ -914,9 +922,10 @@ private fun OverviewSummaryCard(
                 } ?: "Unavailable"
             ),
             SpecRow(
-                "Screen Resolution",
-                displaySummary,
-                isMonospace = true
+                label = "Screen Resolution",
+                value = displaySummary,
+                isMonospace = true,
+                note = displayNote
             ),
             SpecRow("Root Status", overview.rootSummary, tone = overview.rootTone),
             SpecRow("Shizuku Status", overview.shizukuSummary, tone = overview.shizukuTone)

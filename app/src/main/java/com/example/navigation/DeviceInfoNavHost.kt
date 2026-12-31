@@ -14,7 +14,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
@@ -34,21 +32,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -73,7 +66,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,13 +76,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -138,7 +127,6 @@ import com.example.data.atlas.AtlasKeyStore
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AccessScreen
 import com.example.ui.screens.AppAnalyzerScreen
-import com.example.ui.screens.AtlasOrbBadge
 import com.example.ui.screens.AtlasScreen
 import com.example.ui.screens.BatteryStorageScreen
 import com.example.ui.screens.HardwareScreen
@@ -161,8 +149,6 @@ import com.example.viewmodel.DeviceInfoViewModel
 import com.example.viewmodel.SettingsViewModel
 import com.example.viewmodel.SpeedTestViewModel
 import com.example.viewmodel.UpdateViewModel
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -224,7 +210,7 @@ val mainDestinations = listOf(
     MainNavDestination(
         route = DeviceInfoRoutes.BATTERY_STORAGE,
         title = "Battery & Storage",
-        navLabel = "Power & Net",
+        navLabel = "Power",
         selectedIcon = AppIcons.Filled.BatteryChargingFull,
         unselectedIcon = AppIcons.Outlined.BatteryChargingFull
     )
@@ -1445,11 +1431,8 @@ fun DeviceInfoApp(
             }
         }
     }
-  }
-}
-
-    // Floating Atlas bubble intentionally removed to keep telemetry screens uncluttered.
-    // Atlas AI remains cleanly accessible inside the Overview Tools bento grid.
+    }
+    }
 
     when (releaseFlowStage) {
         ReleaseFlowStage.CHANGELOG -> {
@@ -1705,7 +1688,9 @@ internal fun DeviceInfoPrimaryTopBar(
                 Text(
                     text = currentTitle,
                     style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         },

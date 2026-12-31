@@ -56,7 +56,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.model.CopyMode
 import com.example.model.CpuInfo
 import com.example.model.DisplayInfo
@@ -175,7 +174,7 @@ fun HardwareScreen(
                 .fillMaxSize()
                 .verticalReorderContainer(verticalReorderState)
                 .testTag("hardware_screen_list"),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item(key = "filter_bar", contentType = "filter_bar") {
@@ -713,19 +712,35 @@ private fun DisplaySectionCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val isAmoled = LocalIsAmoledTheme.current
+    val hasAnyOverride = display.isResolutionOverridden || display.isDensityOverridden
     DiagnosticCard(modifier = modifier.testTag("hardware_display_card")) {
         SectionHeader(
             title = "Display",
-            subtitle = "${display.resolutionPx} · ${FormatUtils.formatRefreshRate(display.refreshRateHz)}",
+            subtitle = if (hasAnyOverride) {
+                "${display.resolutionPx} (Override) · ${FormatUtils.formatRefreshRate(display.refreshRateHz)}"
+            } else {
+                "${display.resolutionPx} · ${FormatUtils.formatRefreshRate(display.refreshRateHz)}"
+            },
             icon = AppIcons.Outlined.DisplaySettings,
             iconShape = BonnetMaterialShapes.Arch.toShape(),
             iconContainerColor = scheme.primaryContainer,
             iconTint = scheme.onPrimaryContainer,
             trailing = {
-                StatusPill(
-                    text = if (display.hdrSupported) "HDR" else "SDR",
-                    tone = if (display.hdrSupported) StatusTone.POSITIVE else StatusTone.NEUTRAL
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (hasAnyOverride) {
+                        StatusPill(
+                            text = "Override",
+                            tone = StatusTone.INFO
+                        )
+                    }
+                    StatusPill(
+                        text = if (display.hdrSupported) "HDR" else "SDR",
+                        tone = if (display.hdrSupported) StatusTone.POSITIVE else StatusTone.NEUTRAL
+                    )
+                }
             }
         )
         Spacer(modifier = Modifier.height(12.dp))
@@ -752,12 +767,27 @@ private fun DisplaySectionCard(
                         color = scheme.onSurface
                     )
                     Text(
-                        text = "${display.resolutionPx} · ${display.densityDpi} dpi",
+                        text = if (hasAnyOverride) {
+                            "Override: ${display.resolutionPx} · ${display.densityDpi} dpi"
+                        } else {
+                            "${display.resolutionPx} · ${display.densityDpi} dpi"
+                        },
                         style = MonoCaptionStyle,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (hasAnyOverride) {
+                        val origRes = display.nativeResolutionPx ?: display.resolutionPx
+                        val origDpi = display.nativeDensityDpi ?: display.densityDpi
+                        Text(
+                            text = "Original: $origRes · $origDpi dpi",
+                            style = MonoCaptionStyle,
+                            color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 MaterialShapeBadge(
                     polygon = BonnetMaterialShapes.Pill,
@@ -776,14 +806,53 @@ private fun DisplaySectionCard(
 
         val rows = remember(display) {
             buildList {
-                add(SpecRow("Screen Resolution", "${display.resolutionPx} px", isMonospace = true))
-                add(
-                    SpecRow(
-                        "Pixel Density",
-                        "${display.densityDpi} dpi (${display.densityBucket})",
-                        isMonospace = true
+                if (display.isResolutionOverridden && display.nativeResolutionPx != null) {
+                    add(
+                        SpecRow(
+                            label = "Original Resolution",
+                            value = "${display.nativeResolutionPx} px",
+                            isMonospace = true
+                        )
                     )
-                )
+                    add(
+                        SpecRow(
+                            label = "Override Resolution",
+                            value = "${display.resolutionPx} px",
+                            isMonospace = true,
+                            tone = StatusTone.INFO,
+                            note = "Modified display resolution (ADB wm size / system override)"
+                        )
+                    )
+                } else {
+                    add(SpecRow("Screen Resolution", "${display.resolutionPx} px", isMonospace = true))
+                }
+                if (display.isDensityOverridden && display.nativeDensityDpi != null) {
+                    val origBucket = display.nativeDensityBucket?.let { " ($it)" }.orEmpty()
+                    add(
+                        SpecRow(
+                            label = "Original Density",
+                            value = "${display.nativeDensityDpi} dpi$origBucket",
+                            isMonospace = true
+                        )
+                    )
+                    add(
+                        SpecRow(
+                            label = "Override Density",
+                            value = "${display.densityDpi} dpi (${display.densityBucket})",
+                            isMonospace = true,
+                            tone = StatusTone.INFO,
+                            note = "Modified pixel density (ADB wm density / display size override)"
+                        )
+                    )
+                } else {
+                    add(
+                        SpecRow(
+                            "Pixel Density",
+                            "${display.densityDpi} dpi (${display.densityBucket})",
+                            isMonospace = true
+                        )
+                    )
+                }
                 add(SpecRow("Active Refresh Rate", FormatUtils.formatRefreshRate(display.refreshRateHz), isMonospace = true))
                 if (display.supportedRefreshRates.size > 1) {
                     add(

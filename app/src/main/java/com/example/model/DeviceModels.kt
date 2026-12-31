@@ -262,7 +262,12 @@ data class OverviewInfo(
     val rootSummary: String,
     val rootTone: StatusTone,
     val shizukuSummary: String,
-    val shizukuTone: StatusTone
+    val shizukuTone: StatusTone,
+    val nativeScreenResolution: String? = null,
+    val isResolutionOverridden: Boolean = false,
+    val densityDpi: Int = 0,
+    val nativeDensityDpi: Int? = null,
+    val isDensityOverridden: Boolean = false
 )
 
 // --- Hardware ---
@@ -326,7 +331,14 @@ data class DisplayInfo(
     val hdrSupported: Boolean,
     val wideColorGamut: Boolean,
     val cutoutPresent: Boolean,
-    val arrSupported: Boolean? = null
+    val arrSupported: Boolean? = null,
+    val nativeResolutionPx: String? = null,
+    val nativeWidthPx: Int = widthPx,
+    val nativeHeightPx: Int = heightPx,
+    val isResolutionOverridden: Boolean = false,
+    val nativeDensityDpi: Int? = null,
+    val nativeDensityBucket: String? = null,
+    val isDensityOverridden: Boolean = false
 )
 
 @Immutable

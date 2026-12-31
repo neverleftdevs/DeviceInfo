@@ -138,7 +138,12 @@ class DeviceInfoRepository(
                     rootSummary = root.headline,
                     rootTone = mapRootTone(root),
                     shizukuSummary = shizuku.headline,
-                    shizukuTone = mapShizukuTone(shizuku.state)
+                    shizukuTone = mapShizukuTone(shizuku.state),
+                    nativeScreenResolution = display.nativeResolutionPx,
+                    isResolutionOverridden = display.isResolutionOverridden,
+                    densityDpi = display.densityDpi,
+                    nativeDensityDpi = display.nativeDensityDpi,
+                    isDensityOverridden = display.isDensityOverridden
                 )
 
                 DeviceDiagnosticsSnapshot(
@@ -159,11 +164,13 @@ class DeviceInfoRepository(
             coroutineScope {
                 val cpuDeferred = async { cpuCollector.collect() }
                 val ramDeferred = async { ramCollector.collect() }
+                val displayDeferred = async { displayCollector.collect(forceRefresh = false) }
                 val storageDeferred = async { storageCollector.collect(refreshExternal = false) }
                 val batteryDeferred = async { batteryCollector.collect() }
 
                 val cpu = cpuDeferred.await()
                 val ram = ramDeferred.await()
+                val display = displayDeferred.await()
                 val storage = storageDeferred.await()
                 val battery = batteryDeferred.await()
 
@@ -177,13 +184,21 @@ class DeviceInfoRepository(
                     internalStoragePercent = storage.internalUsagePercent,
                     batteryPercent = battery.percentage,
                     isCharging = battery.isCharging,
+                    screenResolution = display.resolutionPx,
+                    refreshRateHz = display.refreshRateHz,
+                    maxRefreshRateHz = display.supportedRefreshRates.maxOrNull(),
                     batteryTempCelsius = battery.temperatureCelsius,
-                    batteryCapacityMah = battery.capacityMah
+                    batteryCapacityMah = battery.capacityMah,
+                    nativeScreenResolution = display.nativeResolutionPx,
+                    isResolutionOverridden = display.isResolutionOverridden,
+                    densityDpi = display.densityDpi,
+                    nativeDensityDpi = display.nativeDensityDpi,
+                    isDensityOverridden = display.isDensityOverridden
                 )
 
                 current.copy(
                     overview = updatedOverview,
-                    hardware = current.hardware.copy(cpu = cpu, ram = ram),
+                    hardware = current.hardware.copy(cpu = cpu, ram = ram, display = display),
                     battery = battery,
                     storage = storage,
                     lastUpdatedMillis = System.currentTimeMillis()

@@ -289,20 +289,57 @@ object DeviceReportBuilder {
         val display = hardware.display
         val hasPhysicalDensity = display.xdpi > 0f && display.ydpi > 0f
         val rows = buildList {
-            add(
-                ReportKeyValueRow(
-                    "Screen Resolution",
-                    if (display.widthPx > 0 && display.heightPx > 0) "${display.resolutionPx} px" else "Unavailable",
-                    isMonospace = true
+            if (display.isResolutionOverridden && display.nativeResolutionPx != null) {
+                add(
+                    ReportKeyValueRow(
+                        "Original Resolution",
+                        "${display.nativeResolutionPx} px",
+                        isMonospace = true
+                    )
                 )
-            )
-            add(
-                ReportKeyValueRow(
-                    "Pixel Density",
-                    if (display.densityDpi > 0) "${display.densityDpi} dpi (${display.densityBucket})" else "Unavailable",
-                    isMonospace = display.densityDpi > 0
+                add(
+                    ReportKeyValueRow(
+                        "Override Resolution",
+                        if (display.widthPx > 0 && display.heightPx > 0) "${display.resolutionPx} px" else "Unavailable",
+                        tone = StatusTone.INFO,
+                        isMonospace = true
+                    )
                 )
-            )
+            } else {
+                add(
+                    ReportKeyValueRow(
+                        "Screen Resolution",
+                        if (display.widthPx > 0 && display.heightPx > 0) "${display.resolutionPx} px" else "Unavailable",
+                        isMonospace = true
+                    )
+                )
+            }
+            if (display.isDensityOverridden && display.nativeDensityDpi != null) {
+                val origBucket = display.nativeDensityBucket?.let { " ($it)" }.orEmpty()
+                add(
+                    ReportKeyValueRow(
+                        "Original Density",
+                        "${display.nativeDensityDpi} dpi$origBucket",
+                        isMonospace = true
+                    )
+                )
+                add(
+                    ReportKeyValueRow(
+                        "Override Density",
+                        if (display.densityDpi > 0) "${display.densityDpi} dpi (${display.densityBucket})" else "Unavailable",
+                        tone = StatusTone.INFO,
+                        isMonospace = display.densityDpi > 0
+                    )
+                )
+            } else {
+                add(
+                    ReportKeyValueRow(
+                        "Pixel Density",
+                        if (display.densityDpi > 0) "${display.densityDpi} dpi (${display.densityBucket})" else "Unavailable",
+                        isMonospace = display.densityDpi > 0
+                    )
+                )
+            }
             add(
                 ReportKeyValueRow(
                     "Physical Density (X × Y)",
@@ -446,8 +483,8 @@ object DeviceReportBuilder {
             )
             add(
                 ReportKeyValueRow(
-                    "Build Type & Tags",
-                    osItems["Build Type & Tags"] ?: "Unavailable",
+                    "Build Type",
+                    osItems["Build Type"] ?: "Unavailable",
                     isMonospace = true
                 )
             )

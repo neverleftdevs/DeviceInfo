@@ -78,10 +78,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -209,7 +207,8 @@ fun WelcomeScreen(
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = scheme.surfaceContainerHigh,
-                    border = amoledCardBorder(0.75f)
+                    border = amoledCardBorder(0.75f),
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -220,7 +219,10 @@ fun WelcomeScreen(
                         Text(
                             text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.labelLarge,
-                            color = scheme.onSurface
+                            color = scheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         Surface(
                             shape = RoundedCornerShape(999.dp),
@@ -230,11 +232,15 @@ fun WelcomeScreen(
                                 text = stringResource(R.string.welcome_badge_version, versionName),
                                 style = MonoCaptionStyle.copy(fontSize = 11.sp),
                                 color = scheme.onPrimaryContainer,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.width(8.dp))
 
                 AnimatedVisibility(
                     visible = !isLastPage || isReplay,
@@ -249,7 +255,9 @@ fun WelcomeScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.welcome_skip),
-                            style = MaterialTheme.typography.labelLarge
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -287,13 +295,12 @@ fun WelcomeScreen(
                 }
             }
 
-            // Bottom Indicators & Primary Action Bar
-            Row(
+            // Bottom Indicators & Primary Action Bar (stacked so Next/Get Started is never pushed off-screen)
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 12.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(top = 6.dp, bottom = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -340,14 +347,11 @@ fun WelcomeScreen(
                 }
 
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    AnimatedVisibility(
-                        visible = pagerState.currentPage > 0,
-                        enter = fadeIn(tween(if (reducedMotion) 0 else DeviceInfoMotion.DURATION_FAST_MS)),
-                        exit = fadeOut(tween(if (reducedMotion) 0 else DeviceInfoMotion.DURATION_FAST_MS))
-                    ) {
+                    if (pagerState.currentPage > 0) {
                         FilledTonalIconButton(
                             onClick = {
                                 scope.launch {
@@ -370,6 +374,8 @@ fun WelcomeScreen(
                                 contentDescription = stringResource(R.string.welcome_back)
                             )
                         }
+                    } else {
+                        Spacer(modifier = Modifier.size(48.dp))
                     }
 
                     Button(
@@ -388,7 +394,7 @@ fun WelcomeScreen(
                             }
                         },
                         shape = RoundedCornerShape(999.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = scheme.primary,
                             contentColor = scheme.onPrimary
@@ -403,9 +409,10 @@ fun WelcomeScreen(
                                 isLastPage -> stringResource(R.string.welcome_get_started)
                                 else -> stringResource(R.string.welcome_next)
                             },
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             maxLines = 1,
-                            softWrap = false
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(

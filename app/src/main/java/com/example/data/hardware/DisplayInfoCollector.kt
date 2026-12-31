@@ -9,7 +9,10 @@ import android.view.WindowManager
 import com.example.model.DisplayInfo
 import kotlin.math.hypot
 
-class DisplayInfoCollector(private val context: Context) {
+class DisplayInfoCollector(
+    private val context: Context,
+    private val stableDensityDpiProvider: () -> Int = { DisplayMetrics.DENSITY_DEVICE_STABLE }
+) {
 
     @Volatile
     private var cachedStaticInfo: DisplayInfo? = null
@@ -18,13 +21,6 @@ class DisplayInfoCollector(private val context: Context) {
     fun collect(forceRefresh: Boolean = false): DisplayInfo {
         val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
         val display = displayManager?.getDisplay(Display.DEFAULT_DISPLAY)
-
-        val cached = if (!forceRefresh) cachedStaticInfo else null
-        if (cached != null) {
-            val activeRefresh = display?.mode?.refreshRate ?: display?.refreshRate ?: cached.refreshRateHz
-            return if (activeRefresh == cached.refreshRateHz) cached else cached.copy(refreshRateHz = activeRefresh)
-        }
-
         val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
 
         val metrics = DisplayMetrics()
@@ -35,40 +31,82 @@ class DisplayInfoCollector(private val context: Context) {
         }
 
         val activeMode = display?.mode
-        val widthPx = when {
-            activeMode != null && activeMode.physicalWidth > 0 -> activeMode.physicalWidth
+        val currentWidthPx = when {
+            display != null && metrics.widthPixels > 0 -> metrics.widthPixels
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && windowManager != null ->
-                windowManager.maximumWindowMetrics.bounds.width()
+                runCatching { windowManager.maximumWindowMetrics.bounds.width() }
+                    .getOrDefault(metrics.widthPixels)
             else -> metrics.widthPixels
         }
-        val heightPx = when {
-            activeMode != null && activeMode.physicalHeight > 0 -> activeMode.physicalHeight
+        val currentHeightPx = when {
+            display != null && metrics.heightPixels > 0 -> metrics.heightPixels
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && windowManager != null ->
-                windowManager.maximumWindowMetrics.bounds.height()
+                runCatching { windowManager.maximumWindowMetrics.bounds.height() }
+                    .getOrDefault(metrics.heightPixels)
             else -> metrics.heightPixels
         }
 
+        val rawNativeWidth = activeMode?.physicalWidth?.takeIf { it > 0 } ?: currentWidthPx
+        val rawNativeHeight = activeMode?.physicalHeight?.takeIf { it > 0 } ?: currentHeightPx
+        val currentIsLandscape = currentWidthPx > currentHeightPx
+        val nativeIsLandscape = rawNativeWidth > rawNativeHeight
+        val (nativeWidthPx, nativeHeightPx) = if (
+            currentWidthPx > 0 && currentHeightPx > 0 &&
+            rawNativeWidth > 0 && rawNativeHeight > 0 &&
+            currentWidthPx != currentHeightPx &&
+            rawNativeWidth != rawNativeHeight &&
+            currentIsLandscape != nativeIsLandscape
+        ) {
+            rawNativeHeight to rawNativeWidth
+        } else {
+            rawNativeWidth to rawNativeHeight
+        }
+
+        val currentMinor = minOf(currentWidthPx, currentHeightPx)
+        val currentMajor = maxOf(currentWidthPx, currentHeightPx)
+        val nativeMinor = minOf(nativeWidthPx, nativeHeightPx)
+        val nativeMajor = maxOf(nativeWidthPx, nativeHeightPx)
+        val isResolutionOverridden = currentWidthPx > 0 && currentHeightPx > 0 &&
+            nativeMinor > 0 && nativeMajor > 0 &&
+            (currentMinor != nativeMinor || currentMajor != nativeMajor)
+
+        val currentDensityDpi = metrics.densityDpi
+        val nativeDensityDpi = runCatching { stableDensityDpiProvider() }
+            .getOrDefault(0)
+            .takeIf { it > 0 }
+            ?: currentDensityDpi.takeIf { it > 0 }
+        val isDensityOverridden = nativeDensityDpi != null &&
+            currentDensityDpi > 0 &&
+            nativeDensityDpi != currentDensityDpi
+
         val refreshRate = activeMode?.refreshRate ?: display?.refreshRate ?: 60f
+
+        val cached = if (!forceRefresh) cachedStaticInfo else null
+        if (cached != null &&
+            cached.widthPx == currentWidthPx &&
+            cached.heightPx == currentHeightPx &&
+            cached.nativeWidthPx == nativeWidthPx &&
+            cached.nativeHeightPx == nativeHeightPx &&
+            cached.densityDpi == currentDensityDpi &&
+            cached.nativeDensityDpi == nativeDensityDpi
+        ) {
+            return if (refreshRate == cached.refreshRateHz) cached else cached.copy(refreshRateHz = refreshRate)
+        }
+
         val supportedRates = display?.supportedModes
             ?.map { it.refreshRate }
             ?.distinctBy { kotlin.math.round(it * 10f) }
             ?.sorted()
             .orEmpty()
 
-        val densityDpi = metrics.densityDpi
-        val densityBucket = when {
-            densityDpi <= DisplayMetrics.DENSITY_LOW -> "ldpi"
-            densityDpi <= DisplayMetrics.DENSITY_MEDIUM -> "mdpi"
-            densityDpi <= DisplayMetrics.DENSITY_HIGH -> "hdpi"
-            densityDpi <= DisplayMetrics.DENSITY_XHIGH -> "xhdpi"
-            densityDpi <= DisplayMetrics.DENSITY_XXHIGH -> "xxhdpi"
-            densityDpi <= DisplayMetrics.DENSITY_XXXHIGH -> "xxxhdpi"
-            else -> "${densityDpi}dpi"
-        }
+        val densityBucket = densityBucketFor(currentDensityDpi)
+        val nativeDensityBucket = nativeDensityDpi?.let(::densityBucketFor)
 
+        val diagonalWidthPx = if (nativeWidthPx > 0) nativeWidthPx else currentWidthPx
+        val diagonalHeightPx = if (nativeHeightPx > 0) nativeHeightPx else currentHeightPx
         val diagonalInches = if (metrics.xdpi > 50f && metrics.ydpi > 50f) {
-            val wInches = widthPx / metrics.xdpi.toDouble()
-            val hInches = heightPx / metrics.ydpi.toDouble()
+            val wInches = diagonalWidthPx / metrics.xdpi.toDouble()
+            val hInches = diagonalHeightPx / metrics.ydpi.toDouble()
             val diag = hypot(wInches, hInches)
             if (diag in 1.5..40.0) diag else null
         } else null
@@ -114,11 +152,18 @@ class DisplayInfoCollector(private val context: Context) {
             }
         } else null
 
+        val currentResolutionStr = "$currentWidthPx × $currentHeightPx"
+        val nativeResolutionStr = if (nativeWidthPx > 0 && nativeHeightPx > 0) {
+            "$nativeWidthPx × $nativeHeightPx"
+        } else {
+            null
+        }
+
         return DisplayInfo(
-            resolutionPx = "$widthPx × $heightPx",
-            widthPx = widthPx,
-            heightPx = heightPx,
-            densityDpi = densityDpi,
+            resolutionPx = currentResolutionStr,
+            widthPx = currentWidthPx,
+            heightPx = currentHeightPx,
+            densityDpi = currentDensityDpi,
             densityBucket = densityBucket,
             refreshRateHz = refreshRate,
             supportedRefreshRates = supportedRates,
@@ -129,7 +174,26 @@ class DisplayInfoCollector(private val context: Context) {
             hdrSupported = hdrSupported || hdrTypes.isNotEmpty(),
             wideColorGamut = wideColorGamut,
             cutoutPresent = cutoutPresent,
-            arrSupported = arrSupported
+            arrSupported = arrSupported,
+            nativeResolutionPx = nativeResolutionStr,
+            nativeWidthPx = nativeWidthPx,
+            nativeHeightPx = nativeHeightPx,
+            isResolutionOverridden = isResolutionOverridden,
+            nativeDensityDpi = nativeDensityDpi,
+            nativeDensityBucket = nativeDensityBucket,
+            isDensityOverridden = isDensityOverridden
         ).also { cachedStaticInfo = it }
+    }
+
+    internal companion object {
+        fun densityBucketFor(densityDpi: Int): String = when {
+            densityDpi <= DisplayMetrics.DENSITY_LOW -> "ldpi"
+            densityDpi <= DisplayMetrics.DENSITY_MEDIUM -> "mdpi"
+            densityDpi <= DisplayMetrics.DENSITY_HIGH -> "hdpi"
+            densityDpi <= DisplayMetrics.DENSITY_XHIGH -> "xhdpi"
+            densityDpi <= DisplayMetrics.DENSITY_XXHIGH -> "xxhdpi"
+            densityDpi <= DisplayMetrics.DENSITY_XXXHIGH -> "xxxhdpi"
+            else -> "${densityDpi}dpi"
+        }
     }
 }

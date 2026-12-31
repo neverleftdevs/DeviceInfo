@@ -142,7 +142,7 @@ class DeviceReportBuilderTest {
                     items = listOf(
                         SpecRow("Android Version", "13 (Tiramisu)"),
                         SpecRow("Build Display", "TQ3A.230901.001"),
-                        SpecRow("Build Type & Tags", "user / release-keys"),
+                        SpecRow("Build Type", "user"),
                         SpecRow("Java / ART Runtime", "Dalvik 2.1.0")
                     )
                 ),

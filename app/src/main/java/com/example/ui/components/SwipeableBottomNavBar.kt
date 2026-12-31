@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -112,7 +112,7 @@ fun SwipeableBottomNavBar(
                     onEnterEditMode = onEnterEditMode,
                     onReorderTab = onReorderTab,
                     barModifier = Modifier
-                        .height(72.dp)
+                        .heightIn(min = 68.dp)
                         .padding(horizontal = 4.dp)
                 )
             }
@@ -183,7 +183,6 @@ private fun SwipeableBottomNavTrack(
     var trackWidthPx by remember { mutableFloatStateOf(0f) }
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubHoveredIndex by remember { mutableIntStateOf(-1) }
-    var lastFingerX by remember { mutableFloatStateOf(0f) }
     val indicatorIndex = remember { Animatable(selectedIndex.toFloat()) }
 
     LaunchedEffect(selectedIndex, isScrubbing, reducedMotion, isEditMode) {
@@ -293,7 +292,6 @@ private fun SwipeableBottomNavTrack(
                         val touchSlop = viewConfiguration.touchSlop
                         var scrubbing = false
                         var maxAbsDx = 0f
-                        lastFingerX = downX
 
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -351,7 +349,6 @@ private fun SwipeableBottomNavTrack(
                             val dx = change.position.x - downX
                             val dy = change.position.y - downY
                             maxAbsDx = maxOf(maxAbsDx, abs(dx))
-                            lastFingerX = change.position.x
 
                             if (!scrubbing) {
                                 if (abs(dy) > touchSlop && abs(dy) > abs(dx) * 1.25f) {
@@ -408,15 +405,15 @@ private fun SwipeableBottomNavTrack(
                     val horizontalInset = 4.dp.toPx()
                     val verticalInset = if (floating) 6.dp.toPx() else 8.dp.toPx()
                     val pillWidth = ((slotWidth - horizontalInset * 2f) * pillScaleX)
-                        .coerceAtLeast(24.dp.toPx())
+                        .coerceIn(24.dp.toPx().coerceAtMost(size.width), (size.width - horizontalInset * 2f).coerceAtLeast(1f))
                     val pillHeight = ((size.height - verticalInset * 2f) * pillScaleY)
-                        .coerceAtLeast(24.dp.toPx())
+                        .coerceIn(24.dp.toPx().coerceAtMost(size.height), size.height)
 
                     val centerX = slotLeft + slotWidth / 2f
                     val centerY = size.height / 2f
                     val pillTopLeft = Offset(
                         x = (centerX - pillWidth / 2f).coerceIn(horizontalInset, (size.width - pillWidth - horizontalInset).coerceAtLeast(horizontalInset)),
-                        y = centerY - pillHeight / 2f
+                        y = (centerY - pillHeight / 2f).coerceIn(0f, (size.height - pillHeight).coerceAtLeast(0f))
                     )
                     val cornerRadius = CornerRadius(
                         x = if (floating) 24.dp.toPx() else 22.dp.toPx(),
@@ -510,6 +507,7 @@ private fun SwipeableBottomNavTrack(
                                             style = MaterialTheme.typography.labelSmall,
                                             textAlign = TextAlign.Center,
                                             maxLines = 1,
+                                            softWrap = false,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     },

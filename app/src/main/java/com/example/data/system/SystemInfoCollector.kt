@@ -113,7 +113,7 @@ class SystemInfoCollector(private val context: Context) {
                     SpecRow("Security Patch Level", securityPatch, isMonospace = true),
                     SpecRow("Build ID", buildId, isMonospace = true),
                     SpecRow("Build Display", buildDisplay, isMonospace = true),
-                    SpecRow("Build Type & Tags", "${Build.TYPE} / ${Build.TAGS}", isMonospace = true),
+                    SpecRow("Build Type", Build.TYPE, isMonospace = true),
                     SpecRow("Build Fingerprint", buildFingerprint, isMonospace = true),
                     SpecRow("Java / ART Runtime", javaVm, isMonospace = true)
                 )

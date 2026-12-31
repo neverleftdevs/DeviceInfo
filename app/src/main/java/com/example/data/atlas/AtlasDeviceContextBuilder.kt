@@ -31,7 +31,7 @@ object AtlasDeviceContextBuilder {
         appendLine("- Hardware tab: CPU cores & governor, GPU/OpenGL/Vulkan, RAM, Display specs & HDR, and categorized Sensor Engine.")
         appendLine("- System tab: Android build, kernel, bootloader, device identity, and Play Services info.")
         appendLine("- Access tab: passive Root detection & optional su verification, Shizuku/Sui bridge, and ADB/USB debugging status.")
-        appendLine("- Power & Net tab: Battery health/thermals/cycles, Storage volumes, and Connectivity details.")
+        appendLine("- Power tab: Battery health/thermals/cycles, Storage volumes, and Connectivity details.")
         appendLine("- Tools: Apps & APK Analyzer (certificates, permissions, extract & decompile APKs locally), Internet Speed Test (Cloudflare HTTPS download/upload/ping/jitter), Export Device Report (PDF), In-App Updates (Stable & Pre-release GitHub Releases, optional Shizuku silent install), and ATLAS AI (BYOK Gemini key).")
         appendLine("- Privacy: All diagnostics stay strictly on-device with zero trackers or analytics. ATLAS AI only sends the user's message (and optional live telemetry summary) directly to Google's Gemini API using the user's own API key.")
 
@@ -84,8 +84,18 @@ object AtlasDeviceContextBuilder {
         )
 
         val maxHz = disp.supportedRefreshRates.maxOrNull() ?: disp.refreshRateHz
+        val resContext = if (disp.isResolutionOverridden && disp.nativeResolutionPx != null) {
+            "${disp.resolutionPx} (Override; Original: ${disp.nativeResolutionPx})"
+        } else {
+            disp.resolutionPx
+        }
+        val dpiContext = if (disp.isDensityOverridden && disp.nativeDensityDpi != null) {
+            "${disp.densityDpi} dpi / ${disp.densityBucket} (Override; Original: ${disp.nativeDensityDpi} dpi)"
+        } else {
+            "${disp.densityDpi} dpi / ${disp.densityBucket}"
+        }
         appendLine(
-            "Display: ${disp.resolutionPx} (${disp.densityDpi} dpi / ${disp.densityBucket}) | " +
+            "Display: $resContext ($dpiContext) | " +
                 "Refresh: ${FormatUtils.formatRefreshRate(disp.refreshRateHz)} active / ${FormatUtils.formatRefreshRate(maxHz)} max | " +
                 "HDR: ${if (disp.hdrSupported) disp.hdrCapabilities.joinToString("/").ifBlank { "Yes" } else "No"} | " +
                 "Wide Gamut: ${disp.wideColorGamut}"

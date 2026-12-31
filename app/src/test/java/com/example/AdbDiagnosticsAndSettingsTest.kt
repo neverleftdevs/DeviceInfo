@@ -52,7 +52,7 @@ class AdbDiagnosticsAndSettingsTest {
         assertEquals("Debugging Off", info.statusHeadline)
         assertEquals(StatusTone.CRITICAL, info.statusTone)
         assertTrue(info.usbConnectionSummary.contains("Inactive"))
-        assertEquals(5, info.adbProperties.size)
+        assertEquals(4, info.adbProperties.size)
         assertTrue(info.adbProperties.all { it.value == "Restricted / Unavailable" })
     }
 
@@ -62,7 +62,6 @@ class AdbDiagnosticsAndSettingsTest {
             "persist.sys.usb.config" to "mtp,adb",
             "sys.usb.state" to "mtp,adb",
             "ro.adb.secure" to "1",
-            "ro.debuggable" to "0",
             "init.svc.adbd" to "running"
         )
         val collector = AdbInfoCollector(
@@ -87,7 +86,6 @@ class AdbDiagnosticsAndSettingsTest {
                 "USB Configuration",
                 "Active USB State",
                 "ADB Authentication Required",
-                "Build Debuggable Flag",
                 "adbd Daemon State"
             ),
             labels
@@ -104,7 +102,6 @@ class AdbDiagnosticsAndSettingsTest {
             "persist.sys.usb.config" to "mtp,adb",
             "sys.usb.state" to "mtp",
             "ro.adb.secure" to "1",
-            "ro.debuggable" to "0",
             "init.svc.adbd" to "stopped"
         )
         val collector = AdbInfoCollector(

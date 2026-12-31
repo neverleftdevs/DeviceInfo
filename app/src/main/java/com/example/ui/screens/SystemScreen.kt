@@ -66,7 +66,7 @@ fun SystemScreen(
                 .fillMaxSize()
                 .verticalReorderContainer(verticalReorderState)
                 .testTag("system_screen_list"),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
         itemsIndexed(

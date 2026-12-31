@@ -101,10 +101,11 @@ object ApkSecurityVerifier {
 
     fun verifyFileSha256(file: File, expectedSha256Hex: String?): Pair<Boolean, String> {
         val computed = computeSha256(file)
-        if (!isValidSha256Hex(expectedSha256Hex)) {
+        val expected = expectedSha256Hex?.trim()
+        if (!isValidSha256Hex(expected)) {
             return false to computed
         }
-        return computed.equals(expectedSha256Hex!!.trim(), ignoreCase = true) to computed
+        return computed.equals(expected, ignoreCase = true) to computed
     }
 
     /**

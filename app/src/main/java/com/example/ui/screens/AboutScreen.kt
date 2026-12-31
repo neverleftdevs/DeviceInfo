@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,7 +63,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.annotation.DrawableRes
-import com.example.BuildConfig
 import com.example.R
 import com.example.model.SpecRow
 import com.example.model.StatusTone
@@ -95,7 +96,11 @@ object NeverleftLinks {
     const val LICENSE_URL = "https://github.com/neverleftdevs/DeviceInfo/blob/main/LICENSE"
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalLayoutApi::class
+)
 @Composable
 fun AboutScreen(
     onCopy: (String, String) -> Unit,
@@ -260,7 +265,7 @@ fun AboutScreen(
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "v${installedVersion.versionName} (Code ${installedVersion.versionCode}) · ${BuildConfig.BUILD_TYPE}",
+                                text = "v${installedVersion.versionName} (Code ${installedVersion.versionCode})",
                                 style = MonoCaptionStyle,
                                 color = (if (isAmoled) scheme.onSurfaceVariant else scheme.onPrimaryContainer).copy(alpha = 0.8f)
                             )
@@ -293,7 +298,6 @@ fun AboutScreen(
                             SpecRow("Installed Version", installedVersion.versionName, isMonospace = true),
                             SpecRow("Version Code", installedVersion.versionCode.toString(), isMonospace = true),
                             SpecRow("Package Name", context.packageName, isMonospace = true),
-                            SpecRow("Build Type", BuildConfig.BUILD_TYPE, isMonospace = true),
                             SpecRow("License", "Apache License 2.0")
                         )
                     }
@@ -345,9 +349,10 @@ fun AboutScreen(
                                 }
                                 StatusPill(text = "UPI", tone = StatusTone.INFO)
                             }
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Button(
                                     onClick = {
@@ -360,8 +365,8 @@ fun AboutScreen(
                                         }
                                     },
                                     shape = RoundedCornerShape(999.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                                     modifier = Modifier
-                                        .weight(1f)
                                         .minimumInteractiveComponentSize()
                                         .testTag("about_open_upi_button")
                                 ) {
@@ -374,12 +379,14 @@ fun AboutScreen(
                                     Text(
                                         text = stringResource(R.string.support_open_upi),
                                         maxLines = 1,
+                                        softWrap = false,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
                                 FilledTonalButton(
                                     onClick = onOpenSupport,
                                     shape = RoundedCornerShape(999.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
                                         .testTag("about_show_qr_button")
@@ -393,6 +400,7 @@ fun AboutScreen(
                                     Text(
                                         text = stringResource(R.string.about_show_qr),
                                         maxLines = 1,
+                                        softWrap = false,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
