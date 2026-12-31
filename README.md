@@ -42,9 +42,32 @@
 <a href="https://github.com/neverleftdevs/DeviceInfo/releases/latest">
   <img src="https://img.shields.io/badge/Download_APK-GitHub_Releases-0d1117?style=for-the-badge&logo=github&logoColor=white" alt="Download from GitHub Releases" />
 </a>
-<a href="https://github.com/irtizah07">
-  <img src="https://img.shields.io/badge/Collaborator%20%26%20Tester-@irtizah07-181717?style=for-the-badge&logo=github&logoColor=white" alt="Collaborator & Tester - irtizah07"/>
-</a>
+
+
+
+<div align="center">
+
+  <h2>👥 Project Contributors</h2>
+  <p>
+    A big thank you to everyone who has contributed
+    to making <strong>DeviceInfo</strong> better.
+  </p>
+
+  <a href="https://github.com/neverleftdevs/DeviceInfo/graphs/contributors">
+    <img
+      src="https://contrib.rocks/image?repo=neverleftdevs/DeviceInfo"
+      alt="DeviceInfo contributors"
+    />
+  </a>
+
+  <br/>
+
+  <sub>
+    Every contribution makes a difference. ❤️
+  </sub>
+
+</div>
+
 </div>
 
 <br />
