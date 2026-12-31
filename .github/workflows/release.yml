@@ -54,8 +54,11 @@ jobs:
             echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
             echo "USE_FALLBACK_KEY=true" >> "$GITHUB_ENV"
           else
-            echo "::error::Missing signing secrets and debug.keystore.base64 was not found. Add KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD in Repository Settings -> Secrets and variables -> Actions."
-            exit 1
+            echo "::warning::No signing secrets or base64 keystore found. Generating temporary debug keystore on the fly."
+            KEYSTORE_FILE="$RUNNER_TEMP/upload-key.jks"
+            keytool -genkey -v -keystore "$KEYSTORE_FILE" -alias upload -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US" >/dev/null
+            echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+            echo "USE_FALLBACK_KEY=true" >> "$GITHUB_ENV"
           fi
 
       - name: Make Gradle wrapper executable
