@@ -41,22 +41,34 @@ jobs:
           rm -f "$KEYSTORE_FILE"
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_FILE"
-            keytool -list -keystore "$KEYSTORE_FILE" -storepass "$STORE_PASSWORD" -alias upload >/dev/null
+            keytool -list -keystore "$KEYSTORE_FILE" -storepass "$STORE_PASSWORD" -alias upload
             echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
             echo "USE_FALLBACK_KEY=false" >> "$GITHUB_ENV"
-          elif [ -f debug.keystore.base64 ]; then
-            echo "::warning::No release signing secrets configured. Falling back to debug.keystore.base64 for this build (suitable for pre-releases/testing only). Add KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD secrets for permanent production releases."
-            DEBUG_KS="$RUNNER_TEMP/debug.keystore"
-            rm -f "$DEBUG_KS"
-            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > "$DEBUG_KS"
-            keytool -importkeystore \
-              -srckeystore "$DEBUG_KS" -srcstorepass android -srcalias androiddebugkey -srckeypass android \
-              -destkeystore "$KEYSTORE_FILE" -deststorepass android -destalias upload -destkeypass android -noprompt >/dev/null
+          elif [ -f .github/debug.keystore.base64 ] || [ -f debug.keystore.base64 ]; then
+            echo "::warning::No release signing secrets configured. Falling back to debug keystore for this build (suitable for pre-releases/testing only). Add KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD secrets for permanent production releases."
+            IMPORTED=false
+            for B64_FILE in .github/debug.keystore.base64 debug.keystore.base64; do
+              if [ -f "$B64_FILE" ]; then
+                DEBUG_KS="$RUNNER_TEMP/debug.keystore"
+                rm -f "$DEBUG_KS" "$KEYSTORE_FILE"
+                if tr -d '[:space:]' < "$B64_FILE" | base64 -d > "$DEBUG_KS" 2>/dev/null && \
+                   keytool -importkeystore \
+                     -srckeystore "$DEBUG_KS" -srcstorepass android -srcalias androiddebugkey -srckeypass android \
+                     -destkeystore "$KEYSTORE_FILE" -deststorepass android -destalias upload -destkeypass android -noprompt; then
+                  IMPORTED=true
+                  break
+                fi
+              fi
+            done
+            if [ "$IMPORTED" != "true" ]; then
+              echo "::error::Failed to decode/import debug keystore."
+              exit 1
+            fi
             echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
             echo "USE_FALLBACK_KEY=true" >> "$GITHUB_ENV"
           else
             echo "::warning::No signing secrets or base64 keystore found. Generating temporary debug keystore on the fly."
-            keytool -genkey -v -keystore "$KEYSTORE_FILE" -alias upload -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US" >/dev/null
+            keytool -genkey -v -keystore "$KEYSTORE_FILE" -alias upload -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
             echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
             echo "USE_FALLBACK_KEY=true" >> "$GITHUB_ENV"
           fi
@@ -124,7 +136,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          it="gh release upload"
           gh release upload "${{ github.event.release.tag_name }}" \
             "${{ steps.package.outputs.apk_path }}" \
             "${{ steps.package.outputs.sha_path }}" \
