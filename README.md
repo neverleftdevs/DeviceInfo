@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/neverleftdevs/DeviceInfo/main/screenshots/file_00000000b6788208b85deb1c0e8975f4.png" width="108" alt="Bonnet App Icon" />
+<img src="https://raw.githubusercontent.com/neverleftdevs/DeviceInfo/main/screenshots/file_00000000b6788208b85deb1c0e8975f4.png" width="110" alt="Bonnet App Icon" />
 
 <h1>BONNET</h1>
 
 <p>
-  <strong>Precision Android hardware &amp; system diagnostics — fast, local, and bloat-free.</strong><br />
-  <sub>Formerly <b>DeviceInfo</b> · <code>dev.neverleft.deviceinfo</code> · Android 7 – 17</sub>
+  <strong>Precision Android hardware, system &amp; APK diagnostics — fast, local, and bloat-free.</strong><br />
+  <sub>Formerly <b>DeviceInfo</b> · <code>dev.neverleft.deviceinfo</code> · Supports Android 7 – 17</sub>
 </p>
 
 <p>
@@ -28,8 +28,9 @@
   <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp;
   <a href="#features">Features</a> &nbsp;·&nbsp;
   <a href="#download">Download</a> &nbsp;·&nbsp;
-  <a href="#privacy">Privacy</a> &nbsp;·&nbsp;
-  <a href="#build-from-source">Build</a>
+  <a href="#privacy--security">Privacy</a> &nbsp;·&nbsp;
+  <a href="#build-from-source">Build</a> &nbsp;·&nbsp;
+  <a href="#support">Support</a>
 </p>
 
 <p>
@@ -45,7 +46,7 @@
 </div>
 
 > [!TIP]
-> **Upgrading from DeviceInfo?** Bonnet keeps the same package ID (`dev.neverleft.deviceinfo`), so updates install cleanly right over your existing app without losing preferences.
+> **Upgrading from DeviceInfo?** Bonnet keeps the exact same package ID (`dev.neverleft.deviceinfo`), so updates install cleanly right over your existing app without losing settings.
 
 ---
 
@@ -68,32 +69,42 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>⚡ Material 3 &amp; AMOLED Black</h3>
-      Built with Kotlin &amp; Jetpack Compose for zero-lag scrolling, Material You dynamic color, Light/Dark/AMOLED themes, and a floating or docked navigation bar.
+      <h3>📊 Live Hardware &amp; Sensor Engine</h3>
+      Inspect <b>CPU</b> (per-core clocks, governors, ABIs), <b>GPU</b> (OpenGL ES / Vulkan), <b>RAM &amp; ZRAM</b>, and <b>Display</b> (resolution, DPI, refresh rate, HDR) alongside a reworked <b>Sensor Engine</b> that streams real-time readings grouped cleanly with duplicates removed.
     </td>
     <td width="50%" valign="top">
-      <h3>🧩 Customizable Workspace</h3>
-      Drag and reorder tabs, navigation items, and dashboard cards to keep the hardware metrics you check most right up front.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>📊 Live Hardware &amp; Sensors</h3>
-      Real-time SoC, GPU, RAM, storage, battery health &amp; voltage, display specs, thermals, and a grouped sensor engine without duplicate clutter.
-    </td>
-    <td width="50%" valign="top">
-      <h3>📦 Apps &amp; APK Decompiler</h3>
-      Inspect installed packages, permissions, and signatures—or unpack APKs locally to view <code>AndroidManifest.xml</code>, DEX pseudocode/Smali, and resources.
+      <h3>🛠️ System, Kernel &amp; Connectivity</h3>
+      Deep readouts for Android version, API level, security patch, bootloader, SELinux, Treble/VNDK, kernel &amp; ART/VM details—plus live <b>Wi-Fi</b>, <b>Cellular/SIM</b>, <b>Bluetooth</b>, and network interface inspection.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🌐 Masked Speed Test &amp; PDF Export</h3>
-      Run quick HTTPS download/upload checks with IP masking, export local PDF diagnostic reports, and configure tap-to-copy (All / Important / None).
+      <h3>🔋 Battery, Thermals &amp; Storage</h3>
+      Track live charge wattage, voltage, temperature, battery health, capacity/cycle metrics, thermal zones, and internal/external storage partition &amp; filesystem breakdowns.
     </td>
     <td width="50%" valign="top">
-      <h3>✨ ATLAS AI &amp; Shizuku Bridge</h3>
-      Optional Gemini-powered assistant (BYOK, encrypted in Android Keystore), passive root detection, Shizuku telemetry, and silent in-app updates.
+      <h3>📦 Apps Analyzer &amp; APK Decompiler</h3>
+      Audit installed user &amp; system apps, granted permissions, SDK targets, and signing certificates—or unpack any <code>.apk</code> locally to inspect decoded <code>AndroidManifest.xml</code>, <code>classes.dex</code> (Java pseudocode &amp; Smali), strings, and resources.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>✨ ATLAS AI (Optional BYOK)</h3>
+      Built-in Gemini specialist powered by your own API key (encrypted via <b>Android Keystore</b>). Toggle live hardware context &amp; passive Root/Shizuku status to troubleshoot specs and thermal behavior on demand.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🛡️ Root, Shizuku &amp; ADB Bridge</h3>
+      Passive root detection (Magisk, KernelSU, APatch, <code>su</code>), ADB debugging status, and optional <b>Shizuku / Sui</b> integration for deeper telemetry, per-app storage metrics, and silent APK updates.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🌐 Speed Test &amp; PDF Reports</h3>
+      Run quick HTTPS download, upload, and latency tests with IP masking built in. Export full on-device <b>PDF diagnostic reports</b> (IP-masked by default) and configure <b>Tap-to-Copy</b> (Everything / Important / None).
+    </td>
+    <td width="50%" valign="top">
+      <h3>🎨 Material 3 &amp; Workspace Control</h3>
+      Pure Kotlin &amp; Jetpack Compose with Light, Dark, <b>AMOLED Black (<code>#000000</code>)</b>, and Material You Dynamic Color. Drag-and-drop tabs and cards, switch between floating or docked nav bars, and update seamlessly via GitHub Releases (Stable &amp; Pre-release).
     </td>
   </tr>
 </table>
@@ -102,16 +113,17 @@
 
 ## Download
 
-1. Install via [**Orion Store**](https://rookieenough.github.io/Orion-Data/app/?id=deviceinfo) or grab the latest signed APK from [**GitHub Releases**](https://github.com/neverleftdevs/DeviceInfo/releases/latest).
-2. *(Optional)* Grant **Shizuku** access inside Bonnet for extended per-app storage metrics and seamless one-tap update installs.
+1. Install directly from [**Orion Store**](https://rookieenough.github.io/Orion-Data/app/?id=deviceinfo) or grab the latest signed APK from [**GitHub Releases**](https://github.com/neverleftdevs/DeviceInfo/releases/latest).
+2. *(Optional)* Grant **Shizuku** access inside Bonnet to unlock extended per-app storage telemetry and one-tap silent updates.
 
 ---
 
-## Privacy
+## Privacy & Security
 
-- **Zero Trackers:** No ads, no analytics SDKs, and no background telemetry.
-- **Local-First:** PDF exports, APK inspection, and diagnostics run entirely on-device with IP masking enabled by default.
-- **Keystore-Protected BYOK:** If you enable ATLAS AI, your Gemini API key is encrypted via Android Keystore and excluded from cloud backups.
+- **Zero Ads. Zero Trackers.** No analytics SDKs, no telemetry, and no background network calls.
+- **Local-First Diagnostics:** APK decompilation, speed checks, and PDF report exports run locally with IP masking enabled by default.
+- **Hardware-Backed BYOK:** If you enable ATLAS AI, your Gemini API key is encrypted with Android Keystore, excluded from cloud backups, and never shared with third parties.
+- **Verified Releases:** In-app updater checks official GitHub Releases and verifies APK signatures before installation.
 
 ---
 
@@ -126,7 +138,7 @@ cd DeviceInfo
 ./gradlew assembleRelease
 ```
 
-The output APK is generated at `app/build/outputs/apk/release/`.
+The compiled release APK will be generated at `app/build/outputs/apk/release/`.
 
 </details>
 
@@ -156,7 +168,7 @@ The output APK is generated at `app/build/outputs/apk/release/`.
 
 <br />
 
-<div align="center">
+<div id="support" align="center">
   <sub>
     ⭐ Star the repo if Bonnet helps you · 🐛 <a href="https://github.com/neverleftdevs/DeviceInfo/issues">Report an issue</a> · 💳 Optional UPI support inside the app<br /><br />
     Crafted by <a href="https://github.com/neverleftdevs"><b>neverleftdevs</b></a> &nbsp;·&nbsp;
