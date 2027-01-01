@@ -9,7 +9,6 @@
   <sub>Formerly <b>DeviceInfo</b> · <code>dev.neverleft.deviceinfo</code> · Supports Android 7 – 17</sub>
 </p>
 
-<p>
   <a href="https://github.com/neverleftdevs/DeviceInfo/releases/latest">
     <img src="https://img.shields.io/github/v/release/neverleftdevs/DeviceInfo?style=for-the-badge&label=Release&labelColor=0d1117&color=238636" alt="Latest Release" />
   </a>
@@ -18,11 +17,6 @@
   </a>
   <a href="https://github.com/neverleftdevs/DeviceInfo/stargazers">
     <img src="https://img.shields.io/github/stars/neverleftdevs/DeviceInfo?style=for-the-badge&label=Stars&labelColor=0d1117&color=d29922" alt="GitHub Stars" />
-  </a>
-  <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/neverleftdevs/DeviceInfo?style=for-the-badge&label=License&labelColor=0d1117&color=8957e5" alt="Apache-2.0 License" />
-  </a>
-</p>
 
 <p>
   <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp;
