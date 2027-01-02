@@ -105,10 +105,9 @@ fun SystemScreen(
                         title = appsTitle,
                         subtitle = "Permissions, revoke toggles, APK certificates & decompiler",
                         icon = AppIcons.Outlined.Apps,
-                        containerColor = if (isAmoled) scheme.surfaceContainerLow else scheme.primaryContainer.copy(alpha = 0.48f),
-                        iconShape = BonnetMaterialShapes.SoftBurst.toShape(),
-                        iconContainerColor = scheme.primaryContainer,
-                        iconTint = scheme.onPrimaryContainer,
+                        containerColor = scheme.surfaceContainerLow,
+                        iconContainerColor = scheme.surfaceContainerHigh,
+                        iconTint = scheme.onSurface,
                         onClick = onOpenAppsAnalyzer,
                         testTag = "system_apps_analyzer_card",
                         trailing = {

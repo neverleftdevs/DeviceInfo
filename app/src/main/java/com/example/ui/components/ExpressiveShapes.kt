@@ -1,15 +1,8 @@
 package com.example.ui.components
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -26,25 +19,19 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asComposePath
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -53,16 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
+import com.example.ui.theme.LocalBeszelChartColors
 import com.example.ui.theme.LocalIsAmoledTheme
 import com.example.ui.theme.rememberReducedMotionEnabled
-import kotlin.math.PI
-import kotlin.math.pow
-import kotlin.math.sin
 
-/**
- * Semantic Material You tonal role selector for rotating expressive bento cards,
- * badges, and feature anchors without hardcoding colors.
- */
 enum class ExpressiveTone {
     PRIMARY,
     SECONDARY,
@@ -80,24 +61,25 @@ data class ExpressiveColorPair(
 @Composable
 fun expressiveColorPair(tone: ExpressiveTone): ExpressiveColorPair {
     val scheme = MaterialTheme.colorScheme
+    val chart = LocalBeszelChartColors.current
     return when (tone) {
         ExpressiveTone.PRIMARY -> ExpressiveColorPair(
-            container = scheme.primaryContainer,
-            onContainer = scheme.onPrimaryContainer,
-            accent = scheme.primary
+            container = scheme.surfaceContainerHigh,
+            onContainer = scheme.onSurface,
+            accent = chart.chart1
         )
         ExpressiveTone.SECONDARY -> ExpressiveColorPair(
-            container = scheme.secondaryContainer,
-            onContainer = scheme.onSecondaryContainer,
-            accent = scheme.secondary
+            container = scheme.surfaceContainerHigh,
+            onContainer = scheme.onSurface,
+            accent = chart.chart2
         )
         ExpressiveTone.TERTIARY -> ExpressiveColorPair(
-            container = scheme.tertiaryContainer,
-            onContainer = scheme.onTertiaryContainer,
-            accent = scheme.tertiary
+            container = scheme.surfaceContainerHigh,
+            onContainer = scheme.onSurface,
+            accent = chart.chart3
         )
         ExpressiveTone.NEUTRAL -> ExpressiveColorPair(
-            container = scheme.surfaceContainerHighest,
+            container = scheme.surfaceContainerHigh,
             onContainer = scheme.onSurface,
             accent = scheme.onSurfaceVariant
         )
@@ -105,141 +87,60 @@ fun expressiveColorPair(tone: ExpressiveTone): ExpressiveColorPair {
 }
 
 /**
- * Authentic Material 3 Expressive sinusoidal wavy linear progress indicator.
- * Features a smooth active wave, quiet capsule track, gap separator, and stop dot.
- * Honors reduced-motion accessibility automatically.
+ * Clean Beszel-styled straight progress meter (replaces sinusoidal wave bars).
  */
 @Composable
 fun ExpressiveWavyLinearProgress(
     progress: Float,
     modifier: Modifier = Modifier,
-    accentColor: Color = MaterialTheme.colorScheme.primary,
+    accentColor: Color = LocalBeszelChartColors.current.chart1,
     trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
-    strokeWidth: Dp = 5.dp,
-    amplitude: Dp = 3.dp,
+    strokeWidth: Dp = 6.dp,
+    amplitude: Dp = 0.dp,
     wavelength: Dp = 26.dp,
     animateWave: Boolean = false
 ) {
-    val reducedMotion = rememberReducedMotionEnabled()
     val clamped = progress.coerceIn(0f, 1f)
-    val phase = if (animateWave && !reducedMotion && clamped > 0.01f && clamped < 0.999f) {
-        val transition = rememberInfiniteTransition(label = "m3_wavy_progress")
-        val value by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = (2.0 * PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1500, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "m3_wavy_phase"
-        )
-        value
-    } else {
-        0f
-    }
-
-    val minHeight = maxOf(strokeWidth + amplitude * 2.4f, 14.dp)
+    val barHeight = maxOf(strokeWidth, 6.dp)
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(minHeight)
+            .height(barHeight)
     ) {
-        val strokePx = strokeWidth.toPx()
-        val ampPx = amplitude.toPx().coerceAtMost((size.height - strokePx) * 0.45f)
-        val waveLenPx = wavelength.toPx().coerceAtLeast(18f)
-        val cy = size.height / 2f
-        val startX = strokePx * 0.5f
-        val endX = (size.width - strokePx * 0.5f).coerceAtLeast(startX)
-        val usableWidth = (endX - startX).coerceAtLeast(1f)
-        val activeEndX = startX + usableWidth * clamped
-        val gapPx = if (clamped in 0.01f..0.97f) (strokePx * 1.45f) else 0f
-
-        // Quiet remaining track
-        val trackStartX = (activeEndX + gapPx).coerceAtMost(endX)
-        if (clamped < 0.98f && trackStartX < endX) {
-            drawLine(
-                color = trackColor,
-                start = Offset(trackStartX, cy),
-                end = Offset(endX, cy),
-                strokeWidth = strokePx,
-                cap = StrokeCap.Round
+        val radius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+        drawRoundRect(
+            color = trackColor,
+            cornerRadius = radius
+        )
+        val fillW = (size.width * clamped).coerceIn(0f, size.width)
+        if (fillW > 0f) {
+            drawRoundRect(
+                color = accentColor,
+                size = Size(fillW, size.height),
+                cornerRadius = radius
             )
-            // M3 Expressive stop indicator dot at end of track
-            drawCircle(
-                color = accentColor.copy(alpha = 0.72f),
-                radius = strokePx * 0.48f,
-                center = Offset(endX, cy)
-            )
-        }
-
-        // Sinusoidal active wave
-        if (clamped > 0.005f) {
-            val waveWidth = (activeEndX - startX).coerceAtLeast(0f)
-            if (waveWidth <= strokePx * 0.8f || clamped >= 0.999f) {
-                drawLine(
-                    color = accentColor,
-                    start = Offset(startX, cy),
-                    end = Offset(activeEndX, cy),
-                    strokeWidth = strokePx,
-                    cap = StrokeCap.Round
-                )
-            } else {
-                val path = Path()
-                val step = 3.dp.toPx().coerceAtLeast(2f)
-                var x = startX
-                var first = true
-                while (x <= activeEndX) {
-                    val norm = ((x - startX) / waveWidth).coerceIn(0f, 1f)
-                    // Gently taper amplitude at both ends for crisp joins
-                    val taper = sin(norm * PI).toFloat().pow(0.45f)
-                    val angle = ((x - startX) / waveLenPx) * (2.0 * PI).toFloat() - phase
-                    val y = cy + sin(angle) * ampPx * taper
-                    if (first) {
-                        path.moveTo(x, y)
-                        first = false
-                    } else {
-                        path.lineTo(x, y)
-                    }
-                    x += step
-                }
-                path.lineTo(activeEndX, cy)
-                drawPath(
-                    path = path,
-                    color = accentColor,
-                    style = Stroke(
-                        width = strokePx,
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round
-                    )
-                )
-            }
         }
     }
 }
 
-/**
- * Subtle geometric dot-matrix pattern drawn behind hero cards for crisp
- * hardware-utility texture inspired by neverleftdevs' minimalist design.
- */
 @Composable
 fun HeroDotMatrixBackdrop(
     dotColor: Color,
     modifier: Modifier = Modifier,
     spacing: Dp = 18.dp,
-    dotRadius: Dp = 1.25.dp
+    dotRadius: Dp = 1.dp
 ) {
     Canvas(modifier = modifier) {
-        val stepPx = spacing.toPx().coerceAtLeast(8f)
-        val radiusPx = dotRadius.toPx().coerceAtLeast(1f)
+        val stepPx = spacing.toPx().coerceAtLeast(10f)
+        val radiusPx = dotRadius.toPx().coerceAtLeast(0.75f)
         var y = stepPx * 0.5f
         while (y < size.height) {
             var x = stepPx * 0.5f
             while (x < size.width) {
                 val xFactor = (x / size.width).coerceIn(0f, 1f)
                 val yFactor = (1f - (y / size.height)).coerceIn(0f, 1f)
-                val alpha = (0.15f + 0.85f * xFactor * yFactor).coerceIn(0f, 1f)
                 drawCircle(
-                    color = dotColor.copy(alpha = dotColor.alpha * alpha),
+                    color = dotColor.copy(alpha = dotColor.alpha * 0.35f * xFactor * yFactor),
                     radius = radiusPx,
                     center = Offset(x, y)
                 )
@@ -251,68 +152,27 @@ fun HeroDotMatrixBackdrop(
 }
 
 /**
- * Layered Material You hero backdrop combining a soft radial tonal bloom,
- * subtle dot-matrix hardware grid, and a faint organic corner silhouette.
+ * Quiet, minimal backdrop for Beszel cards (no loud multi-color radial gradients).
  */
 @Composable
 fun ExpressiveHeroBloomBackdrop(
     primaryBloomColor: Color = MaterialTheme.colorScheme.primary,
     secondaryBloomColor: Color = MaterialTheme.colorScheme.tertiary,
-    dotColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+    dotColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f),
     modifier: Modifier = Modifier
 ) {
+    // Kept intentionally ultra-subtle in Beszel's clean flat card design.
     val isAmoled = LocalIsAmoledTheme.current
-    val primaryAlpha = if (isAmoled) 0.12f else 0.18f
-    val secondaryAlpha = if (isAmoled) 0.06f else 0.12f
-
     Canvas(modifier = modifier) {
-        // Upper-right Material You bloom
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(primaryBloomColor.copy(alpha = primaryAlpha), Color.Transparent),
-                center = Offset(size.width * 0.92f, size.height * 0.12f),
-                radius = size.maxDimension * 0.72f
-            ),
-            radius = size.maxDimension * 0.72f,
-            center = Offset(size.width * 0.92f, size.height * 0.12f)
+        drawLine(
+            color = primaryBloomColor.copy(alpha = if (isAmoled) 0.12f else 0.08f),
+            start = Offset(0f, 0f),
+            end = Offset(size.width, 0f),
+            strokeWidth = 1.dp.toPx()
         )
-        // Lower-left secondary/tertiary harmony bloom
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(secondaryBloomColor.copy(alpha = secondaryAlpha), Color.Transparent),
-                center = Offset(size.width * 0.08f, size.height * 0.96f),
-                radius = size.maxDimension * 0.56f
-            ),
-            radius = size.maxDimension * 0.56f,
-            center = Offset(size.width * 0.08f, size.height * 0.96f)
-        )
-
-        // Subtle hardware dot-matrix grid
-        val stepPx = 18.dp.toPx().coerceAtLeast(8f)
-        val radiusPx = 1.25.dp.toPx().coerceAtLeast(1f)
-        var y = stepPx * 0.5f
-        while (y < size.height) {
-            var x = stepPx * 0.5f
-            while (x < size.width) {
-                val xFactor = (x / size.width).coerceIn(0f, 1f)
-                val yFactor = (1f - (y / size.height)).coerceIn(0f, 1f)
-                val alpha = (0.14f + 0.86f * xFactor * yFactor).coerceIn(0f, 1f)
-                drawCircle(
-                    color = dotColor.copy(alpha = dotColor.alpha * alpha),
-                    radius = radiusPx,
-                    center = Offset(x, y)
-                )
-                x += stepPx
-            }
-            y += stepPx
-        }
     }
 }
 
-/**
- * Shape backed by [androidx.graphics.shapes.Morph] between two [MaterialShapes]
- * [RoundedPolygon]s. Scales normalized [0,1] polygon coordinates cleanly to component bounds.
- */
 data class MorphingPolygonShape(
     val morph: Morph,
     val progress: Float
@@ -332,7 +192,7 @@ data class MorphingPolygonShape(
 }
 
 /**
- * Badge rendered using an official Material 3 1.5.0 [MaterialShapes] [RoundedPolygon].
+ * Clean Beszel-styled rounded-md (`8.dp`) bordered icon container.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -340,30 +200,23 @@ fun MaterialShapeBadge(
     polygon: RoundedPolygon,
     containerColor: Color,
     modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
+    size: Dp = 36.dp,
     rotationDegrees: Float = 0f,
     content: @Composable BoxScope.() -> Unit
 ) {
     Surface(
-        modifier = modifier
-            .size(size)
-            .graphicsLayer { rotationZ = rotationDegrees },
-        shape = polygon.toShape(),
-        color = containerColor
+        modifier = modifier.size(size),
+        shape = RoundedCornerShape(8.dp),
+        color = containerColor,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
     ) {
         Box(
-            modifier = Modifier.graphicsLayer { rotationZ = -rotationDegrees },
             contentAlignment = Alignment.Center,
             content = content
         )
     }
 }
 
-/**
- * Expressive badge that morphs smoothly between two official [MaterialShapes]
- * polygons using [MotionScheme.expressive] spring physics when [morphed] toggles
- * (e.g., on press or active state). Respects reduced-motion settings.
- */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MorphingMaterialShapeBadge(
@@ -372,38 +225,17 @@ fun MorphingMaterialShapeBadge(
     morphed: Boolean,
     containerColor: Color,
     modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
+    size: Dp = 36.dp,
     rotationDegrees: Float = 0f,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val reducedMotion = rememberReducedMotionEnabled()
-    val morph = remember(startPolygon, endPolygon) { Morph(startPolygon, endPolygon) }
-    val progress by animateFloatAsState(
-        targetValue = if (morphed) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "material_shape_morph"
-    )
-    val animatedRotation by animateFloatAsState(
-        targetValue = if (morphed) rotationDegrees + 18f else rotationDegrees,
-        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "material_shape_rotation"
-    )
-    val startShape = startPolygon.toShape()
-    val endShape = endPolygon.toShape()
-    val badgeShape = remember(morph, progress, startShape, endShape) {
-        if (progress <= 0.001f) startShape
-        else if (progress >= 0.999f) endShape
-        else MorphingPolygonShape(morph, progress)
-    }
     Surface(
-        modifier = modifier
-            .size(size)
-            .graphicsLayer { rotationZ = animatedRotation },
-        shape = badgeShape,
-        color = containerColor
+        modifier = modifier.size(size),
+        shape = RoundedCornerShape(8.dp),
+        color = containerColor,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
     ) {
         Box(
-            modifier = Modifier.graphicsLayer { rotationZ = -animatedRotation },
             contentAlignment = Alignment.Center,
             content = content
         )
@@ -411,9 +243,7 @@ fun MorphingMaterialShapeBadge(
 }
 
 /**
- * Expressive clickable container whose rounded corner radius and subtle scale
- * morph smoothly with [MotionScheme.expressive] springs on press while keeping
- * full ripple feedback and respecting reduced-motion accessibility.
+ * Beszel-styled clickable bordered card container with crisp feedback.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -422,9 +252,9 @@ fun ExpressiveMorphSurface(
     color: Color,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    restCorner: Dp = 26.dp,
-    pressedCorner: Dp = 14.dp,
-    border: BorderStroke? = amoledCardBorder(0.68f),
+    restCorner: Dp = 12.dp,
+    pressedCorner: Dp = 10.dp,
+    border: BorderStroke? = beszelCardBorder(0.72f),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable (isPressed: Boolean) -> Unit
 ) {
@@ -436,7 +266,7 @@ fun ExpressiveMorphSurface(
         label = "morph_corner"
     )
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled && !reducedMotion) 0.975f else 1f,
+        targetValue = if (isPressed && enabled && !reducedMotion) 0.988f else 1f,
         animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "morph_scale"
     )
@@ -463,10 +293,6 @@ fun ExpressiveMorphSurface(
     }
 }
 
-/**
- * Convenience namespace exposing the signature official [MaterialShapes] used
- * across Bonnet's Material 3 Expressive UI.
- */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 object BonnetMaterialShapes {
     val Cookie9 = MaterialShapes.Cookie9Sided
@@ -480,4 +306,3 @@ object BonnetMaterialShapes {
     val Arch = MaterialShapes.Arch
     val Diamond = MaterialShapes.Diamond
 }
-

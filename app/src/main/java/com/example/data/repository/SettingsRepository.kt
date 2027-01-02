@@ -103,7 +103,7 @@ class SettingsRepository(private val context: Context) {
 
         AppSettings(
             themeMode = themeMode,
-            dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: true,
+            dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
             autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: false,
             autoInstallUpdatesWithShizuku = prefs[Keys.AUTO_INSTALL_SHIZUKU] ?: false,
             copyMode = copyMode,

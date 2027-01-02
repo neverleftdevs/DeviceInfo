@@ -88,19 +88,18 @@ fun SwipeableBottomNavBar(
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(30.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = if (isAmoled) {
                     MaterialTheme.colorScheme.surfaceContainerLow
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerLowest
+                    MaterialTheme.colorScheme.surfaceContainerLow
                 },
-                tonalElevation = if (isAmoled) 0.dp else 4.dp,
-                shadowElevation = if (isAmoled) 0.dp else 6.dp,
-                border = if (isAmoled) {
-                    BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f))
-                } else {
-                    BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                },
+                tonalElevation = 0.dp,
+                shadowElevation = if (isAmoled) 0.dp else 2.dp,
+                border = BorderStroke(
+                    if (isAmoled) 0.75.dp else 1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
+                ),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 SwipeableBottomNavTrack(
@@ -112,27 +111,21 @@ fun SwipeableBottomNavBar(
                     onEnterEditMode = onEnterEditMode,
                     onReorderTab = onReorderTab,
                     barModifier = Modifier
-                        .heightIn(min = 68.dp)
+                        .heightIn(min = 64.dp)
                         .padding(horizontal = 4.dp)
                 )
             }
         }
     } else {
         Surface(
-            color = if (isAmoled) {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            } else {
-                MaterialTheme.colorScheme.surfaceContainer
-            },
-            tonalElevation = if (isAmoled) 0.dp else NavigationBarDefaults.Elevation,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            tonalElevation = 0.dp,
             modifier = modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(
-                        alpha = if (isAmoled) 0.75f else 0.45f
-                    )
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
                 )
                 Box(
                     modifier = Modifier
@@ -229,9 +222,9 @@ private fun SwipeableBottomNavTrack(
     )
     val indicatorFillColor by animateColorAsState(
         targetValue = if (isEditMode) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
         } else {
-            MaterialTheme.colorScheme.primaryContainer
+            MaterialTheme.colorScheme.surfaceContainerHigh
         },
         label = "nav_pill_fill_color"
     )
@@ -416,8 +409,8 @@ private fun SwipeableBottomNavTrack(
                         y = (centerY - pillHeight / 2f).coerceIn(0f, (size.height - pillHeight).coerceAtLeast(0f))
                     )
                     val cornerRadius = CornerRadius(
-                        x = if (floating) 24.dp.toPx() else 22.dp.toPx(),
-                        y = if (floating) 24.dp.toPx() else 22.dp.toPx()
+                        x = 8.dp.toPx(),
+                        y = 8.dp.toPx()
                     )
 
                     drawRoundRect(
@@ -463,7 +456,7 @@ private fun SwipeableBottomNavTrack(
                             onMove = onReorderTab,
                             spacingDp = 0.dp,
                             wobbleDegrees = 1.4f,
-                            cornerRadius = if (floating) 22.dp else 16.dp,
+                            cornerRadius = 8.dp,
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(horizontal = 1.dp, vertical = 2.dp)
@@ -471,12 +464,12 @@ private fun SwipeableBottomNavTrack(
                         ) {
                             Row(modifier = Modifier.fillMaxWidth()) {
                                 val iconTint = if (isVisuallyHighlighted) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                    MaterialTheme.colorScheme.onSurface
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 }
                                 val labelColor = if (isVisuallyHighlighted) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                    MaterialTheme.colorScheme.onSurface
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 }

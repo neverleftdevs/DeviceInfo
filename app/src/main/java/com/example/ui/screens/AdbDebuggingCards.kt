@@ -12,7 +12,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Settings
@@ -40,9 +41,9 @@ import com.example.ui.components.ExpressiveSpecGroup
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
+import com.example.ui.components.beszelCardBorder
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.DeviceInfoMotion
-import com.example.ui.theme.ExpressiveGroupShapes
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.AccessStatusToneMapper
 
@@ -215,10 +216,10 @@ fun UsbDebuggingGuideCard(
             if (adb.developerOptionsEnabled == false) {
                 FilledTonalButton(
                     onClick = onOpenUsbDebuggingSettings,
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 46.dp)
                         .testTag("open_usb_debugging_settings_button")
                 ) {
                     Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -234,10 +235,10 @@ fun UsbDebuggingGuideCard(
             } else {
                 Button(
                     onClick = onOpenUsbDebuggingSettings,
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 46.dp)
                         .testTag("open_usb_debugging_settings_button")
                 ) {
                     Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -283,29 +284,17 @@ private val UsbGuideSteps = listOf(
     )
 )
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun GuideStepList(steps: List<GuideStep>) {
     val scheme = MaterialTheme.colorScheme
-    val cookieShape = BonnetMaterialShapes.Cookie9.toShape()
-    val cloverShape = BonnetMaterialShapes.Cookie7.toShape()
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.5.dp)
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = scheme.surfaceContainer,
+        border = beszelCardBorder(0.65f),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        steps.forEachIndexed { index, step ->
-            val shape = ExpressiveGroupShapes.forIndex(index, steps.size)
-            val stepShape = if (index % 2 == 0) cookieShape else cloverShape
-            val (badgeBg, badgeFg) = when (index % 3) {
-                0 -> scheme.primaryContainer to scheme.onPrimaryContainer
-                1 -> scheme.secondaryContainer to scheme.onSecondaryContainer
-                else -> scheme.tertiaryContainer to scheme.onTertiaryContainer
-            }
-            Surface(
-                shape = shape,
-                color = scheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            steps.forEachIndexed { index, step ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -313,18 +302,19 @@ private fun GuideStepList(steps: List<GuideStep>) {
                     verticalAlignment = Alignment.Top
                 ) {
                     Surface(
-                        shape = stepShape,
-                        color = badgeBg,
+                        shape = RoundedCornerShape(6.dp),
+                        color = scheme.surfaceContainerHigh,
+                        border = BorderStroke(0.75.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
                         modifier = Modifier
                             .padding(top = 1.dp)
-                            .size(30.dp)
+                            .size(28.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = step.number.toString(),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = badgeFg,
-                                fontWeight = FontWeight.Bold
+                                color = scheme.onSurface,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -342,6 +332,12 @@ private fun GuideStepList(steps: List<GuideStep>) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+                if (index < steps.lastIndex) {
+                    androidx.compose.material3.HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = scheme.outlineVariant.copy(alpha = 0.55f)
+                    )
                 }
             }
         }

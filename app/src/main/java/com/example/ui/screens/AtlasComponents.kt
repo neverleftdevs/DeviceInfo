@@ -259,43 +259,37 @@ internal fun AtlasSetupCard(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(30.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = amoledCardBorder(0.75f)
+        border = com.example.ui.components.beszelCardBorder(0.75f)
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            ExpressiveHeroBloomBackdrop(
-                primaryBloomColor = MaterialTheme.colorScheme.primary,
-                secondaryBloomColor = MaterialTheme.colorScheme.tertiary,
-                dotColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.065f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp)
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                    modifier = Modifier.size(48.dp)
                 ) {
-                    MaterialShapeBadge(
-                        polygon = BonnetMaterialShapes.Cookie9,
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        size = 58.dp
-                    ) {
-                        AtlasOrbBadge(size = 42.dp, animated = true)
+                    Box(contentAlignment = Alignment.Center) {
+                        AtlasOrbBadge(size = 36.dp, animated = true)
                     }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.atlas_setup_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.atlas_setup_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                     Text(
                         text = stringResource(R.string.atlas_tagline),
                         style = MaterialTheme.typography.bodySmall,
@@ -337,7 +331,7 @@ internal fun AtlasSetupCard(
                         )
                     }
                 },
-                shape = CircleShape,
+                shape = RoundedCornerShape(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("atlas_setup_key_input")
@@ -346,7 +340,7 @@ internal fun AtlasSetupCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(CircleShape)
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable(onClick = onOpenAiStudio)
                     .padding(horizontal = 6.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -366,7 +360,7 @@ internal fun AtlasSetupCard(
                 )
             }
 
-            // Full-pill expressive model picker
+            // Beszel segmented model picker
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -376,14 +370,19 @@ internal fun AtlasSetupCard(
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(8.dp))
                             .minimumInteractiveComponentSize()
                             .clickable { onSelectModel(option) },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(8.dp),
                         color = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
+                            MaterialTheme.colorScheme.surfaceContainerLowest
                         } else {
                             MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        border = if (selected) {
+                            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                        } else {
+                            com.example.ui.components.beszelCardBorder(0.65f)
                         }
                     ) {
                         Column(
@@ -394,19 +393,15 @@ internal fun AtlasSetupCard(
                             Text(
                                 text = option.shortLabel,
                                 style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = option.badge,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
                             )
                         }
@@ -417,7 +412,7 @@ internal fun AtlasSetupCard(
             AnimatedVisibility(visible = !validationFeedback.isNullOrBlank()) {
                 val isOk = validationSucceeded == true
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = if (isOk) statusColors.positiveContainer else statusColors.criticalContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -433,10 +428,10 @@ internal fun AtlasSetupCard(
             Button(
                 onClick = { onSaveKey(apiKeyInput) },
                 enabled = apiKeyInput.isNotBlank() && !isValidating,
-                shape = CircleShape,
+                shape = RoundedCornerShape(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(48.dp)
                     .testTag("atlas_save_key_button")
             ) {
                 if (isValidating) {
@@ -465,7 +460,6 @@ internal fun AtlasSetupCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
             }
         }
     }
@@ -616,7 +610,7 @@ fun AtlasConfigBottomSheet(
                         )
                     }
                 },
-                shape = CircleShape,
+                shape = RoundedCornerShape(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("atlas_sheet_key_input")
@@ -632,10 +626,10 @@ fun AtlasConfigBottomSheet(
                         newKeyInput = ""
                     },
                     enabled = newKeyInput.isNotBlank() && !isValidating,
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .height(46.dp)
                 ) {
                     if (isValidating) {
                         CircularProgressIndicator(
@@ -652,8 +646,8 @@ fun AtlasConfigBottomSheet(
                     OutlinedButton(
                         onClick = onTestSavedKey,
                         enabled = !isValidating,
-                        shape = CircleShape,
-                        modifier = Modifier.height(48.dp)
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.height(46.dp)
                     ) {
                         Text(stringResource(R.string.atlas_verify_key), maxLines = 1)
                     }
@@ -722,9 +716,14 @@ fun AtlasConfigBottomSheet(
                             .clickable { onSelectModel(option) },
                         shape = tileShape,
                         color = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
+                            MaterialTheme.colorScheme.surfaceContainerLowest
                         } else {
                             MaterialTheme.colorScheme.surfaceContainer
+                        },
+                        border = if (selected) {
+                            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                        } else {
+                            com.example.ui.components.beszelCardBorder(0.6f)
                         }
                     ) {
                         Row(
@@ -742,21 +741,17 @@ fun AtlasConfigBottomSheet(
                                     Text(
                                         text = option.displayName,
                                         style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Surface(
-                                        shape = CircleShape,
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceContainerHighest
-                                        }
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHighest
                                     ) {
                                         Text(
                                             text = option.badge,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                         )
                                     }
@@ -764,11 +759,7 @@ fun AtlasConfigBottomSheet(
                                 Text(
                                     text = option.description,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             if (selected) {

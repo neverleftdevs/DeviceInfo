@@ -149,7 +149,7 @@ fun AboutScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             )
@@ -190,43 +190,33 @@ fun AboutScreen(
                     }
                 }
                 val scheme = MaterialTheme.colorScheme
-                val isAmoled = LocalIsAmoledTheme.current
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(32.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isAmoled) scheme.surfaceContainerLow else scheme.primaryContainer
-                    )
+                        containerColor = scheme.surfaceContainerLow
+                    ),
+                    border = com.example.ui.components.beszelCardBorder(0.72f)
                 ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        ExpressiveHeroBloomBackdrop(
-                            primaryBloomColor = scheme.primary,
-                            secondaryBloomColor = scheme.tertiary,
-                            dotColor = (if (isAmoled) scheme.onSurface else scheme.onPrimaryContainer).copy(alpha = 0.14f),
-                            modifier = Modifier.matchParentSize()
-                        )
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 22.dp, vertical = 18.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = scheme.surfaceContainerHigh,
+                            border = androidx.compose.foundation.BorderStroke(
+                                0.75.dp,
+                                scheme.outlineVariant.copy(alpha = 0.65f)
+                            ),
+                            modifier = Modifier.size(72.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                MaterialShapeBadge(
-                                    polygon = BonnetMaterialShapes.SoftBurst,
-                                    containerColor = scheme.primary.copy(alpha = if (isAmoled) 0.16f else 0.14f),
-                                    size = 96.dp,
-                                    rotationDegrees = 10f
-                                ) {}
-                                MaterialShapeBadge(
-                                    polygon = BonnetMaterialShapes.Cookie9,
-                                    containerColor = scheme.surfaceContainerLowest.copy(alpha = 0.94f),
-                                    size = 80.dp,
-                                    rotationDegrees = 10f
-                                ) {
                                 val iconModifier = Modifier
                                     .size(56.dp)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(RoundedCornerShape(10.dp))
                                 val decoded = appIconBitmap
                                 if (decoded != null) {
                                     Image(
@@ -237,39 +227,38 @@ fun AboutScreen(
                                     )
                                 } else {
                                     Surface(
-                                        shape = RoundedCornerShape(16.dp),
+                                        shape = RoundedCornerShape(10.dp),
                                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         modifier = iconModifier.semantics {
                                             contentDescription = "Bonnet App Icon"
                                         }
                                     ) {}
                                 }
-                                }
                             }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = if (isAmoled) scheme.onSurface else scheme.onPrimaryContainer
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            StatusPill(
-                                text = "by ${stringResource(R.string.developer_display_name)}",
-                                tone = StatusTone.INFO
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = stringResource(R.string.app_tagline),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = (if (isAmoled) scheme.onSurfaceVariant else scheme.onPrimaryContainer).copy(alpha = 0.85f)
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "v${installedVersion.versionName} (Code ${installedVersion.versionCode})",
-                                style = MonoCaptionStyle,
-                                color = (if (isAmoled) scheme.onSurfaceVariant else scheme.onPrimaryContainer).copy(alpha = 0.8f)
-                            )
                         }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = scheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        StatusPill(
+                            text = "by ${stringResource(R.string.developer_display_name)}",
+                            tone = StatusTone.INFO
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.app_tagline),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "v${installedVersion.versionName} (Code ${installedVersion.versionCode})",
+                            style = MonoCaptionStyle,
+                            color = scheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -320,8 +309,9 @@ fun AboutScreen(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = com.example.ui.components.beszelCardBorder(0.65f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -364,7 +354,7 @@ fun AboutScreen(
                                             )
                                         }
                                     },
-                                    shape = RoundedCornerShape(999.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
@@ -385,7 +375,7 @@ fun AboutScreen(
                                 }
                                 FilledTonalButton(
                                     onClick = onOpenSupport,
-                                    shape = RoundedCornerShape(999.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
@@ -411,7 +401,7 @@ fun AboutScreen(
                                     ClipboardUtils.copyText(context, "UPI ID", UpiSupportHelper.UPI_ID)
                                     onLinkOpenFailed(copiedUpiMessage)
                                 },
-                                shape = RoundedCornerShape(999.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .minimumInteractiveComponentSize()
@@ -526,7 +516,7 @@ fun AboutScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     Button(
                         onClick = onOpenSupport,
-                        shape = RoundedCornerShape(999.dp),
+                        shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()
@@ -644,37 +634,32 @@ fun AboutScreen(
                         )
                     }
                     val scheme = MaterialTheme.colorScheme
-                    val badgeShapes = listOf(
-                        BonnetMaterialShapes.Cookie9.toShape(),
-                        BonnetMaterialShapes.Clover4.toShape(),
-                        BonnetMaterialShapes.SoftBurst.toShape(),
-                        BonnetMaterialShapes.Arch.toShape(),
-                        BonnetMaterialShapes.Diamond.toShape()
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(2.5.dp)) {
-                        links.forEachIndexed { idx, entry ->
-                            key(entry.testTag) {
-                                val (badgeBg, badgeFg) = when (idx % 3) {
-                                    0 -> scheme.primaryContainer to scheme.onPrimaryContainer
-                                    1 -> scheme.secondaryContainer to scheme.onSecondaryContainer
-                                    else -> scheme.tertiaryContainer to scheme.onTertiaryContainer
-                                }
-                                Surface(
-                                    shape = ExpressiveGroupShapes.forIndex(idx, links.size),
-                                    color = scheme.surfaceContainer,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = scheme.surfaceContainer,
+                        border = com.example.ui.components.beszelCardBorder(0.65f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            links.forEachIndexed { idx, entry ->
+                                key(entry.testTag) {
                                     ExternalLinkRow(
                                         icon = entry.icon,
                                         drawableRes = entry.drawableRes,
                                         title = entry.title,
                                         subtitle = entry.subtitle,
-                                        badgeShape = badgeShapes[idx % badgeShapes.size],
-                                        badgeContainer = badgeBg,
-                                        badgeTint = badgeFg,
+                                        badgeShape = RoundedCornerShape(8.dp),
+                                        badgeContainer = scheme.surfaceContainerHigh,
+                                        badgeTint = scheme.onSurface,
                                         onClick = { openExternal(entry.url, entry.preferredPackage) },
                                         testTag = entry.testTag
                                     )
+                                    if (idx < links.lastIndex) {
+                                        HorizontalDivider(
+                                            thickness = 0.5.dp,
+                                            color = scheme.outlineVariant.copy(alpha = 0.55f)
+                                        )
+                                    }
                                 }
                             }
                         }

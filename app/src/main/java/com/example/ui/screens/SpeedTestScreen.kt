@@ -77,18 +77,17 @@ import com.example.model.SpeedTestPhase
 import com.example.model.StatusTone
 import com.example.ui.components.BonnetMaterialShapes
 import com.example.ui.components.DiagnosticCard
-import com.example.ui.components.ExpressiveHeroBloomBackdrop
 import com.example.ui.components.ExpressiveSpecGroup
 import com.example.ui.components.ExpressiveWavyLinearProgress
 import com.example.ui.components.LocalCopyMode
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
-import com.example.ui.components.amoledCardBorder
+import com.example.ui.components.beszelCardBorder
 import com.example.ui.components.isCopyAllowed
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.DeviceInfoMotion
-import com.example.ui.theme.LocalIsAmoledTheme
+import com.example.ui.theme.LocalBeszelChartColors
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.FormatUtils
@@ -156,7 +155,7 @@ fun SpeedTestScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             )
@@ -173,50 +172,40 @@ fun SpeedTestScreen(
             // Live Speedometer Hero Card
             item(key = "speedometer_hero", contentType = "speedometer") {
                 val scheme = MaterialTheme.colorScheme
-                val isAmoled = LocalIsAmoledTheme.current
+                val chartColors = LocalBeszelChartColors.current
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("speed_test_gauge_card"),
-                    shape = RoundedCornerShape(30.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = scheme.surfaceContainerLow,
-                    border = amoledCardBorder(0.72f)
+                    border = beszelCardBorder(0.72f)
                 ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        ExpressiveHeroBloomBackdrop(
-                            primaryBloomColor = if (state.phase == SpeedTestPhase.UPLOAD) scheme.tertiary else scheme.primary,
-                            secondaryBloomColor = scheme.secondary,
-                            dotColor = scheme.onSurface.copy(alpha = if (isAmoled) 0.08f else 0.09f),
-                            modifier = Modifier.matchParentSize()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                    ) {
+                        SectionHeader(
+                            title = "Throughput Meter",
+                            subtitle = if (connectivity.isConnected) {
+                                "${connectivity.activeTransport} · ${state.serverLabel}"
+                            } else {
+                                "Offline · No active internet connection"
+                            },
+                            icon = AppIcons.Outlined.Speed,
+                            trailing = { StatusPill(text = phasePill.first, tone = phasePill.second) }
                         )
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(18.dp)
-                        ) {
-                            SectionHeader(
-                                title = "Throughput Meter",
-                                subtitle = if (connectivity.isConnected) {
-                                    "${connectivity.activeTransport} · ${state.serverLabel}"
-                                } else {
-                                    "Offline · No active internet connection"
-                                },
-                                icon = AppIcons.Outlined.Speed,
-                                iconShape = BonnetMaterialShapes.SoftBurst.toShape(),
-                                iconContainerColor = scheme.primaryContainer,
-                                iconTint = scheme.onPrimaryContainer,
-                                trailing = { StatusPill(text = phasePill.first, tone = phasePill.second) }
-                            )
 
                     Spacer(modifier = Modifier.height(14.dp))
 
                     val gaugeAccent = when (state.phase) {
-                        SpeedTestPhase.UPLOAD -> MaterialTheme.colorScheme.tertiary
-                        SpeedTestPhase.ERROR -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.primary
+                        SpeedTestPhase.UPLOAD -> chartColors.chart2
+                        SpeedTestPhase.ERROR -> scheme.error
+                        else -> chartColors.chart1
                     }
-                    val gaugeSecondary = MaterialTheme.colorScheme.secondary
-                    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                    val gaugeSecondary = chartColors.chart2
+                    val trackColor = scheme.surfaceContainerHighest
 
                     val mainNumberText = when (state.phase) {
                         SpeedTestPhase.IDLE -> "0.0"
@@ -317,42 +306,33 @@ fun SpeedTestScreen(
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
-                    val ctaInteraction = remember { MutableInteractionSource() }
-                    val ctaPressed by ctaInteraction.collectIsPressedAsState()
-                    val ctaCorner by animateDpAsState(
-                        targetValue = if (ctaPressed) 14.dp else 28.dp,
-                        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
-                        label = "speed_cta_corner"
-                    )
                     if (isRunning) {
                         FilledTonalButton(
                             onClick = { viewModel.stopTest() },
-                            interactionSource = ctaInteraction,
-                            shape = RoundedCornerShape(ctaCorner),
+                            shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.filledTonalButtonColors(
                                 containerColor = MaterialTheme.colorScheme.errorContainer,
                                 contentColor = MaterialTheme.colorScheme.onErrorContainer
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 56.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("speed_test_action_button")
                         ) {
                             Icon(AppIcons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 "Stop Speed Test",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
                             )
                         }
                     } else {
                         Button(
                             onClick = { viewModel.startTest(connectivity) },
-                            interactionSource = ctaInteraction,
-                            shape = RoundedCornerShape(ctaCorner),
+                            shape = RoundedCornerShape(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 56.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("speed_test_action_button")
                         ) {
                             Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(22.dp))
@@ -363,19 +343,18 @@ fun SpeedTestScreen(
                                     SpeedTestPhase.ERROR -> "Retry Speed Test"
                                     else -> "Start Speed Test"
                                 },
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
                             )
                         }
                     }
-                        }
                     }
                 }
             }
 
-            // Live 4-Metric Material You Color-Triad Grid
+            // Live 4-Metric Beszel Grid
             item(key = "metric_tiles", contentType = "metric_tiles") {
                 val scheme = MaterialTheme.colorScheme
-                val isAmoled = LocalIsAmoledTheme.current
+                val chartColors = LocalBeszelChartColors.current
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -386,11 +365,11 @@ fun SpeedTestScreen(
                             value = state.pingMs?.let { "${formatDecimal(it, 1)} ms" } ?: "—",
                             subLabel = "Median RTT",
                             icon = AppIcons.Outlined.Timer,
-                            accent = scheme.primary,
-                            badgeShape = BonnetMaterialShapes.Diamond.toShape(),
-                            cardContainer = if (isAmoled) scheme.surfaceContainerLow else scheme.primaryContainer.copy(alpha = 0.40f),
-                            badgeContainer = scheme.primaryContainer,
-                            badgeContent = scheme.onPrimaryContainer,
+                            accent = chartColors.chart1,
+                            badgeShape = RoundedCornerShape(6.dp),
+                            cardContainer = scheme.surfaceContainerLow,
+                            badgeContainer = scheme.surfaceContainerHigh,
+                            badgeContent = scheme.onSurface,
                             onClick = {
                                 state.pingMs?.let { onCopy("Ping", "${formatDecimal(it, 1)} ms") }
                             },
@@ -403,11 +382,11 @@ fun SpeedTestScreen(
                             value = state.jitterMs?.let { "${formatDecimal(it, 1)} ms" } ?: "—",
                             subLabel = "RTT Variance",
                             icon = AppIcons.Outlined.Timeline,
-                            accent = scheme.secondary,
-                            badgeShape = BonnetMaterialShapes.Clover4.toShape(),
-                            cardContainer = if (isAmoled) scheme.surfaceContainerLow else scheme.secondaryContainer.copy(alpha = 0.46f),
-                            badgeContainer = scheme.secondaryContainer,
-                            badgeContent = scheme.onSecondaryContainer,
+                            accent = chartColors.chart4,
+                            badgeShape = RoundedCornerShape(6.dp),
+                            cardContainer = scheme.surfaceContainerLow,
+                            badgeContainer = scheme.surfaceContainerHigh,
+                            badgeContent = scheme.onSurface,
                             onClick = {
                                 state.jitterMs?.let { onCopy("Jitter", "${formatDecimal(it, 1)} ms") }
                             },
@@ -425,11 +404,11 @@ fun SpeedTestScreen(
                             value = state.downloadMbps?.let { "${formatSpeedNumber(it)} Mbps" } ?: "—",
                             subLabel = state.peakDownloadMbps?.let { "Peak ${formatSpeedNumber(it)} Mbps" } ?: "Sustained",
                             icon = AppIcons.Outlined.ArrowDownward,
-                            accent = scheme.primary,
-                            badgeShape = BonnetMaterialShapes.Arch.toShape(),
-                            cardContainer = if (isAmoled) scheme.surfaceContainerLow else scheme.primaryContainer.copy(alpha = 0.30f),
-                            badgeContainer = scheme.primaryContainer,
-                            badgeContent = scheme.onPrimaryContainer,
+                            accent = chartColors.chart1,
+                            badgeShape = RoundedCornerShape(6.dp),
+                            cardContainer = scheme.surfaceContainerLow,
+                            badgeContainer = scheme.surfaceContainerHigh,
+                            badgeContent = scheme.onSurface,
                             onClick = {
                                 state.downloadMbps?.let { onCopy("Download Speed", "${formatSpeedNumber(it)} Mbps") }
                             },
@@ -442,11 +421,11 @@ fun SpeedTestScreen(
                             value = state.uploadMbps?.let { "${formatSpeedNumber(it)} Mbps" } ?: "—",
                             subLabel = state.peakUploadMbps?.let { "Peak ${formatSpeedNumber(it)} Mbps" } ?: "Sustained",
                             icon = AppIcons.Outlined.ArrowUpward,
-                            accent = scheme.tertiary,
-                            badgeShape = BonnetMaterialShapes.SoftBurst.toShape(),
-                            cardContainer = if (isAmoled) scheme.surfaceContainerLow else scheme.tertiaryContainer.copy(alpha = 0.44f),
-                            badgeContainer = scheme.tertiaryContainer,
-                            badgeContent = scheme.onTertiaryContainer,
+                            accent = chartColors.chart2,
+                            badgeShape = RoundedCornerShape(6.dp),
+                            cardContainer = scheme.surfaceContainerLow,
+                            badgeContainer = scheme.surfaceContainerHigh,
+                            badgeContent = scheme.onSurface,
                             onClick = {
                                 state.uploadMbps?.let { onCopy("Upload Speed", "${formatSpeedNumber(it)} Mbps") }
                             },
@@ -460,6 +439,7 @@ fun SpeedTestScreen(
 
             // Live Waveform Graph
             item(key = "waveform_card", contentType = "waveform") {
+                val chartColors = LocalBeszelChartColors.current
                 DiagnosticCard(modifier = Modifier.testTag("speed_test_chart_card")) {
                     SectionHeader(
                         title = "Throughput Timeline",
@@ -470,9 +450,9 @@ fun SpeedTestScreen(
                     SpeedSparklineChart(
                         downloadSamples = state.downloadSamples,
                         uploadSamples = state.uploadSamples,
-                        downloadColor = MaterialTheme.colorScheme.primary,
-                        uploadColor = MaterialTheme.colorScheme.tertiary,
-                        gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                        downloadColor = chartColors.chart1,
+                        uploadColor = chartColors.chart2,
+                        gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                     )
                 }
             }
@@ -622,33 +602,14 @@ private fun SpeedMetricTile(
     modifier: Modifier = Modifier
 ) {
     val canCopy = isCopyAllowed(LocalCopyMode.current, label)
-    val reducedMotion = rememberReducedMotionEnabled()
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val tileCorner by animateDpAsState(
-        targetValue = if (isPressed && canCopy) 14.dp else 24.dp,
-        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "speed_tile_corner"
-    )
-    val tileScale by animateFloatAsState(
-        targetValue = if (isPressed && canCopy && !reducedMotion) 0.97f else 1f,
-        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "speed_tile_scale"
-    )
-    val tileShape = RoundedCornerShape(tileCorner)
+    val tileShape = RoundedCornerShape(10.dp)
     Surface(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = tileScale
-                scaleY = tileScale
-            }
             .clip(tileShape)
             .minimumInteractiveComponentSize()
             .then(
                 if (canCopy) {
                     Modifier.clickable(
-                        interactionSource = interactionSource,
-                        indication = androidx.compose.material3.ripple(),
                         role = Role.Button,
                         onClick = onClick
                     )
@@ -658,7 +619,7 @@ private fun SpeedMetricTile(
             ),
         shape = tileShape,
         color = cardContainer,
-        border = amoledCardBorder(0.65f)
+        border = beszelCardBorder(0.72f)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(

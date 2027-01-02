@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,9 +48,13 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -66,7 +71,7 @@ import com.example.model.StatusTone
 import com.example.ui.theme.AnimatedExpandChevron
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.DeviceInfoMotion
-import com.example.ui.theme.ExpressiveGroupShapes
+import com.example.ui.theme.LocalBeszelChartColors
 import com.example.ui.theme.LocalIsAmoledTheme
 import com.example.ui.theme.LocalStatusColors
 import com.example.ui.theme.MonoCaptionStyle
@@ -74,28 +79,42 @@ import com.example.ui.theme.MonoValueStyle
 import com.example.ui.theme.rememberReducedMotionEnabled
 import java.util.Locale
 
-private val IconContainerShape14 = RoundedCornerShape(14.dp)
-private val SpecRowClipShape = RoundedCornerShape(10.dp)
-private val StatusPillShape = CircleShape
+private val IconContainerShape8 = RoundedCornerShape(8.dp)
+private val SpecRowClipShape = RoundedCornerShape(6.dp)
+private val StatusPillShape = RoundedCornerShape(999.dp)
+private val BeszelCardShape = RoundedCornerShape(12.dp)
 
 @Composable
-fun amoledCardBorder(alpha: Float = 0.72f): BorderStroke? =
-    if (LocalIsAmoledTheme.current) {
-        BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = alpha))
-    } else {
-        null
-    }
+fun beszelCardBorder(alpha: Float = 0.72f): BorderStroke =
+    BorderStroke(
+        width = if (LocalIsAmoledTheme.current) 0.75.dp else 1.dp,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = alpha)
+    )
+
+@Composable
+fun amoledCardBorder(alpha: Float = 0.72f): BorderStroke =
+    beszelCardBorder(alpha)
 
 @Composable
 fun StatusColorsFor(tone: StatusTone): Triple<Color, Color, Color> {
     val colors = LocalStatusColors.current
-    val scheme = MaterialTheme.colorScheme
     return when (tone) {
         StatusTone.POSITIVE -> Triple(colors.positive, colors.positiveContainer, colors.onPositiveContainer)
-        StatusTone.INFO -> Triple(scheme.primary, scheme.primaryContainer, scheme.onPrimaryContainer)
+        StatusTone.INFO -> Triple(colors.info, colors.infoContainer, colors.onInfoContainer)
         StatusTone.WARNING -> Triple(colors.warning, colors.warningContainer, colors.onWarningContainer)
         StatusTone.CRITICAL -> Triple(colors.critical, colors.criticalContainer, colors.onCriticalContainer)
-        StatusTone.NEUTRAL -> Triple(scheme.onSurfaceVariant, scheme.surfaceContainerHigh, scheme.onSurfaceVariant)
+        StatusTone.NEUTRAL -> Triple(colors.neutral, colors.neutralContainer, colors.onNeutralContainer)
+    }
+}
+
+@Composable
+fun beszelMeterColor(progress: Float): Color {
+    val chart = LocalBeszelChartColors.current
+    val pct = progress.coerceIn(0f, 1f) * 100f
+    return when {
+        pct >= 90f -> chart.meterCrit
+        pct >= 65f -> chart.meterWarn
+        else -> chart.meterGood
     }
 }
 
@@ -104,10 +123,10 @@ private fun statusAccentColor(tone: StatusTone): Color {
     val colors = LocalStatusColors.current
     return when (tone) {
         StatusTone.POSITIVE -> colors.positive
-        StatusTone.INFO -> MaterialTheme.colorScheme.primary
+        StatusTone.INFO -> colors.info
         StatusTone.WARNING -> colors.warning
         StatusTone.CRITICAL -> colors.critical
-        StatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+        StatusTone.NEUTRAL -> colors.neutral
     }
 }
 
@@ -117,9 +136,9 @@ fun SectionHeader(
     subtitle: String? = null,
     icon: ImageVector? = null,
     modifier: Modifier = Modifier,
-    iconShape: Shape = IconContainerShape14,
-    iconContainerColor: Color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
-    iconTint: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    iconShape: Shape = IconContainerShape8,
+    iconContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     trailing: (@Composable () -> Unit)? = null
 ) {
     Row(
@@ -135,25 +154,26 @@ fun SectionHeader(
         ) {
             if (icon != null) {
                 Surface(
-                    shape = iconShape,
-                    color = iconContainerColor,
-                    modifier = Modifier.size(40.dp)
+                    shape = IconContainerShape8,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                    modifier = Modifier.size(34.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = iconTint,
-                            modifier = Modifier.size(19.dp)
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
             }
             Column {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -177,7 +197,7 @@ fun SectionHeader(
 }
 
 /**
- * Clean uppercase section kicker inspired by Material 3 Expressive & Android 16 layouts.
+ * Clean Beszel section label aligned above card groups.
  */
 @Composable
 fun ExpressiveSectionLabel(
@@ -188,14 +208,14 @@ fun ExpressiveSectionLabel(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 6.dp, end = 4.dp, top = 4.dp, bottom = 2.dp),
+            .padding(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
-            text = text.uppercase(Locale.US),
-            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.1.sp),
-            color = MaterialTheme.colorScheme.primary,
+            text = text,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -218,35 +238,27 @@ fun StatusPill(
     text: String,
     tone: StatusTone,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = semanticIconForTone(tone)
+    icon: ImageVector? = null
 ) {
     val (accent, container, onContainer) = StatusColorsFor(tone)
 
     Surface(
         modifier = modifier,
         shape = StatusPillShape,
-        color = container
+        color = container.copy(alpha = 0.72f),
+        border = BorderStroke(0.75.dp, accent.copy(alpha = 0.28f))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(13.dp)
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(accent)
-                )
-            }
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(accent)
+            )
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
@@ -267,15 +279,15 @@ fun DiagnosticCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = BeszelCardShape,
         colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = amoledCardBorder(),
+        border = beszelCardBorder(),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
+                .padding(16.dp),
             content = content
         )
     }
@@ -327,60 +339,49 @@ fun isCopyAllowed(mode: CopyMode, label: String): Boolean = when (mode) {
 }
 
 /**
- * Renders a list of [SpecRow] entries using Material 3 Expressive grouped inset tiles
- * (generous outer corners, crisp tight inner seams, 2.5dp breathing gaps, zero hairline clutter).
+ * Renders a list of [SpecRow] entries inside a crisp Beszel-styled bordered table card
+ * with subtle hairline row dividers and tabular values.
  */
 @Composable
 fun ExpressiveSpecGroup(
     rows: List<SpecRow>,
     onCopy: ((String, String) -> Unit)? = null,
     modifier: Modifier = Modifier,
-    tileColor: Color = MaterialTheme.colorScheme.surfaceContainer
+    tileColor: Color = MaterialTheme.colorScheme.surfaceContainerLow
 ) {
-    val isAmoled = LocalIsAmoledTheme.current
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.5.dp)
+    Surface(
+        shape = BeszelCardShape,
+        color = tileColor,
+        border = beszelCardBorder(),
+        modifier = modifier.fillMaxWidth()
     ) {
-        rows.forEachIndexed { index, row ->
-            key(row.label, index) {
-                val shape = ExpressiveGroupShapes.forIndex(index, rows.size)
-                val copyMode = LocalCopyMode.current
-                val effectiveOnCopy = if (onCopy != null && isCopyAllowed(copyMode, row.label)) onCopy else null
-                val valueColor = if (row.tone != null) {
-                    statusAccentColor(row.tone)
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-                val clickHandler = remember(effectiveOnCopy, row.label, row.value) {
-                    effectiveOnCopy?.let { callback -> { callback(row.label, row.value) } }
-                }
-
-                Surface(
-                    shape = shape,
-                    color = tileColor,
-                    border = if (isAmoled) {
-                        BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+        Column(modifier = Modifier.fillMaxWidth()) {
+            rows.forEachIndexed { index, row ->
+                key(row.label, index) {
+                    val copyMode = LocalCopyMode.current
+                    val effectiveOnCopy = if (onCopy != null && isCopyAllowed(copyMode, row.label)) onCopy else null
+                    val valueColor = if (row.tone != null) {
+                        statusAccentColor(row.tone)
                     } else {
-                        null
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(shape)
-                        .then(
-                            if (clickHandler != null) {
-                                Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clickable(onClick = clickHandler)
-                            } else {
-                                Modifier
-                            }
-                        )
-                ) {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                    val clickHandler = remember(effectiveOnCopy, row.label, row.value) {
+                        effectiveOnCopy?.let { callback -> { callback(row.label, row.value) } }
+                    }
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                            .then(
+                                if (clickHandler != null) {
+                                    Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clickable(onClick = clickHandler)
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -417,6 +418,13 @@ fun ExpressiveSpecGroup(
                                 modifier = Modifier.size(15.dp)
                             )
                         }
+                    }
+
+                    if (index < rows.lastIndex) {
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                        )
                     }
                 }
             }
@@ -497,7 +505,7 @@ fun SpecRowItem(
         if (showDivider) {
             HorizontalDivider(
                 thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
             )
         }
     }
@@ -511,9 +519,9 @@ fun ExpandableDiagnosticCard(
     initiallyExpanded: Boolean = true,
     badgeText: String? = null,
     badgeTone: StatusTone = StatusTone.INFO,
-    iconShape: Shape = IconContainerShape14,
-    iconContainerColor: Color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
-    iconTint: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    iconShape: Shape = IconContainerShape8,
+    iconContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    iconTint: Color = MaterialTheme.colorScheme.onSurface,
     testTag: String,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -524,11 +532,11 @@ fun ExpandableDiagnosticCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(testTag),
-        shape = MaterialTheme.shapes.large,
+        shape = BeszelCardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
-        border = amoledCardBorder(),
+        border = beszelCardBorder(),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -537,7 +545,7 @@ fun ExpandableDiagnosticCard(
                     .fillMaxWidth()
                     .minimumInteractiveComponentSize()
                     .clickable(onClick = { expanded = !expanded })
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -546,20 +554,21 @@ fun ExpandableDiagnosticCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Surface(
-                        shape = iconShape,
-                        color = iconContainerColor,
-                        modifier = Modifier.size(44.dp)
+                        shape = IconContainerShape8,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                        modifier = Modifier.size(36.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = iconTint,
-                                modifier = Modifier.size(21.dp)
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.width(14.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = title,
@@ -583,9 +592,9 @@ fun ExpandableDiagnosticCard(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.size(30.dp)
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.size(28.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         AnimatedExpandChevron(
@@ -602,12 +611,18 @@ fun ExpandableDiagnosticCard(
                 enter = DeviceInfoMotion.expandEnter(reducedMotion),
                 exit = DeviceInfoMotion.expandExit(reducedMotion)
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                    content = content
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        content = content
+                    )
+                }
             }
         }
     }
@@ -618,10 +633,10 @@ fun CircularMetricGauge(
     progress: Float,
     centerLabel: String,
     centerSubLabel: String? = null,
-    accentColor: Color = MaterialTheme.colorScheme.primary,
+    accentColor: Color = LocalBeszelChartColors.current.chart1,
     trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
-    size: Dp = 88.dp,
-    strokeWidth: Dp = 9.5.dp,
+    size: Dp = 84.dp,
+    strokeWidth: Dp = 6.5.dp,
     modifier: Modifier = Modifier
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
@@ -645,9 +660,7 @@ fun CircularMetricGauge(
                     val topLeft = Offset(inset, inset)
                     val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
                     val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
-                    val trackStroke = Stroke(width = strokePx * 0.85f, cap = StrokeCap.Round)
-                    val haloColor = accentColor.copy(alpha = 0.14f)
-                    val haloStroke = Stroke(width = strokePx * 1.45f, cap = StrokeCap.Round)
+                    val trackStroke = Stroke(width = strokePx, cap = StrokeCap.Round)
                     onDrawBehind {
                         drawArc(
                             color = trackColor,
@@ -660,15 +673,6 @@ fun CircularMetricGauge(
                         )
                         val sweep = 270f * animatedProgressState.value
                         if (sweep > 1f) {
-                            drawArc(
-                                color = haloColor,
-                                startAngle = 135f,
-                                sweepAngle = sweep,
-                                useCenter = false,
-                                topLeft = topLeft,
-                                size = arcSize,
-                                style = haloStroke
-                            )
                             drawArc(
                                 color = accentColor,
                                 startAngle = 135f,
@@ -698,7 +702,7 @@ fun CircularMetricGauge(
             fontSize = effectiveValueSp.sp,
             lineHeight = (effectiveValueSp + 3f).sp,
             fontFeatureSettings = "tnum",
-            fontWeight = FontWeight.ExtraBold
+            fontWeight = FontWeight.SemiBold
         )
         val subBaseSp = if (compactGauge) 10.5f else 11.5f
         val effectiveSubSp = (subBaseSp * scaleCompensation).coerceIn(9.5f, 12f)
@@ -738,9 +742,9 @@ fun CircularMetricGauge(
 @Composable
 fun ExpressiveLinearMeter(
     progress: Float,
-    accentColor: Color = MaterialTheme.colorScheme.primary,
+    accentColor: Color = LocalBeszelChartColors.current.chart1,
     trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
-    height: Dp = 10.dp,
+    height: Dp = 7.dp,
     modifier: Modifier = Modifier
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
@@ -754,13 +758,12 @@ fun ExpressiveLinearMeter(
             .fillMaxWidth()
             .height(height)
             .drawWithCache {
-                val corner = CornerRadius(this.size.height / 2f, this.size.height / 2f)
+                val corner = CornerRadius(3.dp.toPx(), 3.dp.toPx())
                 onDrawBehind {
                     drawRoundRect(
                         color = trackColor,
                         cornerRadius = corner
                     )
-                    val gap = (this.size.height * 0.45f).coerceAtLeast(3f)
                     val fillWidth = (this.size.width * animatedProgressState.value).coerceIn(0f, this.size.width)
                     if (fillWidth > 0f) {
                         drawRoundRect(
@@ -769,18 +772,102 @@ fun ExpressiveLinearMeter(
                             cornerRadius = corner
                         )
                     }
-                    // M3 Expressive end-stop indicator dot when partially filled
-                    if (animatedProgressState.value in 0.02f..0.96f && this.size.width - fillWidth > gap + this.size.height) {
-                        val dotRadius = (this.size.height * 0.24f).coerceAtLeast(2f)
-                        drawCircle(
-                            color = accentColor.copy(alpha = 0.72f),
-                            radius = dotRadius,
-                            center = Offset(this.size.width - this.size.height * 0.55f, this.size.height / 2f)
-                        )
-                    }
                 }
             }
     )
+}
+
+/**
+ * Beszel-inspired clean area sparkline chart with horizontal dashed gridlines,
+ * subtle vertical gradient fill, and smooth monotonic line stroke.
+ */
+@Composable
+fun BeszelAreaChart(
+    values: List<Float>,
+    accentColor: Color = LocalBeszelChartColors.current.chart1,
+    minVal: Float = 0f,
+    maxVal: Float? = null,
+    height: Dp = 96.dp,
+    modifier: Modifier = Modifier
+) {
+    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    val surfaceBg = MaterialTheme.colorScheme.surfaceContainerLow
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+    ) {
+        if (size.width <= 4f || size.height <= 4f) return@Canvas
+
+        val dashEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
+        val gridLines = 3
+        for (i in 0..gridLines) {
+            val y = (size.height - 8f) * (i.toFloat() / gridLines) + 4f
+            drawLine(
+                color = gridColor,
+                start = Offset(0f, y),
+                end = Offset(size.width, y),
+                strokeWidth = 1f,
+                pathEffect = if (i == gridLines) null else dashEffect
+            )
+        }
+
+        if (values.isEmpty()) return@Canvas
+        val effectiveMax = (maxVal ?: (values.maxOrNull() ?: 100f)).coerceAtLeast(minVal + 0.001f)
+        val range = effectiveMax - minVal
+        val pts = if (values.size == 1) listOf(values[0], values[0]) else values
+        val stepX = size.width / (pts.size - 1).coerceAtLeast(1)
+        val usableH = (size.height - 12f).coerceAtLeast(1f)
+
+        val linePath = Path()
+        val fillPath = Path()
+
+        pts.forEachIndexed { idx, v ->
+            val norm = ((v - minVal) / range).coerceIn(0f, 1f)
+            val x = idx * stepX
+            val y = 6f + usableH * (1f - norm)
+            if (idx == 0) {
+                linePath.moveTo(x, y)
+                fillPath.moveTo(x, size.height - 4f)
+                fillPath.lineTo(x, y)
+            } else {
+                val prevNorm = ((pts[idx - 1] - minVal) / range).coerceIn(0f, 1f)
+                val prevX = (idx - 1) * stepX
+                val prevY = 6f + usableH * (1f - prevNorm)
+                val ctrlX = (prevX + x) / 2f
+                linePath.cubicTo(ctrlX, prevY, ctrlX, y, x, y)
+                fillPath.cubicTo(ctrlX, prevY, ctrlX, y, x, y)
+            }
+            if (idx == pts.lastIndex) {
+                fillPath.lineTo(x, size.height - 4f)
+                fillPath.close()
+            }
+        }
+
+        drawPath(
+            path = fillPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    accentColor.copy(alpha = 0.34f),
+                    accentColor.copy(alpha = 0.02f)
+                ),
+                startY = 0f,
+                endY = size.height
+            )
+        )
+        drawPath(
+            path = linePath,
+            color = accentColor,
+            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+
+        val lastNorm = ((pts.last() - minVal) / range).coerceIn(0f, 1f)
+        val lastX = (pts.size - 1) * stepX
+        val lastY = 6f + usableH * (1f - lastNorm)
+        drawCircle(color = surfaceBg, radius = 4.dp.toPx(), center = Offset(lastX, lastY))
+        drawCircle(color = accentColor, radius = 2.5.dp.toPx(), center = Offset(lastX, lastY))
+    }
 }
 
 @Composable
@@ -793,26 +880,27 @@ fun DiagnosticActionCard(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
-    iconShape: Shape = IconContainerShape14,
-    iconContainerColor: Color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f),
-    iconTint: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    iconShape: Shape = IconContainerShape8,
+    iconContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    iconTint: Color = MaterialTheme.colorScheme.onSurface,
     trailing: (@Composable () -> Unit)? = null
 ) {
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
+            .clip(BeszelCardShape)
             .minimumInteractiveComponentSize()
             .clickable(enabled = enabled, onClick = onClick)
             .testTag(testTag),
-        shape = MaterialTheme.shapes.large,
+        shape = BeszelCardShape,
         colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = amoledCardBorder()
+        border = beszelCardBorder(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 15.dp),
+                .padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -821,20 +909,21 @@ fun DiagnosticActionCard(
                 modifier = Modifier.weight(1f)
             ) {
                 Surface(
-                    shape = iconShape,
-                    color = iconContainerColor,
-                    modifier = Modifier.size(44.dp)
+                    shape = IconContainerShape8,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                    modifier = Modifier.size(36.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = iconTint,
-                            modifier = Modifier.size(21.dp)
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -842,7 +931,7 @@ fun DiagnosticActionCard(
                 ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
@@ -871,11 +960,12 @@ fun NoticeBanner(
     val (accent, container, onContainer) = StatusColorsFor(tone)
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = container
+        shape = RoundedCornerShape(8.dp),
+        color = container.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -885,7 +975,7 @@ fun NoticeBanner(
                 tint = accent,
                 modifier = Modifier
                     .padding(top = 1.dp)
-                    .size(18.dp)
+                    .size(17.dp)
             )
             Text(
                 text = text,

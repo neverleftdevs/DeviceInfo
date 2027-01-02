@@ -203,7 +203,7 @@ data class OverviewCustomizationConfig(
 @Immutable
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val dynamicColor: Boolean = true,
+    val dynamicColor: Boolean = false,
     val autoCheckUpdates: Boolean = false,
     val autoInstallUpdatesWithShizuku: Boolean = false,
     val copyMode: CopyMode = CopyMode.ALL,
