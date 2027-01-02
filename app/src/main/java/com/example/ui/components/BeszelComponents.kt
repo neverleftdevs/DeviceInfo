@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -214,8 +215,11 @@ fun BeszelIndicatorDot(
             Box(
                 modifier = Modifier
                     .size(size)
-                    .scale(scale)
-                    .alpha(alpha)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        this.alpha = alpha
+                    }
                     .clip(CircleShape)
                     .background(color)
             )
@@ -1410,7 +1414,8 @@ fun BeszelCommandPalette(
                                             onDismiss()
                                             item.onSelect()
                                         }
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                                        .testTag("palette_item_${item.title.lowercase(Locale.US).replace(" ", "_")}"),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {

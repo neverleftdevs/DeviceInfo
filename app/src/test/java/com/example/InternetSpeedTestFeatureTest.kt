@@ -440,7 +440,7 @@ class InternetSpeedTestFeatureTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("beszel_command_palette_input").performTextInput("Speed Test")
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Speed Test").performClick()
+        composeTestRule.onNodeWithTag("palette_item_speed_test").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("speed_test_gauge_card").assertIsDisplayed()
@@ -452,7 +452,7 @@ class InternetSpeedTestFeatureTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("beszel_command_palette_input").performTextInput("Battery")
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Battery & Storage").performClick()
+        composeTestRule.onNodeWithTag("palette_item_battery_&_storage").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("power_tab_connectivity").performClick()
         composeTestRule.waitForIdle()

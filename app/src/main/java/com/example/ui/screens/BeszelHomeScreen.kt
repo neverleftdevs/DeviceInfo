@@ -418,7 +418,7 @@ private fun BeszelSystemGridCard(
                 BeszelIndicatorDot(
                     color = chartColors.meterGood,
                     size = 9.dp,
-                    pulse = true
+                    pulse = false
                 )
                 Text(
                     text = snapshot.overview.model,
