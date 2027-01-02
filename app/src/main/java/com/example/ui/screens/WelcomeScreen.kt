@@ -107,7 +107,7 @@ import com.example.ui.components.ExpressiveHeroBloomBackdrop
 import com.example.ui.components.MaterialShapeBadge
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.StatusPill
-import com.example.ui.components.amoledCardBorder
+import com.example.ui.components.beszelCardBorder
 import com.example.ui.theme.BackgroundAmoled
 import com.example.ui.theme.BackgroundDark
 import com.example.ui.theme.BackgroundLight
@@ -184,12 +184,6 @@ fun WelcomeScreen(
             .testTag("welcome_screen"),
         contentAlignment = Alignment.TopCenter
     ) {
-        ExpressiveHeroBloomBackdrop(
-            primaryBloomColor = primaryGlow,
-            secondaryBloomColor = if (isAmoled) primaryGlow else scheme.tertiary,
-            dotColor = scheme.onBackground.copy(alpha = if (isAmoled) 0.055f else 0.065f),
-            modifier = Modifier.fillMaxSize()
-        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -205,9 +199,9 @@ fun WelcomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = scheme.surfaceContainerHigh,
-                    border = amoledCardBorder(0.75f),
+                    shape = RoundedCornerShape(8.dp),
+                    color = scheme.surfaceContainerLow,
+                    border = beszelCardBorder(0.75f),
                     modifier = Modifier.weight(1f, fill = false)
                 ) {
                     Row(
@@ -225,13 +219,13 @@ fun WelcomeScreen(
                             modifier = Modifier.weight(1f, fill = false)
                         )
                         Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = scheme.primaryContainer
+                            shape = RoundedCornerShape(6.dp),
+                            color = scheme.surfaceContainerHigh
                         ) {
                             Text(
                                 text = stringResource(R.string.welcome_badge_version, versionName),
                                 style = MonoCaptionStyle.copy(fontSize = 11.sp),
-                                color = scheme.onPrimaryContainer,
+                                color = scheme.onSurfaceVariant,
                                 maxLines = 1,
                                 softWrap = false,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
@@ -393,14 +387,14 @@ fun WelcomeScreen(
                                 }
                             }
                         },
-                        shape = RoundedCornerShape(999.dp),
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = scheme.primary,
                             contentColor = scheme.onPrimary
                         ),
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 46.dp)
                             .testTag(if (isLastPage) "welcome_get_started_button" else "welcome_next_button")
                     ) {
                         Text(
@@ -1143,9 +1137,9 @@ private fun WelcomeThemeAndPrivacyPage(
         Spacer(modifier = Modifier.height(20.dp))
 
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(12.dp),
             color = scheme.surfaceContainerLow,
-            border = amoledCardBorder(0.8f),
+            border = beszelCardBorder(0.75f),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -1193,8 +1187,9 @@ private fun WelcomeThemeAndPrivacyPage(
 
                 if (dynamicColorSupported) {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = scheme.surfaceContainer,
+                        border = beszelCardBorder(0.55f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -1253,16 +1248,16 @@ private fun WelcomeThemeTile(
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = if (selected) scheme.primaryContainer else scheme.surfaceContainer,
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) scheme.surfaceContainerHigh else scheme.surfaceContainer,
         border = if (selected) {
             BorderStroke(1.5.dp, scheme.primary)
         } else {
-            amoledCardBorder(0.45f)
+            beszelCardBorder(0.65f)
         },
         modifier = modifier
-            .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .heightIn(min = 50.dp)
+            .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
     ) {
         Row(
@@ -1304,7 +1299,7 @@ private fun WelcomeThemeTile(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (selected) scheme.onPrimaryContainer else scheme.onSurface,
+                color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -1329,8 +1324,9 @@ private fun WelcomeCapabilityChip(
     contentColor: Color = MaterialTheme.colorScheme.onSurface
 ) {
     Surface(
-        shape = CircleShape,
-        color = containerColor
+        shape = RoundedCornerShape(8.dp),
+        color = containerColor,
+        border = beszelCardBorder(0.65f)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -1360,13 +1356,13 @@ private fun WelcomeFeatureCard(
     containerColor: Color,
     onContainerColor: Color,
     badgePolygon: RoundedPolygon = BonnetMaterialShapes.Cookie9,
-    cardShape: Shape = RoundedCornerShape(24.dp)
+    cardShape: Shape = RoundedCornerShape(12.dp)
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         shape = cardShape,
         color = scheme.surfaceContainerLow,
-        border = amoledCardBorder(0.7f),
+        border = beszelCardBorder(0.72f),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(

@@ -56,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
@@ -892,10 +893,10 @@ fun DeviceInfoApp(
                         }
                     }
                 }
-                if (LocalIsAmoledTheme.current) {
+                if (true) {
                     VerticalDivider(
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
                     )
                 }
             }
@@ -1678,77 +1679,89 @@ internal fun DeviceInfoPrimaryTopBar(
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
 
-    TopAppBar(
-        title = {
-            Crossfade(
-                targetState = title,
-                animationSpec = tween(if (reducedMotion) 60 else DeviceInfoMotion.DURATION_FAST_MS),
-                label = "topbar_title"
-            ) { currentTitle ->
-                Text(
-                    text = currentTitle,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        },
-        actions = {
-            if (isCustomizeMode) {
-                FilledTonalIconButton(
-                    onClick = onToggleCustomize,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    ),
-                    modifier = Modifier.testTag("topbar_customize_toggle")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = stringResource(R.string.action_customize_done)
-                    )
-                }
-            } else {
-                IconButton(
-                    onClick = onToggleCustomize,
-                    modifier = Modifier.testTag("topbar_customize_toggle")
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Outlined.Tune,
-                        contentDescription = stringResource(R.string.action_customize)
-                    )
-                }
-            }
-            ExpressiveMorphRefreshButton(
-                isRefreshing = isRefreshing,
-                onRefresh = onRefresh,
-                contentDescription = stringResource(R.string.action_refresh),
-                modifier = Modifier.testTag("topbar_refresh_button")
-            )
-            IconButton(
-                onClick = onOpenSettings,
-                modifier = Modifier.testTag("topbar_settings_button")
-            ) {
-                BadgedBox(
-                    badge = {
-                        if (hasUpdateBadge) {
-                            Badge()
-                        }
+    Column {
+        TopAppBar(
+            title = {
+                Crossfade(
+                    targetState = title,
+                    animationSpec = tween(if (reducedMotion) 60 else DeviceInfoMotion.DURATION_FAST_MS),
+                    label = "topbar_title"
+                ) { currentTitle ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = currentTitle,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Settings,
-                        contentDescription = stringResource(R.string.action_settings)
-                    )
                 }
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background,
-            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            },
+            actions = {
+                if (isCustomizeMode) {
+                    FilledTonalIconButton(
+                        onClick = onToggleCustomize,
+                        shape = RoundedCornerShape(8.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier.testTag("topbar_customize_toggle")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = stringResource(R.string.action_customize_done)
+                        )
+                    }
+                } else {
+                    IconButton(
+                        onClick = onToggleCustomize,
+                        modifier = Modifier.testTag("topbar_customize_toggle")
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Outlined.Tune,
+                            contentDescription = stringResource(R.string.action_customize)
+                        )
+                    }
+                }
+                ExpressiveMorphRefreshButton(
+                    isRefreshing = isRefreshing,
+                    onRefresh = onRefresh,
+                    contentDescription = stringResource(R.string.action_refresh),
+                    modifier = Modifier.testTag("topbar_refresh_button")
+                )
+                IconButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.testTag("topbar_settings_button")
+                ) {
+                    BadgedBox(
+                        badge = {
+                            if (hasUpdateBadge) {
+                                Badge()
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Settings,
+                            contentDescription = stringResource(R.string.action_settings)
+                        )
+                    }
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
         )
-    )
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
+        )
+    }
 }
 
 @Composable
@@ -1757,12 +1770,16 @@ private fun EditModeBanner(
     onDone: () -> Unit
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = RoundedCornerShape(8.dp),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.78f)
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
             .testTag("edit_mode_banner")
     ) {
         Row(

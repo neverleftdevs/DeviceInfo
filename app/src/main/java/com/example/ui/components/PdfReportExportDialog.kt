@@ -91,10 +91,10 @@ fun PdfReportExportDialog(
         )
     ) {
         Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = scheme.surfaceContainerHigh,
-            tonalElevation = 6.dp,
-            border = amoledCardBorder(0.9f),
+            shape = RoundedCornerShape(12.dp),
+            color = scheme.surfaceContainerLow,
+            tonalElevation = 0.dp,
+            border = beszelCardBorder(0.9f),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
@@ -165,12 +165,12 @@ fun PdfReportExportDialog(
                                 Spacer(modifier = Modifier.height(16.dp))
 
                                 Surface(
-                                    shape = RoundedCornerShape(20.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     color = scheme.surfaceContainer,
-                                    border = BorderStroke(0.75.dp, scheme.outlineVariant.copy(alpha = 0.55f)),
+                                    border = BorderStroke(0.75.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(20.dp))
+                                        .clip(RoundedCornerShape(8.dp))
                                         .minimumInteractiveComponentSize()
                                         .clickable { onToggleIncludeFullIp(!includeFullIpAddress) }
                                         .testTag("pdf_include_full_ip_row")
@@ -205,19 +205,13 @@ fun PdfReportExportDialog(
                                 Spacer(modifier = Modifier.height(18.dp))
 
                                 val ctaInteraction = remember { MutableInteractionSource() }
-                                val ctaPressed by ctaInteraction.collectIsPressedAsState()
-                                val ctaCorner by animateDpAsState(
-                                    targetValue = if (ctaPressed) 14.dp else 28.dp,
-                                    animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
-                                    label = "pdf_generate_cta_corner"
-                                )
                                 Button(
                                     onClick = onGeneratePdf,
                                     interactionSource = ctaInteraction,
-                                    shape = RoundedCornerShape(ctaCorner),
+                                    shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 52.dp)
+                                        .heightIn(min = 48.dp)
                                         .testTag("pdf_export_confirm_button")
                                 ) {
                                     Icon(
@@ -334,10 +328,10 @@ fun PdfReportExportDialog(
                                 if (current.canShare) {
                                     Button(
                                         onClick = onShareSavedPdf,
-                                        shape = CircleShape,
+                                        shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(min = 50.dp)
+                                            .heightIn(min = 48.dp)
                                             .testTag("pdf_export_share_button")
                                     ) {
                                         Icon(
@@ -348,7 +342,7 @@ fun PdfReportExportDialog(
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
                                             "Share PDF Report",
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
                                         )
                                     }
                                     Spacer(modifier = Modifier.height(8.dp))
@@ -359,20 +353,20 @@ fun PdfReportExportDialog(
                                 ) {
                                     FilledTonalButton(
                                         onClick = onSaveAnotherCopy,
-                                        shape = CircleShape,
+                                        shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 48.dp)
+                                            .heightIn(min = 46.dp)
                                             .testTag("pdf_export_save_again_button")
                                     ) {
                                         Text("Save Again", maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                     OutlinedButton(
                                         onClick = onDismiss,
-                                        shape = CircleShape,
+                                        shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 48.dp)
+                                            .heightIn(min = 46.dp)
                                             .testTag("pdf_export_done_button")
                                     ) {
                                         Text("Done", maxLines = 1)
@@ -410,10 +404,10 @@ fun PdfReportExportDialog(
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Button(
                                     onClick = onGeneratePdf,
-                                    shape = CircleShape,
+                                    shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
+                                        .heightIn(min = 46.dp)
                                 ) {
                                     Text("Try Again")
                                 }

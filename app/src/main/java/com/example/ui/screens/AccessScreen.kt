@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
@@ -279,10 +279,10 @@ private fun RootStatusCard(
         FilledTonalButton(
             onClick = onRequestVerify,
             enabled = !isVerifying,
-            shape = CircleShape,
+            shape = RoundedCornerShape(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
+                .heightIn(min = 46.dp)
                 .testTag("verify_root_access_button")
         ) {
             Row(
@@ -432,10 +432,10 @@ private fun ShizukuStatusCard(
                         Spacer(modifier = Modifier.height(14.dp))
                         Button(
                             onClick = onRequestPermission,
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = 46.dp)
                                 .testTag("request_shizuku_permission_button")
                         ) {
                             Icon(AppIcons.Outlined.Key, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -449,10 +449,10 @@ private fun ShizukuStatusCard(
                         ) {
                             FilledTonalButton(
                                 onClick = onReconnect,
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = 46.dp)
                                     .testTag("reconnect_shizuku_button")
                             ) {
                                 Text("Refresh Status")
@@ -460,10 +460,10 @@ private fun ShizukuStatusCard(
                             shizuku.managerPackageName?.let { pkg ->
                                 androidx.compose.material3.OutlinedButton(
                                     onClick = { onOpenShizukuApp(pkg) },
-                                    shape = CircleShape,
+                                    shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 48.dp)
+                                        .heightIn(min = 46.dp)
                                         .testTag("open_shizuku_app_button")
                                 ) {
                                     Text("Open Shizuku")
@@ -478,10 +478,10 @@ private fun ShizukuStatusCard(
                         FilledTonalButton(
                             onClick = {},
                             enabled = false,
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = 46.dp)
                         ) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
@@ -502,10 +502,10 @@ private fun ShizukuStatusCard(
                         ) {
                             FilledTonalButton(
                                 onClick = onReconnect,
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = 46.dp)
                                     .testTag("reconnect_shizuku_button")
                             ) {
                                 Text("Reconnect")
@@ -513,10 +513,10 @@ private fun ShizukuStatusCard(
                             shizuku.managerPackageName?.let { pkg ->
                                 androidx.compose.material3.OutlinedButton(
                                     onClick = { onOpenShizukuApp(pkg) },
-                                    shape = CircleShape,
+                                    shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 48.dp)
+                                        .heightIn(min = 46.dp)
                                         .testTag("open_shizuku_app_button")
                                 ) {
                                     Text("Open Shizuku")

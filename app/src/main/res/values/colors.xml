@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="splash_background_light">#FFF8F9FF</color>
-    <color name="splash_background_dark">#FF0F131A</color>
+    <color name="splash_background_light">#FFFAF9F8</color>
+    <color name="splash_background_dark">#FF161719</color>
 </resources>

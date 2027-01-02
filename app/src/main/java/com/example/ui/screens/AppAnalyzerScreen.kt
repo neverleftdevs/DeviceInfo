@@ -409,7 +409,7 @@ fun AppAnalyzerScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             )
@@ -596,7 +596,7 @@ fun AppAnalyzerScreen(
                                     )
                                     Button(
                                         onClick = { viewModel.refreshApps() },
-                                        shape = CircleShape,
+                                        shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .heightIn(min = 48.dp)
@@ -722,7 +722,7 @@ private fun AppAnalyzerListContent(
                         }
                     },
                     singleLine = true,
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("apps_search_input")
@@ -745,17 +745,17 @@ private fun AppAnalyzerListContent(
                                 selected = filterMode == mode,
                                 onClick = { onFilterModeChange(mode) },
                                 label = { Text(mode.label, maxLines = 1) },
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(6.dp),
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    selectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onSurface
                                 ),
                                 modifier = Modifier.testTag("apps_filter_${mode.name.lowercase()}")
                             )
                         }
                     }
                     Surface(
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(6.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh
                     ) {
                         Text(
@@ -770,10 +770,10 @@ private fun AppAnalyzerListContent(
 
                 OutlinedButton(
                     onClick = onPickExternalApk,
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 46.dp)
                         .testTag("apps_pick_external_apk_cta")
                 ) {
                     Icon(AppIcons.Outlined.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -961,184 +961,179 @@ private fun AppDetailInspectionView(
         // Summary + Quick Actions Hero Card
         item(key = "summary_actions", contentType = "summary") {
             Surface(
-                shape = RoundedCornerShape(30.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = amoledCardBorder(0.75f),
+                border = com.example.ui.components.beszelCardBorder(0.72f),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("app_detail_summary_card")
             ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    ExpressiveHeroBloomBackdrop(
-                        primaryBloomColor = MaterialTheme.colorScheme.primary,
-                        secondaryBloomColor = MaterialTheme.colorScheme.secondary,
-                        dotColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(150.dp)
-                    )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (!detail.isExternalApk) {
-                                AppPackageIcon(
-                                    packageName = detail.summary.packageName,
-                                    contentDescription = "${detail.summary.appName} icon",
-                                    modifier = Modifier.size(58.dp)
-                                )
-                            } else {
-                                MaterialShapeBadge(
-                                    polygon = BonnetMaterialShapes.Cookie9,
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    size = 58.dp,
-                                    rotationDegrees = 14f
-                                ) {
+                        if (!detail.isExternalApk) {
+                            AppPackageIcon(
+                                packageName = detail.summary.packageName,
+                                contentDescription = "${detail.summary.appName} icon",
+                                modifier = Modifier.size(52.dp)
+                            )
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    0.75.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                                ),
+                                modifier = Modifier.size(52.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = AppIcons.Outlined.Android,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = detail.summary.appName,
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = detail.summary.packageName,
-                                    style = MonoCaptionStyle,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                @OptIn(ExperimentalLayoutApi::class)
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    StatusPill(
-                                        text = if (detail.isExternalApk) {
-                                            "External APK"
-                                        } else if (detail.summary.isSystemApp) {
-                                            "System App"
-                                        } else {
-                                            "User App"
-                                        },
-                                        tone = if (detail.summary.isSystemApp) StatusTone.WARNING else StatusTone.INFO
-                                    )
-                                    StatusPill(
-                                        text = "SDK ${detail.summary.minSdk}–${detail.summary.targetSdk}",
-                                        tone = StatusTone.NEUTRAL
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(26.dp)
                                     )
                                 }
                             }
                         }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = detail.summary.appName,
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = detail.summary.packageName,
+                                style = MonoCaptionStyle,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            @OptIn(ExperimentalLayoutApi::class)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                StatusPill(
+                                    text = if (detail.isExternalApk) {
+                                        "External APK"
+                                    } else if (detail.summary.isSystemApp) {
+                                        "System App"
+                                    } else {
+                                        "User App"
+                                    },
+                                    tone = if (detail.summary.isSystemApp) StatusTone.WARNING else StatusTone.INFO
+                                )
+                                StatusPill(
+                                    text = "SDK ${detail.summary.minSdk}–${detail.summary.targetSdk}",
+                                    tone = StatusTone.NEUTRAL
+                                )
+                            }
+                        }
+                    }
 
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(
-                            onClick = onDecompileApk,
-                            enabled = !isDecompilingApk && (detail.isExternalApk || !detail.summary.sourceApkPath.isNullOrBlank()),
-                            shape = CircleShape,
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Button(
+                        onClick = onDecompileApk,
+                        enabled = !isDecompilingApk && (detail.isExternalApk || !detail.summary.sourceApkPath.isNullOrBlank()),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 46.dp)
+                            .testTag("app_detail_decompile_button")
+                    ) {
+                        Icon(AppIcons.Outlined.Code, null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(if (isDecompilingApk) "Decompiling APK..." else "Decompile APK (DEX, Manifest & Resources)")
+                    }
+
+                    if (!detail.isExternalApk) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = onOpenAppInfo,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 46.dp)
+                                    .testTag("app_detail_open_info_button")
+                            ) {
+                                Icon(Icons.Outlined.Info, null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("App Info", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            FilledTonalButton(
+                                onClick = onExtractApk,
+                                enabled = !isExtractingApk && !detail.summary.sourceApkPath.isNullOrBlank(),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 46.dp)
+                                    .testTag("app_detail_extract_apk_button")
+                            ) {
+                                Icon(AppIcons.Outlined.Download, null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    if (isExtractingApk) "Saving..." else "Extract APK",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = onDeleteApp,
+                            enabled = !isSelfPackage,
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("app_detail_decompile_button")
+                                .heightIn(min = 46.dp)
+                                .testTag("app_detail_delete_button")
                         ) {
-                            Icon(AppIcons.Outlined.Code, null, modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.Outlined.DeleteOutline, null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(if (isDecompilingApk) "Decompiling APK..." else "Decompile APK (DEX, Manifest & Resources)")
+                            Text(if (isSelfPackage) "Cannot Uninstall Bonnet" else "Uninstall / Delete App")
                         }
-
-                        if (!detail.isExternalApk) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                FilledTonalButton(
-                                    onClick = onOpenAppInfo,
-                                    shape = CircleShape,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("app_detail_open_info_button")
-                                ) {
-                                    Icon(Icons.Outlined.Info, null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("App Info", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                FilledTonalButton(
-                                    onClick = onExtractApk,
-                                    enabled = !isExtractingApk && !detail.summary.sourceApkPath.isNullOrBlank(),
-                                    shape = CircleShape,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("app_detail_extract_apk_button")
-                                ) {
-                                    Icon(AppIcons.Outlined.Download, null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        if (isExtractingApk) "Saving..." else "Extract APK",
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedButton(
-                                onClick = onDeleteApp,
-                                enabled = !isSelfPackage,
-                                shape = CircleShape,
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.error
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("app_detail_delete_button")
-                            ) {
-                                Icon(AppIcons.Outlined.DeleteOutline, null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(if (isSelfPackage) "Cannot Uninstall Bonnet" else "Uninstall / Delete App")
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-                        val metaRows = remember(detail) {
-                            buildList {
-                                add(SpecRow("Package Name", detail.summary.packageName, isMonospace = true))
-                                add(SpecRow("Version", "${detail.summary.versionName} (${detail.summary.versionCode})", isMonospace = true))
-                                if (detail.summary.apkSizeBytes > 0L) {
-                                    add(SpecRow("APK Size", FormatUtils.formatBytesBinary(detail.summary.apkSizeBytes), isMonospace = true))
-                                }
-                                detail.installerPackage?.let { installer ->
-                                    add(SpecRow("Installer", installer, isMonospace = true))
-                                }
-                                if (detail.splitApkCount > 0) {
-                                    add(SpecRow("Split APKs", "${detail.splitApkCount} split config APKs"))
-                                }
-                                detail.summary.sourceApkPath?.let { path ->
-                                    if (!detail.isExternalApk) {
-                                        add(SpecRow("APK Path", path, isMonospace = true))
-                                    }
-                                }
-                                detail.apkSha256?.let { sha ->
-                                    add(SpecRow("APK SHA-256", sha, isMonospace = true, tone = StatusTone.INFO))
-                                }
-                            }
-                        }
-                        ExpressiveSpecGroup(rows = metaRows, onCopy = onCopy)
                     }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    val metaRows = remember(detail) {
+                        buildList {
+                            add(SpecRow("Package Name", detail.summary.packageName, isMonospace = true))
+                            add(SpecRow("Version", "${detail.summary.versionName} (${detail.summary.versionCode})", isMonospace = true))
+                            if (detail.summary.apkSizeBytes > 0L) {
+                                add(SpecRow("APK Size", FormatUtils.formatBytesBinary(detail.summary.apkSizeBytes), isMonospace = true))
+                            }
+                            detail.installerPackage?.let { installer ->
+                                add(SpecRow("Installer", installer, isMonospace = true))
+                            }
+                            if (detail.splitApkCount > 0) {
+                                add(SpecRow("Split APKs", "${detail.splitApkCount} split config APKs"))
+                            }
+                            detail.summary.sourceApkPath?.let { path ->
+                                if (!detail.isExternalApk) {
+                                    add(SpecRow("APK Path", path, isMonospace = true))
+                                }
+                            }
+                            detail.apkSha256?.let { sha ->
+                                add(SpecRow("APK SHA-256", sha, isMonospace = true, tone = StatusTone.INFO))
+                            }
+                        }
+                    }
+                    ExpressiveSpecGroup(rows = metaRows, onCopy = onCopy)
                 }
             }
         }
@@ -1262,10 +1257,10 @@ private fun AppDetailInspectionView(
                         selected = !runtimeOnlyFilter,
                         onClick = { runtimeOnlyFilter = false },
                         label = { Text("All (${detail.permissions.size})") },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(6.dp),
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            selectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            selectedLabelColor = MaterialTheme.colorScheme.onSurface
                         ),
                         modifier = Modifier.testTag("perm_filter_all")
                     )
@@ -1273,10 +1268,10 @@ private fun AppDetailInspectionView(
                         selected = runtimeOnlyFilter,
                         onClick = { runtimeOnlyFilter = true },
                         label = { Text("Runtime (${detail.summary.runtimePermissionsCount})") },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(6.dp),
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            selectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            selectedLabelColor = MaterialTheme.colorScheme.onSurface
                         ),
                         modifier = Modifier.testTag("perm_filter_runtime")
                     )

@@ -130,7 +130,7 @@ fun SettingsScreen(
                 },
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             )
@@ -326,9 +326,9 @@ fun SettingsScreen(
 
                                 Surface(
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainer,
-                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                                 ) {
                                     val copyDesc = when (settings.copyMode) {
                                         CopyMode.ALL -> stringResource(R.string.settings_copy_all_desc)
@@ -366,9 +366,8 @@ fun SettingsScreen(
                         SettingsSectionLabel(text = stringResource(R.string.settings_group_diagnostics))
 
                         val fontScale = LocalDensity.current.fontScale
-                        val isAmoled = LocalIsAmoledTheme.current
-                        val refreshCardBg = if (isAmoled) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
-                        val pdfCardBg = if (isAmoled) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
+                        val refreshCardBg = MaterialTheme.colorScheme.surfaceContainerLow
+                        val pdfCardBg = MaterialTheme.colorScheme.surfaceContainerLow
                         val cloverShape = BonnetMaterialShapes.Clover4.toShape()
                         val burstShape = BonnetMaterialShapes.SoftBurst.toShape()
                         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -508,9 +507,9 @@ fun SettingsScreen(
                                     }
                                     Surface(
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(8.dp),
                                         color = MaterialTheme.colorScheme.surfaceContainer,
-                                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                                     ) {
                                         Text(
                                             text = when (settings.updateChannel) {

@@ -137,10 +137,10 @@ fun WhatsNewChangelogDialog(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 24.dp)
                     .testTag("whats_new_changelog_dialog"),
-                shape = RoundedCornerShape(32.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 6.dp,
-                border = amoledCardBorder(0.9f)
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                tonalElevation = 0.dp,
+                border = beszelCardBorder(0.9f)
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth()
@@ -300,8 +300,8 @@ fun WhatsNewChangelogDialog(
 
                         Button(
                             onClick = onPrimaryAction,
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .testTag("changelog_primary_button")
@@ -329,8 +329,9 @@ private fun ChangelogEntryCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     ) {
         Column(
             modifier = Modifier
@@ -479,10 +480,10 @@ fun UpiSupportDialog(
                     .fillMaxWidth()
                     .padding(horizontal = 18.dp, vertical = 14.dp)
                     .testTag("upi_support_dialog"),
-                shape = RoundedCornerShape(30.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 6.dp,
-                border = amoledCardBorder(0.9f)
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                tonalElevation = 0.dp,
+                border = beszelCardBorder(0.9f)
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     HeroDotMatrixBackdrop(
@@ -541,9 +542,9 @@ fun UpiSupportDialog(
                                 size = 198.dp
                             ) {}
                             Surface(
-                                shape = RoundedCornerShape(22.dp),
+                                shape = RoundedCornerShape(10.dp),
                                 color = Color(0xFFF6F2EC),
-                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier.size(172.dp)
                             ) {
                                 Image(
@@ -723,9 +724,9 @@ fun UpiSupportDialog(
                                 onFeedback(msg)
                             }
                         },
-                        shape = RoundedCornerShape(999.dp),
-                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 1.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()

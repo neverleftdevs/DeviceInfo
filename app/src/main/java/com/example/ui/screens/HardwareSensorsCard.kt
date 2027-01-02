@@ -57,10 +57,10 @@ import com.example.ui.theme.MonoCaptionStyle
 import com.example.ui.theme.rememberReducedMotionEnabled
 import java.util.Locale
 
-private val SensorSearchShape = CircleShape
-private val SensorCardShape = RoundedCornerShape(22.dp)
-private val SensorToggleShape = CircleShape
-private val SensorMetaChipShape = CircleShape
+private val SensorSearchShape = RoundedCornerShape(8.dp)
+private val SensorCardShape = RoundedCornerShape(12.dp)
+private val SensorToggleShape = RoundedCornerShape(6.dp)
+private val SensorMetaChipShape = RoundedCornerShape(6.dp)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -147,8 +147,8 @@ internal fun SensorEntryCard(
             .fillMaxWidth()
             .testTag("sensor_entry_card"),
         shape = SensorCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = amoledCardBorder(0.55f)
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = com.example.ui.components.beszelCardBorder(0.72f)
     ) {
         Column(
             modifier = Modifier
@@ -275,8 +275,12 @@ private fun SensorMetaChip(
         color = if (highlighted) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHighest
-        }
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        border = androidx.compose.foundation.BorderStroke(
+            0.5.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+        )
     ) {
         Text(
             text = text,

@@ -101,120 +101,115 @@ fun DecompileApksSectionCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("decompile_apks_section_card"),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = amoledCardBorder(0.75f)
+        border = com.example.ui.components.beszelCardBorder(0.72f)
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            ExpressiveHeroBloomBackdrop(
-                primaryBloomColor = MaterialTheme.colorScheme.primary,
-                secondaryBloomColor = MaterialTheme.colorScheme.tertiary,
-                dotColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                modifier = Modifier.matchParentSize()
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = androidx.compose.foundation.BorderStroke(
+                        0.75.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                    ),
+                    modifier = Modifier.size(40.dp)
                 ) {
-                    MaterialShapeBadge(
-                        polygon = BonnetMaterialShapes.SoftBurst,
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        size = 48.dp
-                    ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = AppIcons.Outlined.Code,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(22.dp)
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.decompile_apks_title),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = stringResource(R.string.decompile_apks_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    StatusPill(
-                        text = if (isDecompiling) "Decompiling…" else "Fast Engine",
-                        tone = if (isDecompiling) StatusTone.INFO else StatusTone.POSITIVE,
-                        icon = AppIcons.Outlined.Bolt
-                    )
                 }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                    text = stringResource(R.string.decompile_apks_description),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                if (isDecompiling) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    ExpressiveWavyLinearProgress(
-                        progress = 0.65f,
-                        accentColor = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        strokeWidth = 5.dp,
-                        amplitude = 3.dp,
-                        wavelength = 24.dp,
-                        animateWave = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("decompile_progress_indicator")
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Unpacking DEX bytecode, binary manifest & resources...",
-                        style = MonoCaptionStyle,
-                        color = MaterialTheme.colorScheme.primary
+                        text = stringResource(R.string.decompile_apks_title),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.decompile_apks_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                StatusPill(
+                    text = if (isDecompiling) "Decompiling…" else "Fast Engine",
+                    tone = if (isDecompiling) StatusTone.INFO else StatusTone.POSITIVE,
+                    icon = AppIcons.Outlined.Bolt
+                )
+            }
 
-                Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Text(
+                text = stringResource(R.string.decompile_apks_description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (isDecompiling) {
+                Spacer(modifier = Modifier.height(12.dp))
+                ExpressiveWavyLinearProgress(
+                    progress = 0.65f,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    strokeWidth = 6.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("decompile_progress_indicator")
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Unpacking DEX bytecode, binary manifest & resources...",
+                    style = MonoCaptionStyle,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onPickApkToDecompile,
+                    enabled = !isDecompiling,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 46.dp)
+                        .testTag("decompile_pick_apk_button")
                 ) {
-                    Button(
-                        onClick = onPickApkToDecompile,
-                        enabled = !isDecompiling,
-                        shape = CircleShape,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("decompile_pick_apk_button")
-                    ) {
-                        Icon(AppIcons.Outlined.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Select .apk", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    FilledTonalButton(
-                        onClick = onPickInstalledAppToDecompile,
-                        enabled = !isDecompiling && hasInstalledApps,
-                        shape = CircleShape,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("decompile_pick_installed_button")
-                    ) {
-                        Icon(AppIcons.Outlined.Apps, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Installed App", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                    Icon(AppIcons.Outlined.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Select .apk", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                FilledTonalButton(
+                    onClick = onPickInstalledAppToDecompile,
+                    enabled = !isDecompiling && hasInstalledApps,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 46.dp)
+                        .testTag("decompile_pick_installed_button")
+                ) {
+                    Icon(AppIcons.Outlined.Apps, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Installed App", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -241,7 +236,7 @@ fun InstalledAppDecompilePickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(30.dp),
+        shape = RoundedCornerShape(12.dp),
         icon = { Icon(AppIcons.Outlined.Code, contentDescription = null) },
         title = { Text("Select App to Decompile") },
         text = {
@@ -255,7 +250,7 @@ fun InstalledAppDecompilePickerDialog(
                     placeholder = { Text("Search installed apps...") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     singleLine = true,
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("decompile_installed_search")
@@ -421,99 +416,91 @@ fun DecompiledApkWorkspaceView(
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
-        // Expressive Summary Banner
+        // Beszel Summary Banner
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = amoledCardBorder(0.75f),
-            shape = RoundedCornerShape(26.dp),
+            border = com.example.ui.components.beszelCardBorder(0.75f),
+            shape = RoundedCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .testTag("decompiler_summary_banner")
         ) {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                ExpressiveHeroBloomBackdrop(
-                    primaryBloomColor = MaterialTheme.colorScheme.primary,
-                    secondaryBloomColor = MaterialTheme.colorScheme.secondary,
-                    dotColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f),
-                    modifier = Modifier.matchParentSize()
-                )
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = result.packageName,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${result.sourceLabel} · v${result.versionName} · ${FormatUtils.formatBytesBinary(result.apkSizeBytes)}",
-                                style = MonoCaptionStyle,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        StatusPill(
-                            text = "${result.elapsedMillis} ms",
-                            tone = StatusTone.POSITIVE,
-                            icon = AppIcons.Outlined.Bolt
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = result.packageName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${result.sourceLabel} · v${result.versionName} · ${FormatUtils.formatBytesBinary(result.apkSizeBytes)}",
+                            style = MonoCaptionStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    StatusPill(
+                        text = "${result.elapsedMillis} ms",
+                        tone = StatusTone.POSITIVE,
+                        icon = AppIcons.Outlined.Bolt
+                    )
+                }
 
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        StatusPill(text = "${result.dexSummaries.size} DEX", tone = StatusTone.INFO, icon = null)
-                        StatusPill(text = "${result.classes.size} classes", tone = StatusTone.NEUTRAL, icon = null)
-                        StatusPill(text = "${result.totalMethodCount} methods", tone = StatusTone.NEUTRAL, icon = null)
-                        StatusPill(text = "${result.entries.size} files", tone = StatusTone.NEUTRAL, icon = null)
-                        if (result.nativeAbis.isNotEmpty()) {
-                            StatusPill(
-                                text = result.nativeAbis.joinToString(", "),
-                                tone = StatusTone.WARNING,
-                                icon = null
-                            )
-                        }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    StatusPill(text = "${result.dexSummaries.size} DEX", tone = StatusTone.INFO, icon = null)
+                    StatusPill(text = "${result.classes.size} classes", tone = StatusTone.NEUTRAL, icon = null)
+                    StatusPill(text = "${result.totalMethodCount} methods", tone = StatusTone.NEUTRAL, icon = null)
+                    StatusPill(text = "${result.entries.size} files", tone = StatusTone.NEUTRAL, icon = null)
+                    if (result.nativeAbis.isNotEmpty()) {
+                        StatusPill(
+                            text = result.nativeAbis.joinToString(", "),
+                            tone = StatusTone.WARNING,
+                            icon = null
+                        )
                     }
+                }
 
-                    FilledTonalButton(
-                        onClick = onExportZip,
-                        enabled = !isExportingZip,
-                        shape = CircleShape,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("decompiler_export_zip_button")
-                    ) {
-                        if (isExportingZip) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(AppIcons.Outlined.FolderZip, contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(if (isExportingZip) "Exporting Decompiled .zip..." else "Export Decompiled Files (.zip)")
+                FilledTonalButton(
+                    onClick = onExportZip,
+                    enabled = !isExportingZip,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 46.dp)
+                        .testTag("decompiler_export_zip_button")
+                ) {
+                    if (isExportingZip) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(AppIcons.Outlined.FolderZip, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(if (isExportingZip) "Exporting Decompiled .zip..." else "Export Decompiled Files (.zip)")
                 }
             }
         }
 
-        // Full-pill M3 Expressive segmented tab bar
+        // Beszel TabsList segmented tab bar
         Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = amoledCardBorder(0.65f),
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = com.example.ui.components.beszelCardBorder(0.65f),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -527,26 +514,27 @@ fun DecompiledApkWorkspaceView(
                 DecompilerTab.entries.forEach { tab ->
                     val selected = activeTab == tab
                     Surface(
-                        shape = CircleShape,
-                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (selected) MaterialTheme.colorScheme.surfaceContainerLowest else androidx.compose.ui.graphics.Color.Transparent,
+                        shadowElevation = if (selected) 1.dp else 0.dp,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 44.dp)
-                            .clip(CircleShape)
+                            .heightIn(min = 42.dp)
+                            .clip(RoundedCornerShape(6.dp))
                             .clickable { activeTab = tab }
                             .testTag("decompiler_tab_${tab.name.lowercase()}")
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
                         ) {
                             Text(
                                 text = tab.label,
                                 style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                                 ),
                                 color = if (selected) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                    MaterialTheme.colorScheme.onSurface
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
@@ -734,7 +722,7 @@ private fun ClassesTabContent(
                     }
                 },
                 singleLine = true,
-                shape = CircleShape,
+                shape = RoundedCornerShape(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("decompiler_class_search")
@@ -748,10 +736,10 @@ private fun ClassesTabContent(
                 FilterChip(
                     selected = appClassesOnly,
                     onClick = onToggleAppOnly,
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(6.dp),
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        selectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        selectedLabelColor = MaterialTheme.colorScheme.onSurface
                     ),
                     label = {
                         Text(
@@ -871,7 +859,7 @@ private fun FilesTabContent(
                     }
                 },
                 singleLine = true,
-                shape = CircleShape,
+                shape = RoundedCornerShape(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("decompiler_file_search")
@@ -883,10 +871,10 @@ private fun FilesTabContent(
                     FilterChip(
                         selected = selectedCategory == null,
                         onClick = { onSelectCategory(null) },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(6.dp),
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            selectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            selectedLabelColor = MaterialTheme.colorScheme.onSurface
                         ),
                         label = { Text("All") }
                     )
@@ -895,10 +883,10 @@ private fun FilesTabContent(
                     FilterChip(
                         selected = selectedCategory == cat,
                         onClick = { onSelectCategory(if (selectedCategory == cat) null else cat) },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(6.dp),
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            selectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            selectedLabelColor = MaterialTheme.colorScheme.onSurface
                         ),
                         label = { Text(cat.label) }
                     )
@@ -998,7 +986,7 @@ private fun StringsTabContent(
                     }
                 },
                 singleLine = true,
-                shape = CircleShape,
+                shape = RoundedCornerShape(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("decompiler_string_search")
@@ -1122,10 +1110,10 @@ private fun DecompiledClassViewer(
             FilterChip(
                 selected = !showSmali,
                 onClick = { showSmali = false },
-                shape = CircleShape,
+                shape = RoundedCornerShape(6.dp),
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    selectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    selectedLabelColor = MaterialTheme.colorScheme.onSurface
                 ),
                 label = { Text("Java Pseudocode") },
                 modifier = Modifier.testTag("class_mode_java")
@@ -1133,10 +1121,10 @@ private fun DecompiledClassViewer(
             FilterChip(
                 selected = showSmali,
                 onClick = { showSmali = true },
-                shape = CircleShape,
+                shape = RoundedCornerShape(6.dp),
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    selectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    selectedLabelColor = MaterialTheme.colorScheme.onSurface
                 ),
                 label = { Text("Dalvik Smali") },
                 modifier = Modifier.testTag("class_mode_smali")
@@ -1144,9 +1132,9 @@ private fun DecompiledClassViewer(
         }
 
         Surface(
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            border = amoledCardBorder(0.6f),
+            border = com.example.ui.components.beszelCardBorder(0.7f),
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)

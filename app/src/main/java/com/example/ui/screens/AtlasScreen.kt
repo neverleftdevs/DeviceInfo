@@ -263,7 +263,7 @@ fun AtlasScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
             )
         }
@@ -337,14 +337,9 @@ fun AtlasScreen(
                             if (isGenerating) {
                                 item(key = "atlas_typing") {
                                     Surface(
-                                        shape = RoundedCornerShape(
-                                            topStart = 6.dp,
-                                            topEnd = 20.dp,
-                                            bottomStart = 20.dp,
-                                            bottomEnd = 20.dp
-                                        ),
+                                        shape = RoundedCornerShape(10.dp),
                                         color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                        border = amoledCardBorder(0.6f)
+                                        border = com.example.ui.components.beszelCardBorder(0.72f)
                                     ) {
                                         AtlasTypingIndicator(
                                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
@@ -372,14 +367,14 @@ fun AtlasScreen(
                         AtlasQuickPrompts.starterCards.forEach { prompt ->
                             Surface(
                                 modifier = Modifier
-                                    .clip(CircleShape)
+                                    .clip(RoundedCornerShape(8.dp))
                                     .minimumInteractiveComponentSize()
                                     .clickable { sendCurrentPrompt(prompt.prompt) },
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(8.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 border = BorderStroke(
                                     0.75.dp,
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
                                 )
                             ) {
                                 Text(
@@ -436,21 +431,21 @@ private fun AtlasContextRibbon(
     ) {
         Surface(
             modifier = Modifier
-                .clip(CircleShape)
+                .clip(RoundedCornerShape(8.dp))
                 .minimumInteractiveComponentSize()
                 .clickable(onClick = onToggleContext),
-            shape = CircleShape,
+            shape = RoundedCornerShape(8.dp),
             color = if (contextActive) {
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f)
             } else {
                 MaterialTheme.colorScheme.surfaceContainerLow
             },
             border = BorderStroke(
                 0.75.dp,
                 if (contextActive) {
-                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f)
+                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)
                 } else {
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
                 }
             )
         ) {
@@ -523,55 +518,46 @@ private fun AtlasEmptyStateHero(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(30.dp),
-            color = if (isAmoled) {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
-            border = amoledCardBorder(0.75f),
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = com.example.ui.components.beszelCardBorder(0.75f),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                ExpressiveHeroBloomBackdrop(
-                    primaryBloomColor = primary,
-                    secondaryBloomColor = MaterialTheme.colorScheme.tertiary,
-                    dotColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.065f),
-                    modifier = Modifier.matchParentSize()
-                )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 26.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                    modifier = Modifier.size(68.dp)
                 ) {
-                    MaterialShapeBadge(
-                        polygon = BonnetMaterialShapes.Cookie9,
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                        size = 82.dp
-                    ) {
-                        AtlasOrbBadge(size = 60.dp, animated = true)
+                    Box(contentAlignment = Alignment.Center) {
+                        AtlasOrbBadge(size = 52.dp, animated = true)
                     }
-                    Text(
-                        text = "Meet ATLAS AI",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = if (snapshot != null) {
-                            "Ready to inspect your ${snapshot.overview.manufacturer} ${snapshot.overview.model} " +
-                                "or answer any question about Bonnet and Android ($modelLabel)."
-                        } else {
-                            "Ask anything about your Android device, diagnostics, or Bonnet ($modelLabel)."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
                 }
+                Text(
+                    text = "Meet ATLAS AI",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = if (snapshot != null) {
+                        "Ready to inspect your ${snapshot.overview.manufacturer} ${snapshot.overview.model} " +
+                            "or answer any question about Bonnet and Android ($modelLabel)."
+                    } else {
+                        "Ask anything about your Android device, diagnostics, or Bonnet ($modelLabel)."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
             }
         }
 
@@ -656,18 +642,12 @@ private fun AtlasStarterCard(
     tone: ExpressiveTone = ExpressiveTone.SECONDARY,
     badgePolygon: RoundedPolygon = BonnetMaterialShapes.Cookie9
 ) {
-    val palette = expressiveColorPair(tone)
-    val isAmoled = LocalIsAmoledTheme.current
     ExpressiveMorphSurface(
         onClick = onClick,
-        color = if (isAmoled) {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        } else {
-            palette.container.copy(alpha = 0.42f)
-        },
-        restCorner = 24.dp,
-        pressedCorner = 14.dp,
-        border = amoledCardBorder(0.75f),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        restCorner = 12.dp,
+        pressedCorner = 10.dp,
+        border = com.example.ui.components.beszelCardBorder(0.75f),
         modifier = modifier.testTag("atlas_prompt_${prompt.id}")
     ) { _ ->
         Column(
@@ -676,17 +656,20 @@ private fun AtlasStarterCard(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            MaterialShapeBadge(
-                polygon = badgePolygon,
-                containerColor = palette.container,
-                size = 42.dp
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                modifier = Modifier.size(36.dp)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = palette.onContainer,
-                    modifier = Modifier.size(20.dp)
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -731,19 +714,15 @@ private fun AtlasMessageBubble(
                 modifier = Modifier.widthIn(max = 310.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(
-                        topStart = 22.dp,
-                        topEnd = 6.dp,
-                        bottomStart = 22.dp,
-                        bottomEnd = 22.dp
-                    ),
-                    color = MaterialTheme.colorScheme.primaryContainer
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = com.example.ui.components.beszelCardBorder(0.72f)
                 ) {
                     Text(
                         text = message.text,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                     )
                 }
                 Text(
@@ -755,12 +734,7 @@ private fun AtlasMessageBubble(
             }
         } else {
             Surface(
-                shape = RoundedCornerShape(
-                    topStart = 6.dp,
-                    topEnd = 22.dp,
-                    bottomStart = 22.dp,
-                    bottomEnd = 22.dp
-                ),
+                shape = RoundedCornerShape(12.dp),
                 color = if (message.isError) {
                     statusColors.criticalContainer.copy(alpha = 0.75f)
                 } else {
@@ -769,7 +743,7 @@ private fun AtlasMessageBubble(
                 border = if (message.isError) {
                     BorderStroke(0.75.dp, statusColors.critical.copy(alpha = 0.45f))
                 } else {
-                    amoledCardBorder(0.65f)
+                    com.example.ui.components.beszelCardBorder(0.72f)
                 },
                 modifier = Modifier.fillMaxWidth(0.94f)
             ) {
@@ -886,10 +860,10 @@ private fun AtlasComposerBar(
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = amoledCardBorder(0.85f),
-            shape = RoundedCornerShape(30.dp),
-            tonalElevation = 4.dp,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = com.example.ui.components.beszelCardBorder(0.8f),
+            shape = RoundedCornerShape(12.dp),
+            tonalElevation = 0.dp,
             shadowElevation = 2.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -904,23 +878,23 @@ private fun AtlasComposerBar(
                 Surface(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .minimumInteractiveComponentSize()
                         .clickable(onClick = onOpenSetup),
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer
                 ) {
                     Text(
                         text = stringResource(R.string.atlas_composer_needs_key),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                     )
                 }
                 FilledIconButton(
                     onClick = onOpenSetup,
-                    shape = CircleShape,
-                    modifier = Modifier.size(48.dp)
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.size(46.dp)
                 ) {
                     Icon(
                         imageVector = AppIcons.Outlined.Key,
@@ -947,7 +921,7 @@ private fun AtlasComposerBar(
                     keyboardActions = KeyboardActions(
                         onSend = { onSend() }
                     ),
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(8.dp),
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -963,13 +937,13 @@ private fun AtlasComposerBar(
                 if (isGenerating) {
                     FilledIconButton(
                         onClick = onStop,
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(8.dp),
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                             contentColor = MaterialTheme.colorScheme.onErrorContainer
                         ),
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(46.dp)
                             .testTag("atlas_stop_button")
                     ) {
                         Icon(
@@ -982,9 +956,9 @@ private fun AtlasComposerBar(
                     FilledIconButton(
                         onClick = onSend,
                         enabled = value.isNotBlank(),
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(46.dp)
                             .testTag("atlas_send_button")
                     ) {
                         Icon(

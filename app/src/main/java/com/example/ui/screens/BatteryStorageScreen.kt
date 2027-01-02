@@ -61,19 +61,18 @@ import com.example.ui.components.BonnetMaterialShapes
 import com.example.ui.components.CircularMetricGauge
 import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.DraggableHorizontalItemBox
-import com.example.ui.components.ExpressiveHeroBloomBackdrop
 import com.example.ui.components.ExpressiveSpecGroup
 import com.example.ui.components.ExpressiveWavyLinearProgress
-import com.example.ui.components.MaterialShapeBadge
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.ProvideHorizontalReorderState
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
-import com.example.ui.components.amoledCardBorder
+import com.example.ui.components.beszelCardBorder
+import com.example.ui.components.beszelMeterColor
 import com.example.ui.components.horizontalReorderContainer
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.DeviceInfoMotion
-import com.example.ui.theme.LocalIsAmoledTheme
+import com.example.ui.theme.LocalBeszelChartColors
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.FormatUtils
 import java.util.Locale
@@ -121,9 +120,9 @@ fun BatteryStorageScreen(
         item(key = "segmented_switcher", contentType = "segmented_switcher") {
             ProvideHorizontalReorderState { reorderState ->
                 Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = amoledCardBorder(0.6f),
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = beszelCardBorder(0.65f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -134,18 +133,13 @@ fun BatteryStorageScreen(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val selectedBg = MaterialTheme.colorScheme.primaryContainer
-                        val selectedFg = MaterialTheme.colorScheme.onPrimaryContainer
+                        val selectedBg = MaterialTheme.colorScheme.surfaceContainerLowest
+                        val selectedFg = MaterialTheme.colorScheme.onSurface
                         val unselectedFg = MaterialTheme.colorScheme.onSurfaceVariant
                         orderedTabs.forEachIndexed { index, tab ->
                             key(tab.name) {
                                 val isSelected = selectedTab == tab
-                                val tabCorner by animateDpAsState(
-                                    targetValue = if (isSelected) 24.dp else 12.dp,
-                                    animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
-                                    label = "power_tab_corner"
-                                )
-                                val tabShape = RoundedCornerShape(tabCorner)
+                                val tabShape = RoundedCornerShape(6.dp)
                                 DraggableHorizontalItemBox(
                                     itemKey = "power_tab_${tab.name}",
                                     index = index,
@@ -155,15 +149,16 @@ fun BatteryStorageScreen(
                                     onMove = onReorderPowerTab,
                                     spacingDp = 4.dp,
                                     wobbleDegrees = 1.2f,
-                                    cornerRadius = 24.dp,
+                                    cornerRadius = 8.dp,
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Surface(
                                         shape = tabShape,
                                         color = if (isSelected) selectedBg else Color.Transparent,
+                                        shadowElevation = if (isSelected) 1.dp else 0.dp,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(min = 48.dp)
+                                            .heightIn(min = 42.dp)
                                             .clip(tabShape)
                                             .minimumInteractiveComponentSize()
                                             .clickable(role = Role.Tab) { selectedTab = tab }
@@ -176,13 +171,13 @@ fun BatteryStorageScreen(
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(vertical = 10.dp, horizontal = 8.dp),
+                                                .padding(vertical = 8.dp, horizontal = 8.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
                                                 text = tab.label,
                                                 style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                                 color = if (isSelected) selectedFg else unselectedFg
@@ -240,85 +235,68 @@ private fun BatterySectionCard(
     }
 
     val scheme = MaterialTheme.colorScheme
-    val isAmoled = LocalIsAmoledTheme.current
+    val chartColors = LocalBeszelChartColors.current
+    val batteryAccent = if ((pct ?: 100) <= 20 && !battery.isCharging) chartColors.meterCrit else chartColors.chart2
     DiagnosticCard(modifier = Modifier.testTag("battery_card")) {
         SectionHeader(
             title = "Battery Diagnostics",
             subtitle = battery.chargingSource,
             icon = if (battery.isCharging) AppIcons.Outlined.BatteryChargingFull else AppIcons.Outlined.BatteryStd,
-            iconShape = BonnetMaterialShapes.Cookie9.toShape(),
-            iconContainerColor = scheme.tertiaryContainer,
-            iconTint = scheme.onTertiaryContainer,
             trailing = { StatusPill(text = battery.chargingStatus, tone = tone) }
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         Surface(
-            shape = RoundedCornerShape(26.dp),
-            color = if (isAmoled) scheme.surfaceContainer else scheme.tertiaryContainer.copy(alpha = 0.42f),
-            border = amoledCardBorder(0.55f),
+            shape = RoundedCornerShape(10.dp),
+            color = scheme.surfaceContainer,
+            border = beszelCardBorder(0.65f),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                ExpressiveHeroBloomBackdrop(
-                    primaryBloomColor = scheme.tertiary,
-                    secondaryBloomColor = scheme.primary,
-                    dotColor = scheme.onSurface.copy(alpha = if (isAmoled) 0.08f else 0.09f),
-                    modifier = Modifier.matchParentSize()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                CircularMetricGauge(
+                    progress = (pct ?: 0) / 100f,
+                    centerLabel = pct?.let { "$it%" } ?: "N/A",
+                    centerSubLabel = battery.health,
+                    accentColor = batteryAccent,
+                    size = 84.dp
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        MaterialShapeBadge(
-                            polygon = if (battery.isCharging) BonnetMaterialShapes.VerySunny else BonnetMaterialShapes.Sunny,
-                            containerColor = scheme.surfaceContainerLowest.copy(alpha = if (isAmoled) 0.6f else 0.76f),
-                            size = 104.dp
-                        ) {}
-                        CircularMetricGauge(
-                            progress = (pct ?: 0) / 100f,
-                            centerLabel = pct?.let { "$it%" } ?: "N/A",
-                            centerSubLabel = battery.health,
-                            accentColor = scheme.tertiary,
-                            size = 90.dp
-                        )
-                    }
-                    val tempText = remember(battery.temperatureCelsius) {
-                        "Temp: ${FormatUtils.formatTemperature(battery.temperatureCelsius)}"
-                    }
-                    val voltageText = remember(battery.voltageMv) {
-                        "Voltage: ${FormatUtils.formatVoltage(battery.voltageMv)}"
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = pct?.let { "$it%" } ?: "—",
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = scheme.onSurface
-                        )
-                        Text(
-                            text = "Power & Thermal",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = scheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = tempText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = voltageText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.onSurfaceVariant
-                        )
-                    }
+                val tempText = remember(battery.temperatureCelsius) {
+                    "Temp: ${FormatUtils.formatTemperature(battery.temperatureCelsius)}"
+                }
+                val voltageText = remember(battery.voltageMv) {
+                    "Voltage: ${FormatUtils.formatVoltage(battery.voltageMv)}"
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = pct?.let { "$it%" } ?: "—",
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = scheme.onSurface
+                    )
+                    Text(
+                        text = "Power & Thermal",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                        color = scheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = tempText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = voltageText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -427,26 +405,24 @@ private fun StorageSectionCard(
             ) {
                 Text(
                     text = "${storage.internalUsagePercent}%",
-                    style = MaterialTheme.typography.displaySmall.copy(
-                        fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
                         fontFeatureSettings = "tnum"
                     ),
                     color = scheme.onSurface
                 )
                 Text(
                     text = "${FormatUtils.formatStorageDecimal(storage.internalAvailableBytes)} free",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = scheme.secondary
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    color = scheme.onSurfaceVariant
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
             ExpressiveWavyLinearProgress(
                 progress = storage.internalUsagePercent / 100f,
-                accentColor = scheme.secondary,
+                accentColor = beszelMeterColor(storage.internalUsagePercent / 100f),
                 trackColor = scheme.surfaceContainerHighest,
-                strokeWidth = 6.dp,
-                amplitude = 3.5.dp,
-                wavelength = 28.dp
+                strokeWidth = 7.dp
             )
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -521,11 +497,9 @@ private fun StorageSectionCard(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 ExpressiveWavyLinearProgress(
                                     progress = vol.usagePercent / 100f,
-                                    accentColor = scheme.primary,
+                                    accentColor = beszelMeterColor(vol.usagePercent / 100f),
                                     trackColor = scheme.surfaceContainerHighest,
-                                    strokeWidth = 5.dp,
-                                    amplitude = 2.5.dp,
-                                    wavelength = 24.dp
+                                    strokeWidth = 6.dp
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
@@ -587,10 +561,10 @@ private fun ConnectivitySectionCard(
         Spacer(modifier = Modifier.height(14.dp))
         FilledTonalButton(
             onClick = onOpenSpeedTest,
-            shape = CircleShape,
+            shape = RoundedCornerShape(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 50.dp)
+                .heightIn(min = 46.dp)
                 .testTag("network_speed_test_button")
         ) {
             Icon(AppIcons.Outlined.Speed, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -600,9 +574,9 @@ private fun ConnectivitySectionCard(
         Spacer(modifier = Modifier.height(12.dp))
 
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(10.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
-            border = amoledCardBorder(0.55f),
+            border = beszelCardBorder(0.65f),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(

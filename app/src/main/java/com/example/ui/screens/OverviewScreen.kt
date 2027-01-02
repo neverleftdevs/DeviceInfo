@@ -85,12 +85,15 @@ import com.example.ui.components.ProvideHorizontalReorderState
 import com.example.ui.components.ProvideVerticalReorderState
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
-import com.example.ui.components.amoledCardBorder
+import com.example.ui.components.beszelCardBorder
+import com.example.ui.components.beszelMeterColor
 import com.example.ui.components.horizontalReorderContainer
 import com.example.ui.components.verticalReorderContainer
 import com.example.ui.theme.AppIcons
 import com.example.ui.theme.ExpressiveCornerTokens
+import com.example.ui.theme.LocalBeszelChartColors
 import com.example.ui.theme.LocalIsAmoledTheme
+import com.example.ui.theme.LocalStatusColors
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.ui.theme.rememberReducedMotionEnabled
 import com.example.util.FormatUtils
@@ -210,169 +213,113 @@ fun OverviewScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun OverviewHeroCard(overview: OverviewInfo) {
     val scheme = MaterialTheme.colorScheme
-    val isAmoled = LocalIsAmoledTheme.current
-    val reducedMotion = rememberReducedMotionEnabled()
-    val heroInteraction = remember { MutableInteractionSource() }
-    val heroPressed by heroInteraction.collectIsPressedAsState()
-
-    val heroCorner by animateDpAsState(
-        targetValue = if (heroPressed) 22.dp else ExpressiveCornerTokens.Hero,
-        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "hero_corner_morph"
-    )
-    val heroScale by animateFloatAsState(
-        targetValue = if (heroPressed && !reducedMotion) 0.985f else 1f,
-        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "hero_press_scale"
-    )
-
-    val heroContainer = if (isAmoled) scheme.surfaceContainerLow else scheme.primaryContainer
-    val heroOnContainer = if (isAmoled) scheme.onSurface else scheme.onPrimaryContainer
+    val statusColors = LocalStatusColors.current
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = heroScale
-                scaleY = heroScale
-            }
-            .clip(RoundedCornerShape(heroCorner))
-            .clickable(
-                interactionSource = heroInteraction,
-                indication = null,
-                onClick = {}
-            )
             .testTag("overview_hero_card"),
-        shape = RoundedCornerShape(heroCorner),
-        colors = CardDefaults.cardColors(containerColor = heroContainer),
-        border = if (isAmoled) {
-            BorderStroke(0.75.dp, scheme.outlineVariant.copy(alpha = 0.72f))
-        } else {
-            null
-        },
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLow),
+        border = beszelCardBorder(),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            ExpressiveHeroBloomBackdrop(
-                primaryBloomColor = scheme.primary,
-                secondaryBloomColor = scheme.tertiary,
-                dotColor = heroOnContainer.copy(alpha = if (isAmoled) 0.10f else 0.12f),
-                modifier = Modifier.matchParentSize()
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp, vertical = 22.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 14.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = heroOnContainer.copy(alpha = if (isAmoled) 0.12f else 0.10f)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(scheme.primary)
-                                )
-                                Text(
-                                    text = overview.manufacturer.uppercase(Locale.US),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.15.sp
-                                    ),
-                                    color = heroOnContainer
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = overview.model,
-                            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold),
-                            color = heroOnContainer,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(statusColors.positive)
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "${overview.deviceName} · ${overview.marketCodename}",
-                            style = MonoCaptionStyle,
-                            color = heroOnContainer.copy(alpha = 0.78f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = overview.manufacturer.uppercase(Locale.US),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.8.sp
+                            ),
+                            color = scheme.onSurfaceVariant
                         )
                     }
-
-                    // Official MaterialShapes halo + press-morphing device mark
-                    Box(contentAlignment = Alignment.Center) {
-                        MaterialShapeBadge(
-                            polygon = BonnetMaterialShapes.Sunny,
-                            containerColor = scheme.primary.copy(alpha = if (isAmoled) 0.18f else 0.16f),
-                            size = 78.dp,
-                            rotationDegrees = if (heroPressed) 24f else 8f
-                        ) {}
-                        MorphingMaterialShapeBadge(
-                            startPolygon = BonnetMaterialShapes.Cookie9,
-                            endPolygon = BonnetMaterialShapes.SoftBurst,
-                            morphed = heroPressed,
-                            containerColor = scheme.primary,
-                            size = 58.dp,
-                            rotationDegrees = 10f
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.Outlined.PhoneAndroid,
-                                contentDescription = "Device identity badge",
-                                tint = scheme.onPrimary,
-                                modifier = Modifier.size(27.dp)
-                            )
-                        }
-                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = overview.model,
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = scheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "${overview.deviceName} · ${overview.marketCodename}",
+                        style = MonoCaptionStyle,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = scheme.surfaceContainerHigh,
+                    border = BorderStroke(0.75.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
+                    modifier = Modifier.size(40.dp)
                 ) {
-                    HeroTagChip(
-                        icon = AppIcons.Outlined.Android,
-                        label = "Android ${overview.androidVersion}",
-                        subLabel = "API ${overview.apiLevel}",
-                        badgePolygon = BonnetMaterialShapes.Cookie4,
-                        badgeContainer = scheme.secondaryContainer,
-                        badgeTint = scheme.onSecondaryContainer,
-                        modifier = Modifier.weight(1f)
-                    )
-                    HeroTagChip(
-                        icon = AppIcons.Outlined.Security,
-                        label = "Security Patch",
-                        subLabel = overview.securityPatchLevel,
-                        badgePolygon = BonnetMaterialShapes.Clover4,
-                        badgeContainer = scheme.tertiaryContainer,
-                        badgeTint = scheme.onTertiaryContainer,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = AppIcons.Outlined.PhoneAndroid,
+                            contentDescription = "Device identity badge",
+                            tint = scheme.onSurface,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HeroTagChip(
+                    icon = AppIcons.Outlined.Android,
+                    label = "Android ${overview.androidVersion}",
+                    subLabel = "API ${overview.apiLevel}",
+                    badgePolygon = BonnetMaterialShapes.Cookie4,
+                    badgeContainer = scheme.surfaceContainerHigh,
+                    badgeTint = scheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                HeroTagChip(
+                    icon = AppIcons.Outlined.Security,
+                    label = "Security Patch",
+                    subLabel = overview.securityPatchLevel,
+                    badgePolygon = BonnetMaterialShapes.Clover4,
+                    badgeContainer = scheme.surfaceContainerHigh,
+                    badgeTint = scheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
@@ -392,7 +339,8 @@ private fun OverviewTelemetryCard(
     onNavigateToBatteryStorage: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    val isAmoled = LocalIsAmoledTheme.current
+    val chartColors = LocalBeszelChartColors.current
+    val statusColors = LocalStatusColors.current
     val displayedGauges = remember(config, isEditMode) {
         if (isEditMode) {
             config.gaugeOrder
@@ -411,27 +359,28 @@ private fun OverviewTelemetryCard(
             trailing = if (!isEditMode) {
                 {
                     Surface(
-                        shape = CircleShape,
-                        color = scheme.primaryContainer.copy(alpha = if (isAmoled) 0.55f else 0.72f)
+                        shape = RoundedCornerShape(999.dp),
+                        color = statusColors.positiveContainer.copy(alpha = 0.72f),
+                        border = BorderStroke(0.75.dp, statusColors.positive.copy(alpha = 0.28f))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(6.dp)
+                                    .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(scheme.primary)
+                                    .background(statusColors.positive)
                             )
                             Text(
                                 text = "LIVE",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.85.sp
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.6.sp
                                 ),
-                                color = scheme.onPrimaryContainer
+                                color = statusColors.onPositiveContainer
                             )
                         }
                     }
@@ -448,19 +397,19 @@ private fun OverviewTelemetryCard(
 
             val renderTile: @Composable (OverviewGaugeId, Dp, () -> Unit) -> Unit =
                 { gauge, ringSize, onGaugeClick ->
-                    val ringStroke = if (ringSize < 68.dp) 6.5.dp else 8.5.dp
+                    val ringStroke = if (ringSize < 68.dp) 5.5.dp else 6.5.dp
                     when (gauge) {
                         OverviewGaugeId.RAM -> GaugeTile(
                             title = "RAM",
                             progress = overview.ramUsagePercent / 100f,
                             centerLabel = "${overview.ramUsagePercent}%",
                             detailLabel = "${FormatUtils.formatBytesBinary(overview.usedRamBytes)} / ${FormatUtils.formatBytesBinary(overview.totalRamBytes)}",
-                            accentColor = scheme.primary,
-                            tileContainer = if (isAmoled) scheme.surfaceContainer else scheme.primaryContainer.copy(alpha = 0.36f),
+                            accentColor = beszelMeterColor(overview.ramUsagePercent / 100f),
+                            tileContainer = scheme.surfaceContainer,
                             badgeStart = BonnetMaterialShapes.Cookie7,
                             badgeEnd = BonnetMaterialShapes.SoftBurst,
-                            badgeColor = scheme.primaryContainer,
-                            badgeTint = scheme.onPrimaryContainer,
+                            badgeColor = chartColors.chart2,
+                            badgeTint = scheme.onPrimary,
                             gaugeSize = ringSize,
                             strokeWidth = ringStroke,
                             onClick = onGaugeClick,
@@ -471,12 +420,12 @@ private fun OverviewTelemetryCard(
                             progress = overview.internalStoragePercent / 100f,
                             centerLabel = "${overview.internalStoragePercent}%",
                             detailLabel = "${FormatUtils.formatStorageDecimal(overview.internalStorageUsedBytes)} / ${FormatUtils.formatStorageDecimal(overview.internalStorageTotalBytes)}",
-                            accentColor = scheme.secondary,
-                            tileContainer = if (isAmoled) scheme.surfaceContainer else scheme.secondaryContainer.copy(alpha = 0.40f),
+                            accentColor = beszelMeterColor(overview.internalStoragePercent / 100f),
+                            tileContainer = scheme.surfaceContainer,
                             badgeStart = BonnetMaterialShapes.Clover4,
                             badgeEnd = BonnetMaterialShapes.Cookie4,
-                            badgeColor = scheme.secondaryContainer,
-                            badgeTint = scheme.onSecondaryContainer,
+                            badgeColor = chartColors.chart3,
+                            badgeTint = scheme.onPrimary,
                             gaugeSize = ringSize,
                             strokeWidth = ringStroke,
                             onClick = onGaugeClick,
@@ -496,12 +445,12 @@ private fun OverviewTelemetryCard(
                                 progress = (overview.batteryPercent ?: 0) / 100f,
                                 centerLabel = overview.batteryPercent?.let { "$it%" } ?: "N/A",
                                 detailLabel = batterySubLabel,
-                                accentColor = scheme.tertiary,
-                                tileContainer = if (isAmoled) scheme.surfaceContainer else scheme.tertiaryContainer.copy(alpha = 0.40f),
+                                accentColor = if ((overview.batteryPercent ?: 100) <= 20) chartColors.meterCrit else chartColors.chart2,
+                                tileContainer = scheme.surfaceContainer,
                                 badgeStart = BonnetMaterialShapes.Sunny,
                                 badgeEnd = BonnetMaterialShapes.VerySunny,
-                                badgeColor = scheme.tertiaryContainer,
-                                badgeTint = scheme.onTertiaryContainer,
+                                badgeColor = chartColors.chart2,
+                                badgeTint = scheme.onPrimary,
                                 gaugeSize = ringSize,
                                 strokeWidth = ringStroke,
                                 onClick = onGaugeClick,
@@ -541,12 +490,12 @@ private fun OverviewTelemetryCard(
                                 progress = ratio,
                                 centerLabel = ringCenterText,
                                 detailLabel = cpuDetailText,
-                                accentColor = scheme.primary,
-                                tileContainer = if (isAmoled) scheme.surfaceContainer else scheme.surfaceContainerHigh,
+                                accentColor = chartColors.chart1,
+                                tileContainer = scheme.surfaceContainer,
                                 badgeStart = BonnetMaterialShapes.Pill,
                                 badgeEnd = BonnetMaterialShapes.Diamond,
-                                badgeColor = scheme.primaryContainer,
-                                badgeTint = scheme.onPrimaryContainer,
+                                badgeColor = chartColors.chart1,
+                                badgeTint = scheme.onPrimary,
                                 gaugeSize = ringSize,
                                 strokeWidth = ringStroke,
                                 onClick = onGaugeClick,
@@ -626,7 +575,7 @@ private fun OverviewTelemetryCard(
                                     onMove = onMoveGauge,
                                     spacingDp = 8.dp,
                                     wobbleDegrees = 1.2f,
-                                    cornerRadius = 22.dp,
+                                    cornerRadius = 10.dp,
                                     modifier = Modifier
                                         .weight(1f)
                                         .alpha(if (isEditMode && !isVisible) 0.45f else 1f)
@@ -671,7 +620,6 @@ private fun OverviewAccessAndExportSection(
     onExportReportPdf: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    val isAmoled = LocalIsAmoledTheme.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ExpressiveSectionLabel(text = "System Access")
         Row(
@@ -685,8 +633,8 @@ private fun OverviewAccessAndExportSection(
                 icon = AppIcons.Outlined.AdminPanelSettings,
                 startPolygon = BonnetMaterialShapes.Arch,
                 endPolygon = BonnetMaterialShapes.Cookie4,
-                badgeContainerColor = scheme.primaryContainer.copy(alpha = if (isAmoled) 0.85f else 0.92f),
-                badgeIconTint = scheme.onPrimaryContainer,
+                badgeContainerColor = scheme.surfaceContainerHigh,
+                badgeIconTint = scheme.onSurface,
                 onClick = onNavigateToAccess,
                 modifier = Modifier
                     .weight(1f)
@@ -699,8 +647,8 @@ private fun OverviewAccessAndExportSection(
                 icon = AppIcons.Outlined.Terminal,
                 startPolygon = BonnetMaterialShapes.Sunny,
                 endPolygon = BonnetMaterialShapes.SoftBurst,
-                badgeContainerColor = scheme.tertiaryContainer.copy(alpha = if (isAmoled) 0.85f else 0.92f),
-                badgeIconTint = scheme.onTertiaryContainer,
+                badgeContainerColor = scheme.surfaceContainerHigh,
+                badgeIconTint = scheme.onSurface,
                 onClick = onNavigateToAccess,
                 modifier = Modifier
                     .weight(1f)
@@ -711,7 +659,7 @@ private fun OverviewAccessAndExportSection(
         Spacer(modifier = Modifier.height(2.dp))
         ExpressiveSectionLabel(text = "Tools")
 
-        // 2x2 Material 3 Expressive Color-Triad Bento Grid with press shape morphing
+        // 2x2 Beszel bordered utility cards
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -724,9 +672,9 @@ private fun OverviewAccessAndExportSection(
                     stringResource(R.string.atlas_status_setup)
                 },
                 icon = AppIcons.Outlined.AutoAwesome,
-                cardContainer = if (isAmoled) scheme.surfaceContainerLow else scheme.primaryContainer.copy(alpha = 0.45f),
-                accentContainer = scheme.primaryContainer,
-                accentContent = scheme.onPrimaryContainer,
+                cardContainer = scheme.surfaceContainerLow,
+                accentContainer = scheme.surfaceContainerHigh,
+                accentContent = scheme.onSurface,
                 startPolygon = BonnetMaterialShapes.Cookie9,
                 endPolygon = BonnetMaterialShapes.SoftBurst,
                 onClick = onNavigateToAtlas,
@@ -737,9 +685,9 @@ private fun OverviewAccessAndExportSection(
                 title = "App Analyzer",
                 badgeText = "APK & Perms",
                 icon = AppIcons.Outlined.Apps,
-                cardContainer = if (isAmoled) scheme.surfaceContainerLow else scheme.secondaryContainer.copy(alpha = 0.48f),
-                accentContainer = scheme.secondaryContainer,
-                accentContent = scheme.onSecondaryContainer,
+                cardContainer = scheme.surfaceContainerLow,
+                accentContainer = scheme.surfaceContainerHigh,
+                accentContent = scheme.onSurface,
                 startPolygon = BonnetMaterialShapes.Clover4,
                 endPolygon = BonnetMaterialShapes.Cookie4,
                 onClick = onNavigateToApps,
@@ -755,9 +703,9 @@ private fun OverviewAccessAndExportSection(
                 title = "Speed Test",
                 badgeText = "Live Mbps",
                 icon = AppIcons.Outlined.Speed,
-                cardContainer = if (isAmoled) scheme.surfaceContainerLow else scheme.tertiaryContainer.copy(alpha = 0.46f),
-                accentContainer = scheme.tertiaryContainer,
-                accentContent = scheme.onTertiaryContainer,
+                cardContainer = scheme.surfaceContainerLow,
+                accentContainer = scheme.surfaceContainerHigh,
+                accentContent = scheme.onSurface,
                 startPolygon = BonnetMaterialShapes.VerySunny,
                 endPolygon = BonnetMaterialShapes.Sunny,
                 onClick = onNavigateToSpeedTest,
@@ -769,7 +717,7 @@ private fun OverviewAccessAndExportSection(
                 badgeText = if (isExportingReport) "Preparing…" else "IP Masked",
                 icon = AppIcons.Outlined.PictureAsPdf,
                 cardContainer = scheme.surfaceContainerLow,
-                accentContainer = scheme.surfaceContainerHighest,
+                accentContainer = scheme.surfaceContainerHigh,
                 accentContent = scheme.onSurface,
                 startPolygon = BonnetMaterialShapes.Pill,
                 endPolygon = BonnetMaterialShapes.Diamond,
@@ -978,36 +926,30 @@ private fun HeroTagChip(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val isAmoled = LocalIsAmoledTheme.current
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(ExpressiveCornerTokens.Chip),
-        color = if (isAmoled) {
-            scheme.surfaceContainerHigh
-        } else {
-            scheme.surfaceContainerLowest.copy(alpha = 0.78f)
-        },
-        border = if (isAmoled) {
-            BorderStroke(0.5.dp, scheme.outlineVariant.copy(alpha = 0.5f))
-        } else {
-            null
-        }
+        shape = RoundedCornerShape(8.dp),
+        color = scheme.surfaceContainer,
+        border = BorderStroke(0.75.dp, scheme.outlineVariant.copy(alpha = 0.65f))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MaterialShapeBadge(
-                polygon = badgePolygon,
-                containerColor = badgeContainer,
-                size = 30.dp
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = badgeContainer,
+                border = BorderStroke(0.5.dp, scheme.outlineVariant.copy(alpha = 0.55f)),
+                modifier = Modifier.size(28.dp)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = badgeTint,
-                    modifier = Modifier.size(16.dp)
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = badgeTint,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -1030,7 +972,6 @@ private fun HeroTagChip(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun GaugeTile(
     title: String,
@@ -1044,48 +985,27 @@ private fun GaugeTile(
     badgeColor: Color,
     badgeTint: Color,
     gaugeSize: Dp = 70.dp,
-    strokeWidth: Dp = 8.dp,
+    strokeWidth: Dp = 6.5.dp,
     onClick: () -> Unit,
     testTag: String
 ) {
-    val reducedMotion = rememberReducedMotionEnabled()
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val corner by animateDpAsState(
-        targetValue = if (isPressed) 14.dp else 22.dp,
-        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "gauge_corner_morph"
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && !reducedMotion) 0.96f else 1f,
-        animationSpec = if (reducedMotion) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "gauge_press_scale"
-    )
-    val shape = RoundedCornerShape(corner)
+    val shape = RoundedCornerShape(10.dp)
 
     Surface(
         shape = shape,
         color = tileContainer,
-        border = amoledCardBorder(0.55f),
+        border = beszelCardBorder(0.65f),
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
             .clip(shape)
             .minimumInteractiveComponentSize()
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(),
-                onClick = onClick
-            )
+            .clickable(onClick = onClick)
             .testTag(testTag)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 10.dp),
+                .padding(horizontal = 6.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -1094,7 +1014,7 @@ private fun GaugeTile(
                     centerLabel = centerLabel,
                     centerSubLabel = null,
                     accentColor = accentColor,
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.65f),
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     size = gaugeSize,
                     strokeWidth = strokeWidth
                 )
@@ -1102,18 +1022,17 @@ private fun GaugeTile(
             Spacer(modifier = Modifier.height(6.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                MorphingMaterialShapeBadge(
-                    startPolygon = badgeStart,
-                    endPolygon = badgeEnd,
-                    morphed = isPressed,
-                    containerColor = badgeColor,
-                    size = 10.dp
-                ) {}
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(badgeColor)
+                )
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
