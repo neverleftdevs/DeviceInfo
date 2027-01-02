@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/neverleftdevs/DeviceInfo/main/screenshots/file_00000000b6788208b85deb1c0e8975f4.png" width="110" alt="Bonnet App Icon" />
+<img src="https://raw.githubusercontent.com/neverleftdevs/DeviceInfo/main/docs/assets/app-icon.png" width="110" alt="Bonnet App Icon" />
 
 <h1>BONNET</h1>
 
