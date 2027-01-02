@@ -136,6 +136,8 @@ import com.example.ui.screens.MidnightLiveScreen
 import com.example.ui.screens.MidnightNetworkDetailScreen
 import com.example.ui.screens.MidnightSystemDetailScreen
 import com.example.ui.screens.MidnightSystemScreen
+import com.example.ui.screens.MidnightToolEntry
+import com.example.ui.screens.MidnightToolsSheet
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AccessScreen
 import com.example.ui.screens.AppAnalyzerScreen
@@ -923,7 +925,12 @@ fun DeviceInfoApp(
                                     }
                                 },
                                 onOpenHardware = onNavigateToHardware,
-                                onOpenBatteryStorage = onNavigateToBatteryStorage
+                                onOpenBatteryStorage = onNavigateToBatteryStorage,
+                                onOpenApps = onOpenAppsAnalyzer,
+                                onOpenSpeedTest = onOpenSpeedTest,
+                                onOpenAtlas = onOpenAtlas,
+                                onOpenAccess = onNavigateToAccess,
+                                onRefresh = onRefresh
                             )
                         }
                     }
@@ -939,7 +946,9 @@ fun DeviceInfoApp(
                                 snapshot = snapshot,
                                 telemetryHistory = telemetryHistory,
                                 onBack = onNavigateBack,
-                                onShare = onExportReportPdf
+                                onShare = onExportReportPdf,
+                                onOpenSpeedTest = onOpenSpeedTest,
+                                onCopy = onCopy
                             )
                         }
                     }
@@ -986,6 +995,8 @@ fun DeviceInfoApp(
                                         launchSingleTop = true
                                     }
                                 },
+                                onOpenAccess = onNavigateToAccess,
+                                onOpenApps = onOpenAppsAnalyzer,
                                 onCopy = onCopy
                             )
                         }
@@ -1510,25 +1521,31 @@ fun DeviceInfoApp(
         )
     }
         if (showToolsSheet) {
-            val paletteEntries = remember(themeMode) {
+            val toolEntries = remember(themeMode) {
                 listOf(
-                    CommandPaletteEntry("Network Activity", "Live download & upload sparklines", "Screens", AppIcons.Lucide.Network) {
+                    MidnightToolEntry("palette_item_network_activity", "Network Activity", "Live download & upload sparklines", AppIcons.Lucide.Network) {
                         navController.navigate(DeviceInfoRoutes.NETWORK_DETAIL) { launchSingleTop = true }
                     },
-                    CommandPaletteEntry("Battery & Storage", "Battery telemetry & storage volumes", "Screens", AppIcons.Lucide.HardDrive, onNavigateToBatteryStorage),
-                    CommandPaletteEntry("System Access", "Root, Shizuku & ADB status", "Screens", AppIcons.Lucide.Shield, onNavigateToAccess),
-                    CommandPaletteEntry("App Analyzer", "Installed apps, permissions & APK certificates", "Tools", AppIcons.Lucide.Package, onOpenAppsAnalyzer),
-                    CommandPaletteEntry("Speed Test", "Live download, upload & ping benchmark", "Tools", AppIcons.Lucide.Gauge, onOpenSpeedTest),
-                    CommandPaletteEntry("Atlas AI", "AI diagnostics assistant", "Tools", AppIcons.Lucide.Sparkles, onOpenAtlas),
-                    CommandPaletteEntry("Export PDF Report", "Generate full hardware & system PDF", "Actions", AppIcons.Lucide.FileText, onExportReportPdf),
-                    CommandPaletteEntry("Refresh Telemetry", "Re-read sensors & system state", "Actions", AppIcons.Lucide.RefreshCw, onRefresh),
-                    CommandPaletteEntry("Settings", "Theme, copy mode, notifications & updates", "System", AppIcons.Lucide.Settings, onOpenSettings),
-                    CommandPaletteEntry("Updates", "Check GitHub releases & changelog", "System", AppIcons.Lucide.Download) { navController.navigate(DeviceInfoRoutes.UPDATES) },
-                    CommandPaletteEntry("About Bonnet", "Version, credits & links", "System", AppIcons.Lucide.Info) { navController.navigate(DeviceInfoRoutes.ABOUT) }
+                    MidnightToolEntry("palette_item_battery_&_storage", "Battery & Storage", "Battery telemetry & storage volumes", AppIcons.Lucide.HardDrive, onNavigateToBatteryStorage),
+                    MidnightToolEntry("palette_item_system_access", "System Access", "Root, Shizuku & ADB status", AppIcons.Lucide.Shield, onNavigateToAccess),
+                    MidnightToolEntry("palette_item_app_analyzer", "App Analyzer", "Installed apps, permissions & APK certificates", AppIcons.Lucide.Package, onOpenAppsAnalyzer),
+                    MidnightToolEntry("palette_item_speed_test", "Speed Test", "Live download, upload & ping benchmark", AppIcons.Lucide.Gauge, onOpenSpeedTest),
+                    MidnightToolEntry("palette_item_atlas_ai", "Atlas AI", "AI diagnostics assistant", AppIcons.Lucide.Sparkles, onOpenAtlas),
+                    MidnightToolEntry("palette_item_export_pdf", "Export PDF Report", "Generate full hardware & system PDF", AppIcons.Lucide.FileText, onExportReportPdf),
+                    MidnightToolEntry("palette_item_refresh", "Refresh Telemetry", "Re-read sensors & system state", AppIcons.Lucide.RefreshCw, onRefresh),
+                    MidnightToolEntry("palette_item_settings", "Settings", "Theme, copy mode, notifications & updates", AppIcons.Lucide.Settings, onOpenSettings),
+                    MidnightToolEntry("palette_item_updates", "Updates", "Check GitHub releases & changelog", AppIcons.Lucide.Download) {
+                        navController.navigate(DeviceInfoRoutes.UPDATES)
+                    },
+                    MidnightToolEntry("palette_item_about", "About Bonnet", "Version, credits & links", AppIcons.Lucide.Info) {
+                        navController.navigate(DeviceInfoRoutes.ABOUT)
+                    }
                 )
             }
-            BeszelCommandPalette(
-                entries = paletteEntries,
+            MidnightToolsSheet(
+                themeMode = themeMode,
+                entries = toolEntries,
+                onSelectTheme = { settingsViewModel.setThemeMode(it) },
                 onDismiss = { showToolsSheet = false }
             )
         }

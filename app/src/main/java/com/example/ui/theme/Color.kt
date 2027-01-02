@@ -221,6 +221,111 @@ val InverseSurfaceAmoled = Color(0xFFF4F5F6)
 val InverseOnSurfaceAmoled = Color(0xFF161719)
 val InversePrimaryAmoled = Color(0xFF18181B)
 
+@Immutable
+data class MidnightPalette(
+    val canvas: Color,
+    val card: Color,
+    val cardElevated: Color,
+    val cardBorder: Color,
+    val navBar: Color,
+    val navBorder: Color,
+    val navPillActive: Color,
+    val navPillOnActive: Color,
+    val navIconIdle: Color,
+    val ink: Color,
+    val inkMuted: Color,
+    val divider: Color,
+    val heroStart: Color,
+    val heroMid: Color,
+    val heroEnd: Color,
+    val lavender: Color,
+    val blue: Color,
+    val pink: Color,
+    val green: Color,
+    val amber: Color,
+    val chassis: Color,
+    val chassisLight: Color,
+    val isDark: Boolean
+)
+
+val LightMidnightPalette = MidnightPalette(
+    canvas = Color(0xFFF4F5FC),
+    card = Color(0xFFFFFFFF),
+    cardElevated = Color(0xFFECEEFE),
+    cardBorder = Color(0xFFE0E2F2),
+    navBar = Color(0xFFFFFFFF),
+    navBorder = Color(0xFFDDE0F0),
+    navPillActive = Color(0xFF4B56F0),
+    navPillOnActive = Color(0xFFFFFFFF),
+    navIconIdle = Color(0xFF5B5E82),
+    ink = Color(0xFF10112A),
+    inkMuted = Color(0xFF5B5E82),
+    divider = Color(0x1410112A),
+    heroStart = Color(0xFF5965FF),
+    heroMid = Color(0xFF424CE0),
+    heroEnd = Color(0xFF3438B0),
+    lavender = Color(0xFF4B56F0),
+    blue = Color(0xFF2563EB),
+    pink = Color(0xFFDB447A),
+    green = Color(0xFF16A34A),
+    amber = Color(0xFFD97706),
+    chassis = Color(0xFFDCE0F5),
+    chassisLight = Color(0xFFC5CBE8),
+    isDark = false
+)
+
+val DarkMidnightPalette = MidnightPalette(
+    canvas = Color(0xFF0D0B21),
+    card = Color(0xFF19183A),
+    cardElevated = Color(0xFF22214B),
+    cardBorder = Color(0x14FFFFFF),
+    navBar = Color(0xFF1E1D46),
+    navBorder = Color(0x18FFFFFF),
+    navPillActive = Color(0xFF939BFF),
+    navPillOnActive = Color(0xFF0E0C24),
+    navIconIdle = Color(0xFFC8CAE8),
+    ink = Color(0xFFFFFFFF),
+    inkMuted = Color(0xFFA3A5C9),
+    divider = Color(0x12FFFFFF),
+    heroStart = Color(0xFF5965FF),
+    heroMid = Color(0xFF424CE0),
+    heroEnd = Color(0xFF3438B0),
+    lavender = Color(0xFF939BFF),
+    blue = Color(0xFF60A5FA),
+    pink = Color(0xFFF4729B),
+    green = Color(0xFF4ADE80),
+    amber = Color(0xFFFBBF24),
+    chassis = Color(0xFF2B2A5A),
+    chassisLight = Color(0xFF3E3D72),
+    isDark = true
+)
+
+val AmoledMidnightPalette = MidnightPalette(
+    canvas = Color(0xFF000000),
+    card = Color(0xFF0F0F18),
+    cardElevated = Color(0xFF181826),
+    cardBorder = Color(0xFF25272B),
+    navBar = Color(0xFF141420),
+    navBorder = Color(0xFF2B2D36),
+    navPillActive = Color(0xFF939BFF),
+    navPillOnActive = Color(0xFF000000),
+    navIconIdle = Color(0xFFC8CAE8),
+    ink = Color(0xFFFFFFFF),
+    inkMuted = Color(0xFFB0B3C6),
+    divider = Color(0x1AFFFFFF),
+    heroStart = Color(0xFF4B56F0),
+    heroMid = Color(0xFF3942B8),
+    heroEnd = Color(0xFF252882),
+    lavender = Color(0xFF939BFF),
+    blue = Color(0xFF60A5FA),
+    pink = Color(0xFFF4729B),
+    green = Color(0xFF47C772),
+    amber = Color(0xFFFBBF24),
+    chassis = Color(0xFF1C1C2E),
+    chassisLight = Color(0xFF2A2A42),
+    isDark = true
+)
+
 val AmoledStatusColors = DiagnosticStatusColors(
     positive = Color(0xFF47C772),
     positiveContainer = Color(0xFF0E2418),
