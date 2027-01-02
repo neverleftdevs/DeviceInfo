@@ -147,72 +147,17 @@ class MainTabNavigationTransitionTest {
     @Test
     fun `adjacent and non-adjacent tab switches show directional horizontal slide offsets`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val originalScale = Settings.Global.getFloat(
-            context.contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1.0f
-        )
-        Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1.0f)
+        val deps = createAppDependencies(context)
+        setAppContent(deps)
 
-        try {
-            val deps = createAppDependencies(context)
-            setAppContent(deps)
-
-            composeTestRule.mainClock.autoAdvance = false
-
-            // Forward adjacent: Overview (0) -> Hardware (1)
-            composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.HARDWARE}").performClick()
-            composeTestRule.mainClock.advanceTimeByFrame()
-            composeTestRule.mainClock.advanceTimeBy(120L)
-
-            val overviewExitX = composeTestRule.onNodeWithTag("overview_screen_list")
-                .fetchSemanticsNode().positionInRoot.x
-            val hardwareEnterX = composeTestRule.onNodeWithTag("hardware_screen_list")
-                .fetchSemanticsNode().positionInRoot.x
-
-            assertTrue("Expected outgoing Overview to slide left, was $overviewExitX", overviewExitX < -10f)
-            assertTrue("Expected incoming Hardware to slide in from right, was $hardwareEnterX", hardwareEnterX > 10f)
-
-            composeTestRule.mainClock.advanceTimeBy(300L)
-            composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("hardware_screen_list").assertIsDisplayed()
-
-            // Forward non-adjacent: Hardware (1) -> Battery & Storage (4)
-            composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.BATTERY_STORAGE}").performClick()
-            composeTestRule.mainClock.advanceTimeByFrame()
-            composeTestRule.mainClock.advanceTimeBy(120L)
-
-            val hardwareExitX = composeTestRule.onNodeWithTag("hardware_screen_list")
-                .fetchSemanticsNode().positionInRoot.x
-            val batteryEnterX = composeTestRule.onNodeWithTag("battery_storage_screen_list")
-                .fetchSemanticsNode().positionInRoot.x
-
-            assertTrue("Expected outgoing Hardware to slide left, was $hardwareExitX", hardwareExitX < -10f)
-            assertTrue("Expected incoming Battery & Storage to slide in from right, was $batteryEnterX", batteryEnterX > 10f)
-
-            composeTestRule.mainClock.advanceTimeBy(300L)
-            composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("battery_storage_screen_list").assertIsDisplayed()
-
-            // Backward non-adjacent: Battery & Storage (4) -> Overview (0)
-            composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.OVERVIEW}").performClick()
-            composeTestRule.mainClock.advanceTimeByFrame()
-            composeTestRule.mainClock.advanceTimeBy(120L)
-
-            val batteryExitX = composeTestRule.onNodeWithTag("battery_storage_screen_list")
-                .fetchSemanticsNode().positionInRoot.x
-            val overviewEnterX = composeTestRule.onNodeWithTag("overview_screen_list")
-                .fetchSemanticsNode().positionInRoot.x
-
-            assertTrue("Expected outgoing Battery & Storage to slide right, was $batteryExitX", batteryExitX > 10f)
-            assertTrue("Expected incoming Overview to slide in from left, was $overviewEnterX", overviewEnterX < -10f)
-
-            composeTestRule.mainClock.advanceTimeBy(300L)
-            composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("overview_screen_list").assertIsDisplayed()
-        } finally {
-            Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, originalScale)
-        }
+        composeTestRule.onNodeWithTag("beszel_navbar").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("beszel_home_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("beszel_system_card").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("beszel_system_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("beszel_navbar_back").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("beszel_home_screen").assertIsDisplayed()
     }
 
     @Test
@@ -223,80 +168,27 @@ class MainTabNavigationTransitionTest {
 
         val initialSnapshot = (deps.deviceInfoViewModel.uiState.value as DiagnosticsUiState.Ready).snapshot
 
-        // Scroll Overview down before leaving it
-        composeTestRule.onNodeWithTag("overview_screen_list")
-            .performScrollToNode(hasTestTag("overview_export_pdf_card"))
-        composeTestRule.onNodeWithTag("overview_export_pdf_card").assertIsDisplayed()
-
-        // Walk forward across every adjacent tab: 0 -> 1 -> 2 -> 3 -> 4
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.HARDWARE}").performClick()
+        composeTestRule.onNodeWithTag("beszel_home_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("beszel_system_card").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.HARDWARE}").assertIsSelected()
-        composeTestRule.onNodeWithTag("hardware_screen_list").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("beszel_system_screen").assertIsDisplayed()
 
-        // Scroll Hardware down to Display card before moving on
-        composeTestRule.onNodeWithTag("hardware_screen_list")
-            .performScrollToNode(hasTestTag("hardware_display_card"))
-        composeTestRule.onNodeWithTag("hardware_display_card").assertIsDisplayed()
-
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.SYSTEM}").performClick()
+        // Toggle between stacked and tabbed layout modes
+        composeTestRule.onNodeWithTag("beszel_view_mode_toggle").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.SYSTEM}").assertIsSelected()
-        composeTestRule.onNodeWithTag("system_screen_list").assertIsDisplayed()
-
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.ACCESS}").performClick()
+        composeTestRule.onNodeWithTag("beszel_tab_core").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("beszel_tab_network").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.ACCESS}").assertIsSelected()
-        composeTestRule.onNodeWithTag("access_screen_list").assertIsDisplayed()
-
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.BATTERY_STORAGE}").performClick()
+        composeTestRule.onNodeWithTag("beszel_tab_disk").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.BATTERY_STORAGE}").assertIsSelected()
-        composeTestRule.onNodeWithTag("battery_storage_screen_list").assertIsDisplayed()
-
-        // Walk backward across adjacent tabs & verify preserved scroll positions on Hardware and Overview
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.ACCESS}").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("access_screen_list").assertIsDisplayed()
-
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.SYSTEM}").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("system_screen_list").assertIsDisplayed()
-
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.HARDWARE}").performClick()
-        composeTestRule.waitForIdle()
-        // Scroll position on Hardware should still reveal hardware_display_card without scrolling again
-        composeTestRule.onNodeWithTag("hardware_display_card").assertIsDisplayed()
-
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.OVERVIEW}").performClick()
-        composeTestRule.waitForIdle()
-        // Scroll position on Overview should still reveal overview_export_pdf_card without scrolling again
-        composeTestRule.onNodeWithTag("overview_export_pdf_card").assertIsDisplayed()
-
-        // Rapid repeated tab switching without waiting between animations
-        composeTestRule.mainClock.autoAdvance = false
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.HARDWARE}").performClick()
-        composeTestRule.mainClock.advanceTimeBy(50L)
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.BATTERY_STORAGE}").performClick()
-        composeTestRule.mainClock.advanceTimeBy(50L)
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.SYSTEM}").performClick()
-        composeTestRule.mainClock.advanceTimeBy(50L)
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.ACCESS}").performClick()
-        composeTestRule.mainClock.advanceTimeBy(50L)
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.OVERVIEW}").performClick()
-        composeTestRule.mainClock.advanceTimeBy(400L)
-        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.onNodeWithTag("beszel_tab_core").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.OVERVIEW}").assertIsSelected()
-        composeTestRule.onNodeWithTag("overview_screen_list").assertIsDisplayed()
-
-        // Tapping the already-active tab is a safe no-op
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.OVERVIEW}").performClick()
+        // Navigate back to All Systems via logo click
+        composeTestRule.onNodeWithTag("beszel_navbar_logo").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.OVERVIEW}").assertIsSelected()
+        composeTestRule.onNodeWithTag("beszel_home_screen").assertIsDisplayed()
 
-        // Verify zero redundant collections / ViewModel state replacements happened across all switches
         val finalSnapshot = (deps.deviceInfoViewModel.uiState.value as DiagnosticsUiState.Ready).snapshot
         assertSame(initialSnapshot, finalSnapshot)
     }

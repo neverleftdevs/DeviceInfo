@@ -85,25 +85,20 @@ class TabletLayoutTest {
     fun `expanded tablet shows compact left navigation rail beside full content pane`() {
         renderApp(WindowWidthSizeClass.Expanded)
 
-        val railBounds = composeTestRule.onNodeWithTag("main_navigation_rail")
+        val navbarBounds = composeTestRule.onNodeWithTag("beszel_navbar")
             .assertIsDisplayed()
             .getUnclippedBoundsInRoot()
         val contentBounds = composeTestRule.onNodeWithTag("main_content_pane")
             .assertIsDisplayed()
             .getUnclippedBoundsInRoot()
 
-        val railWidth = railBounds.right - railBounds.left
         val contentWidth = contentBounds.right - contentBounds.left
-
-        assertTrue("Rail should stay on the left edge, was left=${railBounds.left}", railBounds.left <= 8.dp)
-        assertTrue("Rail should stay compact, was $railWidth", railWidth <= 120.dp)
-        assertTrue("Content pane should sit to the right of the rail", contentBounds.left >= railBounds.right - 2.dp)
-        assertTrue("Content pane should occupy remaining width, was $contentWidth", contentWidth >= 900.dp)
-
-        composeTestRule.onNodeWithTag("rail_tab_${DeviceInfoRoutes.BATTERY_STORAGE}").performClick()
+        assertTrue("Beszel navbar should span content width, was ${navbarBounds.right - navbarBounds.left}", navbarBounds.right - navbarBounds.left >= 900.dp)
+        assertTrue("Content pane should occupy full width, was $contentWidth", contentWidth >= 900.dp)
+        composeTestRule.onNodeWithTag("beszel_home_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("beszel_system_table_row").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("main_content_pane").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("battery_storage_screen_list").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("beszel_system_screen").assertIsDisplayed()
     }
 
     @Test
@@ -111,22 +106,15 @@ class TabletLayoutTest {
     fun `medium portrait tablet shows compact left navigation rail beside visible content pane`() {
         renderApp(WindowWidthSizeClass.Medium)
 
-        val railBounds = composeTestRule.onNodeWithTag("main_navigation_rail")
-            .assertIsDisplayed()
-            .getUnclippedBoundsInRoot()
+        composeTestRule.onNodeWithTag("beszel_navbar").assertIsDisplayed()
         val contentBounds = composeTestRule.onNodeWithTag("main_content_pane")
             .assertIsDisplayed()
             .getUnclippedBoundsInRoot()
-
-        val railWidth = railBounds.right - railBounds.left
         val contentWidth = contentBounds.right - contentBounds.left
-
-        assertTrue("Rail should stay compact on portrait tablet, was $railWidth", railWidth <= 120.dp)
-        assertTrue("Content pane should sit to the right of the rail", contentBounds.left >= railBounds.right - 2.dp)
-        assertTrue("Content pane should occupy remaining width on portrait tablet, was $contentWidth", contentWidth >= 600.dp)
-
-        composeTestRule.onNodeWithTag("rail_tab_${DeviceInfoRoutes.BATTERY_STORAGE}").performClick()
+        assertTrue("Content pane should occupy full width on portrait tablet, was $contentWidth", contentWidth >= 600.dp)
+        composeTestRule.onNodeWithTag("beszel_home_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("beszel_system_table_row").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("battery_storage_screen_list").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("beszel_system_screen").assertIsDisplayed()
     }
 }

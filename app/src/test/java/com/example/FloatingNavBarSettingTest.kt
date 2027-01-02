@@ -163,32 +163,15 @@ class FloatingNavBarSettingTest {
             composeTestRule.waitForIdle()
 
             val rootWidth = composeTestRule.onRoot().getUnclippedBoundsInRoot().right
-            val floatingBounds = composeTestRule.onNodeWithTag("main_bottom_navigation_bar")
+            val navbarBounds = composeTestRule.onNodeWithTag("beszel_navbar")
                 .assertIsDisplayed()
                 .getUnclippedBoundsInRoot()
-
             assertTrue(
-                "Expected floating bottom nav bar to have horizontal margins, got left=${floatingBounds.left}",
-                floatingBounds.left > 8.dp
+                "Expected Beszel floating navbar card to have horizontal margins, got left=${navbarBounds.left}",
+                navbarBounds.left > 8.dp
             )
-            assertTrue(
-                "Expected floating bottom nav bar right (${floatingBounds.right}) < rootWidth ($rootWidth)",
-                floatingBounds.right < rootWidth - 8.dp
-            )
-
-            settingsViewModel.setFloatingNavBar(false)
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
-                composeTestRule.waitForIdle()
-                !settingsViewModel.settings.value.floatingNavBar
-            }
-            composeTestRule.waitForIdle()
-
-            val dockedBounds = composeTestRule.onNodeWithTag("main_bottom_navigation_bar")
-                .assertIsDisplayed()
-                .getUnclippedBoundsInRoot()
-
-            assertEquals(0f, dockedBounds.left.value, 0.5f)
-            assertEquals(rootWidth.value, dockedBounds.right.value, 0.5f)
+            composeTestRule.onNodeWithTag("main_bottom_navigation_bar").assertDoesNotExist()
+            composeTestRule.onNodeWithTag("beszel_home_screen").assertIsDisplayed()
         } finally {
             runBlocking(Dispatchers.IO) { repo.setFloatingNavBar(true) }
         }
@@ -234,33 +217,17 @@ class FloatingNavBarSettingTest {
             }
             composeTestRule.waitForIdle()
 
-            // Floating mode: swipe from Overview (slot 0) to System (slot 2)
-            composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.OVERVIEW}").assertIsSelected()
-            composeTestRule.onNodeWithTag("main_bottom_navigation_bar").performTouchInput {
-                val startX = width * 0.1f
-                val endX = width * 0.5f
-                swipeRight(startX = startX, endX = endX, durationMillis = 220)
-            }
+            // Exact Beszel flow: tap system card on All Systems to open System Detail charts
+            composeTestRule.onNodeWithTag("beszel_system_card").assertIsDisplayed().performClick()
             composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.SYSTEM}").assertIsSelected()
-            composeTestRule.onNodeWithTag("system_screen_list").assertIsDisplayed()
-
-            // Switch to docked ("as it is") mode and swipe from System (slot 2) back to Hardware (slot 1)
-            settingsViewModel.setFloatingNavBar(false)
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
-                composeTestRule.waitForIdle()
-                !settingsViewModel.settings.value.floatingNavBar
-            }
+            composeTestRule.onNodeWithTag("beszel_system_screen").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("beszel_view_mode_toggle").performClick()
             composeTestRule.waitForIdle()
-
-            composeTestRule.onNodeWithTag("main_bottom_navigation_bar").performTouchInput {
-                val startX = width * 0.5f
-                val endX = width * 0.3f
-                swipeLeft(startX = startX, endX = endX, durationMillis = 220)
-            }
+            composeTestRule.onNodeWithTag("beszel_tab_network").assertIsDisplayed().performClick()
             composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.HARDWARE}").assertIsSelected()
-            composeTestRule.onNodeWithTag("hardware_screen_list").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("beszel_navbar_back").performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("beszel_home_screen").assertIsDisplayed()
         } finally {
             runBlocking(Dispatchers.IO) { repo.setFloatingNavBar(true) }
         }

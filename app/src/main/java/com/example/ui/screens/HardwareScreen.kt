@@ -66,8 +66,8 @@ import com.example.model.RamInfo
 import com.example.model.SpecRow
 import com.example.model.StatusTone
 import com.example.ui.components.BeszelAreaChart
+import com.example.ui.components.BeszelMeterBar
 import com.example.ui.components.BonnetMaterialShapes
-import com.example.ui.components.CircularMetricGauge
 import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.DraggableHorizontalItemBox
 import com.example.ui.components.DraggableVerticalCardSlot
@@ -669,26 +669,15 @@ private fun RamSectionCard(
             }
         )
         Spacer(modifier = Modifier.height(14.dp))
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = scheme.surfaceContainer,
-                border = beszelCardBorder(0.65f)
-            ) {
-                Box(modifier = Modifier.padding(14.dp), contentAlignment = Alignment.Center) {
-                    CircularMetricGauge(
-                        progress = ram.usagePercent / 100f,
-                        centerLabel = "${ram.usagePercent}%",
-                        centerSubLabel = "In Use",
-                        accentColor = beszelMeterColor(ram.usagePercent / 100f),
-                        size = 84.dp
-                    )
-                }
-            }
+            BeszelMeterBar(
+                percent = ram.usagePercent.toFloat(),
+                labelText = "${ram.usagePercent}%",
+                barHeight = 14.dp
+            )
             val rows = remember(ram) {
                 listOf(
                     SpecRow("Total RAM", FormatUtils.formatBytesBinary(ram.totalBytes), isMonospace = true),
@@ -700,7 +689,7 @@ private fun RamSectionCard(
             ExpressiveSpecGroup(
                 rows = rows,
                 onCopy = onCopy,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }
