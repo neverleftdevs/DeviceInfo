@@ -293,7 +293,6 @@ fun DeviceInfoApp(
     val themeMode by remember(settingsViewModel) {
         settingsViewModel.settings.map { it.themeMode }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
-    val telemetryHistory by deviceInfoViewModel.telemetryHistory.collectAsStateWithLifecycle()
     val hasUpdateBadge by updateViewModel.hasUpdateBadge.collectAsStateWithLifecycle()
     val updateUiState by updateViewModel.uiState.collectAsStateWithLifecycle()
     val hasLoadedSettings by settingsViewModel.hasLoadedSettings.collectAsStateWithLifecycle()
@@ -906,6 +905,7 @@ fun DeviceInfoApp(
                 ) {
                     composable(DeviceInfoRoutes.OVERVIEW) {
                         val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
+                        val telemetryHistory by deviceInfoViewModel.telemetryHistory.collectAsStateWithLifecycle()
                         DiagnosticsStateHost(
                             state = diagnosticsState,
                             onRetry = onRetryDiagnostics
@@ -928,6 +928,7 @@ fun DeviceInfoApp(
 
                     composable(DeviceInfoRoutes.SYSTEM_DETAIL) {
                         val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
+                        val telemetryHistory by deviceInfoViewModel.telemetryHistory.collectAsStateWithLifecycle()
                         DiagnosticsStateHost(
                             state = diagnosticsState,
                             onRetry = onRetryDiagnostics
