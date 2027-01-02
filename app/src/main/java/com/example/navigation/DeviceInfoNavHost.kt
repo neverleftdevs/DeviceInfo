@@ -128,6 +128,7 @@ import com.example.ui.components.ProvideEditModeWobble
 import com.example.ui.components.ProvideVerticalReorderState
 import com.example.ui.components.SummaryCardShareDialog
 import com.example.ui.components.SwipeableBottomNavBar
+import com.example.ui.components.UpdateAvailableWhatsNewDialog
 import com.example.ui.components.UpiSupportDialog
 import com.example.ui.components.WhatsNewChangelogDialog
 import com.example.ui.components.verticalReorderContainer
@@ -341,6 +342,7 @@ fun DeviceInfoApp(
     var releaseFlowStage by rememberSaveable { mutableStateOf(ReleaseFlowStage.NONE) }
     var releaseFlowPreviousVersion by rememberSaveable { mutableStateOf<String?>(null) }
     var hasEvaluatedReleasePopup by rememberSaveable { mutableStateOf(false) }
+    var dismissedUpdatePopupTag by rememberSaveable { mutableStateOf<String?>(null) }
     var showManualChangelogDialog by rememberSaveable { mutableStateOf(false) }
     var showManualSupportDialog by rememberSaveable { mutableStateOf(false) }
     var showPdfExportOptionsDialog by rememberSaveable { mutableStateOf(false) }
@@ -666,6 +668,44 @@ fun DeviceInfoApp(
                 notificationsEnabled = true
             )
         }
+    }
+
+    // Silently check GitHub Releases when entering the app so a What's New popup can surface any available update.
+    LaunchedEffect(
+        enableAutoReleasePopup,
+        hasLoadedSettings,
+        updateChannel,
+        autoInstallWithShizuku,
+        shizukuConnected
+    ) {
+        if (enableAutoReleasePopup && hasLoadedSettings) {
+            updateViewModel.checkForUpdatePopupOnLaunch(
+                channel = updateChannel,
+                autoInstallWithShizuku = autoInstallWithShizuku,
+                shizukuConnected = shizukuConnected
+            )
+        }
+    }
+
+    DisposableEffect(
+        lifecycleOwner,
+        enableAutoReleasePopup,
+        hasLoadedSettings,
+        updateChannel,
+        autoInstallWithShizuku,
+        shizukuConnected
+    ) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START && enableAutoReleasePopup && hasLoadedSettings) {
+                updateViewModel.checkForUpdatePopupOnForeground(
+                    channel = updateChannel,
+                    autoInstallWithShizuku = autoInstallWithShizuku,
+                    shizukuConnected = shizukuConnected
+                )
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // Emit an Android notification whenever an update matching the selected channel is found.
@@ -1663,6 +1703,36 @@ fun DeviceInfoApp(
                 }
             },
             onFeedback = onLinkOpenFailed
+        )
+    }
+
+    val availableUpdateForPopup = updateUiState as? UpdateUiState.UpdateAvailable
+    if (
+        availableUpdateForPopup != null &&
+        enableAutoReleasePopup &&
+        hasLoadedSettings &&
+        releaseFlowStage == ReleaseFlowStage.NONE &&
+        !showManualChangelogDialog &&
+        !showManualSupportDialog &&
+        !showPdfExportOptionsDialog &&
+        !showSummaryCardDialog &&
+        currentRoute != DeviceInfoRoutes.UPDATES &&
+        currentRoute != DeviceInfoRoutes.WELCOME &&
+        availableUpdateForPopup.release.tagName != dismissedUpdatePopupTag
+    ) {
+        UpdateAvailableWhatsNewDialog(
+            currentVersionName = currentVersionName,
+            release = availableUpdateForPopup.release,
+            onUpdateNow = {
+                dismissedUpdatePopupTag = availableUpdateForPopup.release.tagName
+                navController.navigate(DeviceInfoRoutes.UPDATES) {
+                    launchSingleTop = true
+                }
+            },
+            onDismiss = {
+                dismissedUpdatePopupTag = availableUpdateForPopup.release.tagName
+            },
+            onLinkOpenFailed = onLinkOpenFailed
         )
     }
 

@@ -93,6 +93,13 @@
     <string name="notification_update_title_prerelease">Bonnet v%1$s pre-release is available</string>
     <string name="notification_update_body_stable">Update Bonnet now to enjoy the latest features and improvements seamlessly.</string>
     <string name="notification_update_body_prerelease">A new pre-release is out. Update Bonnet to enjoy the latest improvements seamlessly.</string>
+    <string name="update_popup_title_stable">Update Released</string>
+    <string name="update_popup_title_prerelease">Pre-release Available</string>
+    <string name="update_popup_prerelease_badge">Pre-release</string>
+    <string name="update_popup_whats_new_label">What\'s new in this release</string>
+    <string name="update_popup_notes_empty">Bug fixes, performance tuning, and under-the-hood improvements.</string>
+    <string name="update_popup_later">Later</string>
+    <string name="update_popup_update_now">Update Now</string>
 
     <!-- PDF Report Export -->
     <string name="export_report_title">Export Device Report (PDF)</string>

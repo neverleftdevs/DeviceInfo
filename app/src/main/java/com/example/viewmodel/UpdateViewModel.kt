@@ -36,6 +36,8 @@ class UpdateViewModel(
 
     private var hasCheckedOnStartup = false
     private var hasCheckedNotificationOnStartup = false
+    private var hasCheckedPopupOnLaunch = false
+    private var lastPopupCheckTimeMillis = 0L
     private var hasAutoInstalledTag: String? = null
     private var checkJob: Job? = null
     private var downloadJob: Job? = null
@@ -51,6 +53,8 @@ class UpdateViewModel(
         if (!autoCheckEnabled || hasCheckedOnStartup) return
         hasCheckedOnStartup = true
         hasCheckedNotificationOnStartup = true
+        hasCheckedPopupOnLaunch = true
+        lastPopupCheckTimeMillis = System.currentTimeMillis()
         checkForUpdates(
             silent = true,
             autoInstallWithShizuku = autoInstallWithShizuku,
@@ -65,8 +69,43 @@ class UpdateViewModel(
     ) {
         if (!notificationsEnabled || hasCheckedNotificationOnStartup || hasCheckedOnStartup) return
         hasCheckedNotificationOnStartup = true
+        hasCheckedPopupOnLaunch = true
+        lastPopupCheckTimeMillis = System.currentTimeMillis()
         checkForUpdates(
             silent = true,
+            channel = channel
+        )
+    }
+
+    fun checkForUpdatePopupOnLaunch(
+        channel: UpdateChannel = UpdateChannel.STABLE,
+        autoInstallWithShizuku: Boolean = false,
+        shizukuConnected: Boolean = false
+    ) {
+        if (hasCheckedPopupOnLaunch || hasCheckedOnStartup || hasCheckedNotificationOnStartup) return
+        hasCheckedPopupOnLaunch = true
+        lastPopupCheckTimeMillis = System.currentTimeMillis()
+        checkForUpdates(
+            silent = true,
+            autoInstallWithShizuku = autoInstallWithShizuku,
+            shizukuConnected = shizukuConnected,
+            channel = channel
+        )
+    }
+
+    fun checkForUpdatePopupOnForeground(
+        channel: UpdateChannel = UpdateChannel.STABLE,
+        autoInstallWithShizuku: Boolean = false,
+        shizukuConnected: Boolean = false
+    ) {
+        if (!hasCheckedPopupOnLaunch) return
+        val now = System.currentTimeMillis()
+        if ((now - lastPopupCheckTimeMillis) < POPUP_CHECK_COOLDOWN_MS) return
+        lastPopupCheckTimeMillis = now
+        checkForUpdates(
+            silent = true,
+            autoInstallWithShizuku = autoInstallWithShizuku,
+            shizukuConnected = shizukuConnected,
             channel = channel
         )
     }
@@ -318,6 +357,8 @@ class UpdateViewModel(
     }
 
     companion object {
+        private const val POPUP_CHECK_COOLDOWN_MS = 5 * 60 * 1000L
+
         fun factory(
             repository: UpdateRepository,
             shizukuBridge: ShizukuPrivilegeBridge? = null

@@ -75,6 +75,7 @@ import com.example.R
 import com.example.data.repository.UpdateRepository
 import com.example.model.ChangelogEntry
 import com.example.model.ChangelogUiState
+import com.example.model.ReleaseInfo
 import com.example.model.StatusTone
 import com.example.ui.theme.MonoCaptionStyle
 import com.example.ui.theme.MonoValueStyle
@@ -315,6 +316,220 @@ fun WhatsNewChangelogDialog(
                             )
                         }
                     }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun UpdateAvailableWhatsNewDialog(
+    currentVersionName: String,
+    release: ReleaseInfo,
+    onUpdateNow: () -> Unit,
+    onDismiss: () -> Unit,
+    onLinkOpenFailed: (String) -> Unit = {}
+) {
+    val context = LocalContext.current
+    val reducedMotion = rememberReducedMotionEnabled()
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+
+    val cleanCurrent = currentVersionName.removePrefix("v").removePrefix("V")
+    val cleanNext = release.versionName.ifBlank { release.tagName }.removePrefix("v").removePrefix("V")
+    val versionBadge = if (cleanCurrent.isNotBlank() && cleanNext.isNotBlank() && cleanCurrent != cleanNext) {
+        "v$cleanCurrent → v$cleanNext"
+    } else {
+        "v${cleanNext.ifBlank { cleanCurrent }}"
+    }
+    val dialogTitle = if (release.isPrerelease) {
+        stringResource(R.string.update_popup_title_prerelease)
+    } else {
+        stringResource(R.string.update_popup_title_stable)
+    }
+    val fallbackNotes = stringResource(R.string.update_popup_notes_empty)
+    val releaseEntry = remember(release, fallbackNotes) {
+        ChangelogEntry(
+            versionName = release.versionName.ifBlank { release.tagName },
+            tagName = release.tagName,
+            releaseName = release.releaseName.ifBlank { release.tagName },
+            publishedAt = release.publishedAt,
+            body = release.body.ifBlank { fallbackNotes },
+            htmlUrl = release.htmlUrl
+        )
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        AnimatedVisibility(
+            visible = visible || reducedMotion,
+            enter = if (reducedMotion) {
+                fadeIn(tween(80))
+            } else {
+                fadeIn(tween(220)) + scaleIn(
+                    initialScale = 0.9f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                )
+            }
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 24.dp)
+                    .testTag("update_available_whats_new_dialog"),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                tonalElevation = 0.dp,
+                border = beszelCardBorder(0.9f)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        HeroDotMatrixBackdrop(
+                            dotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                            modifier = Modifier.matchParentSize()
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            MaterialShapeBadge(
+                                polygon = BonnetMaterialShapes.Cookie9,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                size = 56.dp,
+                                rotationDegrees = 18f
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Outlined.SystemUpdate,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = dialogTitle,
+                                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                @OptIn(ExperimentalLayoutApi::class)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    StatusPill(text = versionBadge, tone = StatusTone.INFO)
+                                    if (release.isPrerelease) {
+                                        StatusPill(
+                                            text = stringResource(R.string.update_popup_prerelease_badge),
+                                            tone = StatusTone.WARNING
+                                        )
+                                    }
+                                    val apkSize = release.apkSizeBytes ?: 0L
+                                    if (apkSize > 0L) {
+                                        StatusPill(
+                                            text = FormatUtils.formatBytesBinary(apkSize),
+                                            tone = StatusTone.NEUTRAL
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 24.dp, bottom = 22.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.update_popup_whats_new_label),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 100.dp, max = 320.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState())
+                            ) {
+                                ChangelogEntryCard(
+                                    entry = releaseEntry,
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        TextButton(
+                            onClick = {
+                                val res = ExternalLinkOpener.openUrl(
+                                    context = context,
+                                    url = release.htmlUrl.ifBlank { UpdateRepository.GITHUB_RELEASES_URL },
+                                    preferredAppPackage = ExternalLinkOpener.GITHUB_PACKAGE
+                                )
+                                if (!res.launched) {
+                                    onLinkOpenFailed(res.feedbackMessage ?: "No compatible app or browser found.")
+                                }
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("update_popup_github_button")
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.AutoMirrored.Rounded.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.changelog_view_github))
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            TextButton(
+                                onClick = onDismiss,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("update_popup_later_button")
+                            ) {
+                                Text(stringResource(R.string.update_popup_later))
+                            }
+
+                            Button(
+                                onClick = onUpdateNow,
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("update_popup_confirm_button")
+                            ) {
+                                Text(stringResource(R.string.update_popup_update_now))
+                            }
+                        }
                     }
                 }
             }

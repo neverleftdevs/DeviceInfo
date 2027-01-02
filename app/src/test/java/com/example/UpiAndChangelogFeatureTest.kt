@@ -23,8 +23,10 @@ import com.example.data.update.GitHubReleaseDto
 import com.example.model.AppSettings
 import com.example.model.ChangelogEntry
 import com.example.model.ChangelogUiState
+import com.example.model.ReleaseInfo
 import com.example.model.ThemeMode
 import com.example.navigation.DeviceInfoApp
+import com.example.ui.components.UpdateAvailableWhatsNewDialog
 import com.example.ui.components.UpiSupportDialog
 import com.example.ui.components.WhatsNewChangelogDialog
 import com.example.ui.screens.AboutScreen
@@ -420,5 +422,207 @@ class UpiAndChangelogFeatureTest {
             composeTestRule.onAllNodes(hasTestTag("upi_support_dialog"))
                 .fetchSemanticsNodes().isEmpty()
         )
+        assertTrue(
+            composeTestRule.onAllNodes(hasTestTag("update_available_whats_new_dialog"))
+                .fetchSemanticsNodes().isEmpty()
+        )
+    }
+
+    @Test
+    fun `update available whats new dialog displays version range release notes and triggers actions`() {
+        var updateClicks = 0
+        var dismissClicks = 0
+        val release = ReleaseInfo(
+            tagName = "v9.9.0",
+            versionName = "9.9.0",
+            releaseName = "Bonnet v9.9.0",
+            publishedAt = "2027-01-02T12:00:00Z",
+            body = "### Highlights\n- Live GPU telemetry upgrade\n- Faster thermal alerts",
+            htmlUrl = "https://github.com/neverleftdevs/DeviceInfo/releases/tag/v9.9.0",
+            apkDownloadUrl = "https://github.com/neverleftdevs/DeviceInfo/releases/download/v9.9.0/app-release.apk",
+            apkFileName = "app-release.apk",
+            apkSizeBytes = 12L * 1024L * 1024L,
+            isPrerelease = false
+        )
+
+        composeTestRule.setContent {
+            DeviceInfoTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
+                UpdateAvailableWhatsNewDialog(
+                    currentVersionName = "1.2.5",
+                    release = release,
+                    onUpdateNow = { updateClicks++ },
+                    onDismiss = { dismissClicks++ }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("update_available_whats_new_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithText("v1.2.5 → v9.9.0").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Live GPU telemetry upgrade").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("update_popup_confirm_button").performClick()
+        composeTestRule.onNodeWithTag("update_popup_later_button").performClick()
+
+        assertEquals(1, updateClicks)
+        assertEquals(1, dismissClicks)
+    }
+
+    @Test
+    fun `entering app automatically checks github release and shows whats new popup then navigates on update`() {
+        val app = appContext()
+        val settingsRepo = SettingsRepository(app)
+        try {
+            runBlocking {
+                settingsRepo.setAutoCheckUpdates(false)
+                settingsRepo.setUpdateNotificationsEnabled(false)
+                settingsRepo.completeWelcome(BuildConfig.VERSION_CODE.toLong(), BuildConfig.VERSION_NAME)
+                settingsRepo.markVersionSeen(BuildConfig.VERSION_CODE.toLong(), BuildConfig.VERSION_NAME)
+            }
+            val settingsVm = SettingsViewModel(settingsRepo)
+            val deviceVm = DeviceInfoViewModel((app as DeviceInfoApplication).container.deviceInfoRepository)
+
+            val mockInterceptor = Interceptor { chain ->
+                val body = """
+                    [
+                      {
+                        "tag_name": "v99.0.0",
+                        "name": "Bonnet v99.0.0",
+                        "body": "### What's New\n- Remote update popup on app entry",
+                        "html_url": "https://github.com/neverleftdevs/DeviceInfo/releases/tag/v99.0.0",
+                        "published_at": "2027-01-02T12:00:00Z",
+                        "draft": false,
+                        "prerelease": false,
+                        "assets": [
+                          {
+                            "name": "Bonnet-v99.0.0.apk",
+                            "browser_download_url": "https://github.com/neverleftdevs/DeviceInfo/releases/download/v99.0.0/Bonnet-v99.0.0.apk",
+                            "size": 10485760
+                          }
+                        ]
+                      }
+                    ]
+                """.trimIndent()
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            val updateRepo = UpdateRepository(
+                context = app,
+                baseApiUrl = "https://api.github.com/",
+                extraInterceptor = mockInterceptor
+            )
+            val updateVm = UpdateViewModel(updateRepo)
+
+            composeTestRule.setContent {
+                DeviceInfoTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
+                    DeviceInfoApp(
+                        widthSizeClass = WindowWidthSizeClass.Compact,
+                        deviceInfoViewModel = deviceVm,
+                        settingsViewModel = settingsVm,
+                        updateViewModel = updateVm,
+                        enableAutoReleasePopup = true
+                    )
+                }
+            }
+
+            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.onAllNodes(hasTestTag("update_available_whats_new_dialog"))
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithTag("update_available_whats_new_dialog").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Remote update popup on app entry").assertIsDisplayed()
+
+            composeTestRule.onNodeWithTag("update_popup_confirm_button").performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.onAllNodes(hasTestTag("updates_screen_list"))
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithTag("updates_screen_list").assertIsDisplayed()
+            composeTestRule.onNodeWithText("In-App Updates").assertIsDisplayed()
+        } finally {
+            runBlocking {
+                settingsRepo.setUpdateNotificationsEnabled(true)
+            }
+        }
+    }
+
+    @Test
+    fun `update popup later button dismisses dialog for the current session`() {
+        val app = appContext()
+        val settingsRepo = SettingsRepository(app)
+        try {
+            runBlocking {
+                settingsRepo.setAutoCheckUpdates(false)
+                settingsRepo.setUpdateNotificationsEnabled(false)
+                settingsRepo.completeWelcome(BuildConfig.VERSION_CODE.toLong(), BuildConfig.VERSION_NAME)
+                settingsRepo.markVersionSeen(BuildConfig.VERSION_CODE.toLong(), BuildConfig.VERSION_NAME)
+            }
+            val settingsVm = SettingsViewModel(settingsRepo)
+            val deviceVm = DeviceInfoViewModel((app as DeviceInfoApplication).container.deviceInfoRepository)
+
+            val mockInterceptor = Interceptor { chain ->
+                val body = """
+                    [
+                      {
+                        "tag_name": "v99.1.0",
+                        "name": "Bonnet v99.1.0",
+                        "body": "### What's New\n- Dismissible update release popup",
+                        "html_url": "https://github.com/neverleftdevs/DeviceInfo/releases/tag/v99.1.0",
+                        "published_at": "2027-01-02T12:00:00Z",
+                        "draft": false,
+                        "prerelease": false,
+                        "assets": []
+                      }
+                    ]
+                """.trimIndent()
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            val updateRepo = UpdateRepository(
+                context = app,
+                baseApiUrl = "https://api.github.com/",
+                extraInterceptor = mockInterceptor
+            )
+            val updateVm = UpdateViewModel(updateRepo)
+
+            composeTestRule.setContent {
+                DeviceInfoTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
+                    DeviceInfoApp(
+                        widthSizeClass = WindowWidthSizeClass.Compact,
+                        deviceInfoViewModel = deviceVm,
+                        settingsViewModel = settingsVm,
+                        updateViewModel = updateVm,
+                        enableAutoReleasePopup = true
+                    )
+                }
+            }
+
+            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.onAllNodes(hasTestTag("update_available_whats_new_dialog"))
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            composeTestRule.onNodeWithTag("update_popup_later_button").performClick()
+            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule.onAllNodes(hasTestTag("update_available_whats_new_dialog"))
+                    .fetchSemanticsNodes().isEmpty()
+            }
+            assertTrue(
+                composeTestRule.onAllNodes(hasTestTag("update_available_whats_new_dialog"))
+                    .fetchSemanticsNodes().isEmpty()
+            )
+        } finally {
+            runBlocking {
+                settingsRepo.setUpdateNotificationsEnabled(true)
+            }
+        }
     }
 }
