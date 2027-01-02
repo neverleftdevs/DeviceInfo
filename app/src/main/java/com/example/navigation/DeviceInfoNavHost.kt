@@ -113,6 +113,9 @@ import com.example.model.UpdateChannel
 import com.example.model.UpdateUiState
 import com.example.report.DeviceReportNaming
 import com.example.report.PdfExportUiState
+import com.example.ui.components.BeszelCommandPalette
+import com.example.ui.components.BeszelNavbar
+import com.example.ui.components.CommandPaletteEntry
 import com.example.ui.components.DraggableVerticalItemBox
 import com.example.ui.components.ExpressiveMorphRefreshButton
 import com.example.ui.components.LocalCopyMode
@@ -125,11 +128,23 @@ import com.example.ui.components.UpiSupportDialog
 import com.example.ui.components.WhatsNewChangelogDialog
 import com.example.ui.components.verticalReorderContainer
 import com.example.data.atlas.AtlasKeyStore
+import com.example.model.ThemeMode
+import com.example.ui.components.MidnightFloatingBottomBar
+import com.example.ui.components.MidnightTab
+import com.example.ui.screens.MidnightHardwareScreen
+import com.example.ui.screens.MidnightLiveScreen
+import com.example.ui.screens.MidnightNetworkDetailScreen
+import com.example.ui.screens.MidnightSystemDetailScreen
+import com.example.ui.screens.MidnightSystemScreen
+import com.example.ui.screens.MidnightToolEntry
+import com.example.ui.screens.MidnightToolsSheet
 import com.example.ui.screens.AboutScreen
 import com.example.ui.screens.AccessScreen
 import com.example.ui.screens.AppAnalyzerScreen
 import com.example.ui.screens.AtlasScreen
 import com.example.ui.screens.BatteryStorageScreen
+import com.example.ui.screens.BeszelHomeScreen
+import com.example.ui.screens.BeszelSystemScreen
 import com.example.ui.screens.HardwareScreen
 import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.SettingsScreen
@@ -157,6 +172,8 @@ import com.example.ui.theme.AppIcons
 
 object DeviceInfoRoutes {
     const val OVERVIEW = "overview"
+    const val SYSTEM_DETAIL = "system_detail"
+    const val NETWORK_DETAIL = "network_detail"
     const val HARDWARE = "hardware"
     const val SYSTEM = "system"
     const val ACCESS = "access"
@@ -283,6 +300,9 @@ fun DeviceInfoApp(
             }
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
+    val themeMode by remember(settingsViewModel) {
+        settingsViewModel.settings.map { it.themeMode }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
     val hasUpdateBadge by updateViewModel.hasUpdateBadge.collectAsStateWithLifecycle()
     val updateUiState by updateViewModel.uiState.collectAsStateWithLifecycle()
     val hasLoadedSettings by settingsViewModel.hasLoadedSettings.collectAsStateWithLifecycle()
@@ -529,6 +549,7 @@ fun DeviceInfoApp(
 
     LaunchedEffect(currentRoute) {
         val isTelemetryRoute = currentRoute == DeviceInfoRoutes.OVERVIEW ||
+            currentRoute == DeviceInfoRoutes.SYSTEM_DETAIL ||
             currentRoute == DeviceInfoRoutes.HARDWARE ||
             currentRoute == DeviceInfoRoutes.SYSTEM ||
             currentRoute == DeviceInfoRoutes.ACCESS ||
@@ -618,6 +639,7 @@ fun DeviceInfoApp(
     }
 
     var isEditMode by rememberSaveable { mutableStateOf(false) }
+    var showCommandPalette by rememberSaveable { mutableStateOf(false) }
 
     var handledOpenUpdatesCount by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(openUpdatesRequestCount) {
@@ -725,6 +747,58 @@ fun DeviceInfoApp(
             navController.navigate(DeviceInfoRoutes.ATLAS_AI)
         }
     }
+    val onOpenSystemDetail: () -> Unit = remember(navController) {
+        {
+            isEditMode = false
+            if (navController.currentDestination?.route != DeviceInfoRoutes.SYSTEM_DETAIL) {
+                navController.navigate(DeviceInfoRoutes.SYSTEM_DETAIL) {
+                    launchSingleTop = true
+                }
+            }
+        }
+    }
+    val onOpenHome: () -> Unit = remember(navController) {
+        {
+            isEditMode = false
+            if (navController.currentDestination?.route != DeviceInfoRoutes.OVERVIEW) {
+                navController.navigate(DeviceInfoRoutes.OVERVIEW) {
+                    popUpTo(navController.graph.findStartDestination().id) {
+                        inclusive = false
+                    }
+                    launchSingleTop = true
+                }
+            }
+        }
+    }
+    val onCycleTheme: () -> Unit = remember(settingsViewModel, themeMode) {
+        {
+            val next = when (themeMode) {
+                ThemeMode.LIGHT -> ThemeMode.DARK
+                ThemeMode.DARK, ThemeMode.AMOLED -> ThemeMode.SYSTEM
+                ThemeMode.SYSTEM -> ThemeMode.LIGHT
+            }
+            settingsViewModel.setThemeMode(next)
+        }
+    }
+    val onOpenGitHub: () -> Unit = remember(context) {
+        {
+            runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW, "https://github.com/neverleftdevs/DeviceInfo".toUri())
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        }
+    }
+    val showMidnightBottomBar = currentRoute == DeviceInfoRoutes.OVERVIEW ||
+        currentRoute == DeviceInfoRoutes.HARDWARE ||
+        currentRoute == DeviceInfoRoutes.SYSTEM
+    val selectedMidnightTab = when (currentRoute) {
+        DeviceInfoRoutes.HARDWARE -> MidnightTab.HARDWARE
+        DeviceInfoRoutes.SYSTEM -> MidnightTab.SYSTEM
+        else -> MidnightTab.LIVE
+    }
+    var showToolsSheet by rememberSaveable { mutableStateOf(false) }
     val onNavigateBack: () -> Unit = remember(navController) {
         { navController.popBackStack() }
     }
@@ -784,44 +858,21 @@ fun DeviceInfoApp(
                     },
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     topBar = {
-            if (activeMainDestination != null) {
-                Column {
-                    DeviceInfoPrimaryTopBar(
-                        title = activeMainDestination.title,
-                        isRefreshing = isRefreshing,
-                        hasUpdateBadge = hasUpdateBadge,
-                        onRefresh = onRefresh,
-                        onOpenSettings = onOpenSettings,
-                        isCustomizeMode = isEditMode,
-                        onToggleCustomize = onToggleEditMode
-                    )
-                    AnimatedVisibility(
-                        visible = isEditMode,
-                        enter = expandVertically(),
-                        exit = shrinkVertically()
-                    ) {
-                        EditModeBanner(
-                            onReset = onResetLayout,
-                            onDone = { isEditMode = false }
-                        )
-                    }
-                }
-            }
+            // Reference UI uses clean in-screen headers without a top bar on main tabs.
         },
         bottomBar = {
-            if (showPrimaryChrome && !useNavigationRail) {
-                SwipeableBottomNavBar(
-                    orderedDestinations = orderedDestinations,
-                    currentRoute = currentRoute,
-                    floating = floatingNavBar,
-                    isEditMode = isEditMode,
-                    onSelectTab = navigateToMainTab,
-                    onEnterEditMode = onEnterEditMode,
-                    onReorderTab = { from, to ->
-                        settingsViewModel.updateOverviewCustomization {
-                            it.moveBottomNav(from, to)
+            if (showMidnightBottomBar) {
+                MidnightFloatingBottomBar(
+                    selectedTab = selectedMidnightTab,
+                    onSelectTab = { tab ->
+                        val target = when (tab) {
+                            MidnightTab.LIVE -> DeviceInfoRoutes.OVERVIEW
+                            MidnightTab.HARDWARE -> DeviceInfoRoutes.HARDWARE
+                            MidnightTab.SYSTEM -> DeviceInfoRoutes.SYSTEM
                         }
-                    }
+                        navigateToMainTab(target)
+                    },
+                    onActionClick = { showToolsSheet = true }
                 )
             }
         }
@@ -831,91 +882,10 @@ fun DeviceInfoApp(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (showPrimaryChrome && useNavigationRail) {
-                NavigationRail(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    windowInsets = WindowInsets.navigationBars.only(
-                        WindowInsetsSides.Start + WindowInsetsSides.Bottom
-                    ),
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .testTag("main_navigation_rail")
-                ) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    ProvideVerticalReorderState { railReorderState ->
-                        Column(
-                            modifier = Modifier
-                                .widthIn(min = 80.dp, max = 96.dp)
-                                .verticalReorderContainer(railReorderState),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            orderedDestinations.forEachIndexed { index, dest ->
-                                key(dest.route) {
-                                    val selected = currentRoute == dest.route
-                                    DraggableVerticalItemBox(
-                                        itemKey = "rail_${dest.route}",
-                                        index = index,
-                                        itemCount = orderedDestinations.size,
-                                        isEditMode = isEditMode,
-                                        onEnterEditMode = onEnterEditMode,
-                                        onMove = { from, to ->
-                                            settingsViewModel.updateOverviewCustomization {
-                                                it.moveBottomNav(from, to)
-                                            }
-                                        },
-                                        spacingDp = 4.dp,
-                                        wobbleDegrees = 1.2f,
-                                        cornerRadius = 18.dp,
-                                        modifier = Modifier.testTag("rail_drag_slot_${dest.route}")
-                                    ) {
-                                        NavigationRailItem(
-                                            selected = selected,
-                                            onClick = { navigateToMainTab(dest.route) },
-                                            icon = {
-                                                Icon(
-                                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                                    contentDescription = dest.title
-                                                )
-                                            },
-                                            label = {
-                                                Text(
-                                                    text = dest.navLabel.replace("\n", " "),
-                                                    maxLines = 2,
-                                                    textAlign = TextAlign.Center
-                                                )
-                                            },
-                                            modifier = Modifier.testTag("rail_tab_${dest.route}")
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                if (true) {
-                    VerticalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
-                    )
-                }
-            }
-
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .then(
-                        if (showPrimaryChrome && useNavigationRail) {
-                            Modifier.windowInsetsPadding(
-                                WindowInsets.navigationBars.only(
-                                    WindowInsetsSides.Bottom + WindowInsetsSides.End
-                                )
-                            )
-                        } else {
-                            Modifier
-                        }
-                    )
                     .testTag("main_content_pane"),
                 contentAlignment = Alignment.TopCenter
             ) {
@@ -923,124 +893,111 @@ fun DeviceInfoApp(
                     navController = navController,
                     startDestination = DeviceInfoRoutes.OVERVIEW,
                     enterTransition = {
-                        val dir = DeviceInfoMotion.tabNavigationDirection(
-                            fromRoute = initialState.destination.route,
-                            toRoute = targetState.destination.route,
-                            tabOrder = mainTabOrder
-                        )
-                        if (dir != null) {
-                            DeviceInfoMotion.topLevelTabEnter(dir, reducedMotion)
-                        } else {
-                            DeviceInfoMotion.hierarchicalEnter(reducedMotion)
-                        }
+                        DeviceInfoMotion.hierarchicalEnter(reducedMotion)
                     },
                     exitTransition = {
-                        val dir = DeviceInfoMotion.tabNavigationDirection(
-                            fromRoute = initialState.destination.route,
-                            toRoute = targetState.destination.route,
-                            tabOrder = mainTabOrder
-                        )
-                        if (dir != null) {
-                            DeviceInfoMotion.topLevelTabExit(dir, reducedMotion)
-                        } else {
-                            DeviceInfoMotion.hierarchicalExit(reducedMotion)
-                        }
+                        DeviceInfoMotion.hierarchicalExit(reducedMotion)
                     },
                     popEnterTransition = {
-                        val dir = DeviceInfoMotion.tabNavigationDirection(
-                            fromRoute = initialState.destination.route,
-                            toRoute = targetState.destination.route,
-                            tabOrder = mainTabOrder
-                        )
-                        if (dir != null) {
-                            DeviceInfoMotion.topLevelTabEnter(dir, reducedMotion)
-                        } else {
-                            DeviceInfoMotion.hierarchicalPopEnter(reducedMotion)
-                        }
+                        DeviceInfoMotion.hierarchicalPopEnter(reducedMotion)
                     },
                     popExitTransition = {
-                        val dir = DeviceInfoMotion.tabNavigationDirection(
-                            fromRoute = initialState.destination.route,
-                            toRoute = targetState.destination.route,
-                            tabOrder = mainTabOrder
-                        )
-                        if (dir != null) {
-                            DeviceInfoMotion.topLevelTabExit(dir, reducedMotion)
-                        } else {
-                            DeviceInfoMotion.hierarchicalPopExit(reducedMotion)
-                        }
+                        DeviceInfoMotion.hierarchicalPopExit(reducedMotion)
                     },
                     modifier = Modifier
-                        .widthIn(max = 860.dp)
+                        .widthIn(max = 1200.dp)
                         .fillMaxSize()
                         .clipToBounds()
                 ) {
                     composable(DeviceInfoRoutes.OVERVIEW) {
                         val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
-                        val pdfExportState by deviceInfoViewModel.pdfExportState.collectAsStateWithLifecycle()
+                        val telemetryHistory by deviceInfoViewModel.telemetryHistory.collectAsStateWithLifecycle()
                         DiagnosticsStateHost(
                             state = diagnosticsState,
                             onRetry = onRetryDiagnostics
                         ) { snapshot ->
-                            OverviewScreen(
+                            MidnightLiveScreen(
                                 snapshot = snapshot,
-                                onCopy = onCopy,
-                                onNavigateToAccess = onNavigateToAccess,
-                                onNavigateToHardware = onNavigateToHardware,
-                                onNavigateToBatteryStorage = onNavigateToBatteryStorage,
-                                isExportingReport = pdfExportState != PdfExportUiState.Idle,
-                                onExportReportPdf = onExportReportPdf,
-                                onNavigateToApps = onOpenAppsAnalyzer,
-                                onNavigateToSpeedTest = onOpenSpeedTest,
-                                onNavigateToAtlas = onOpenAtlas,
-                                atlasConfigured = atlasConfig.hasApiKey,
-                                customization = normalizedCustomization,
-                                isEditMode = isEditMode,
-                                onEnterEditMode = onEnterEditMode,
-                                onUpdateCustomization = { settingsViewModel.setOverviewCustomization(it) }
+                                telemetryHistory = telemetryHistory,
+                                onOpenNetworkDetail = {
+                                    navController.navigate(DeviceInfoRoutes.NETWORK_DETAIL) {
+                                        launchSingleTop = true
+                                    }
+                                },
+                                onOpenHardware = onNavigateToHardware,
+                                onOpenBatteryStorage = onNavigateToBatteryStorage,
+                                onOpenApps = onOpenAppsAnalyzer,
+                                onOpenSpeedTest = onOpenSpeedTest,
+                                onOpenAtlas = onOpenAtlas,
+                                onOpenAccess = onNavigateToAccess,
+                                onRefresh = onRefresh
+                            )
+                        }
+                    }
+
+                    composable(DeviceInfoRoutes.NETWORK_DETAIL) {
+                        val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
+                        val telemetryHistory by deviceInfoViewModel.telemetryHistory.collectAsStateWithLifecycle()
+                        DiagnosticsStateHost(
+                            state = diagnosticsState,
+                            onRetry = onRetryDiagnostics
+                        ) { snapshot ->
+                            MidnightNetworkDetailScreen(
+                                snapshot = snapshot,
+                                telemetryHistory = telemetryHistory,
+                                onBack = onNavigateBack,
+                                onShare = onExportReportPdf,
+                                onOpenSpeedTest = onOpenSpeedTest,
+                                onCopy = onCopy
+                            )
+                        }
+                    }
+
+                    composable(DeviceInfoRoutes.SYSTEM_DETAIL) {
+                        val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
+                        DiagnosticsStateHost(
+                            state = diagnosticsState,
+                            onRetry = onRetryDiagnostics
+                        ) { snapshot ->
+                            MidnightSystemDetailScreen(
+                                snapshot = snapshot,
+                                onBack = onNavigateBack,
+                                onShare = onExportReportPdf,
+                                onCopy = onCopy
                             )
                         }
                     }
 
                     composable(DeviceInfoRoutes.HARDWARE) {
-                        val hardwareState by collectScopedDiagnostics(deviceInfoViewModel) { it.hardware }
-                        ScopedStateHost(
-                            state = hardwareState,
+                        val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
+                        DiagnosticsStateHost(
+                            state = diagnosticsState,
                             onRetry = onRetryDiagnostics
-                        ) { hardware ->
-                            HardwareScreen(
-                                hardware = hardware,
-                                onCopy = onCopy,
-                                isEditMode = isEditMode,
-                                onEnterEditMode = onEnterEditMode,
-                                hardwareTabOrder = normalizedCustomization.hardwareTabOrder,
-                                onReorderHardwareTab = { from, to ->
-                                    settingsViewModel.updateOverviewCustomization {
-                                        it.moveHardwareTab(from, to)
-                                    }
-                                }
+                        ) { snapshot ->
+                            MidnightHardwareScreen(
+                                snapshot = snapshot,
+                                onCopy = onCopy
                             )
                         }
                     }
 
                     composable(DeviceInfoRoutes.SYSTEM) {
-                        val systemState by collectScopedDiagnostics(deviceInfoViewModel) { it.system }
-                        ScopedStateHost(
-                            state = systemState,
+                        val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
+                        DiagnosticsStateHost(
+                            state = diagnosticsState,
                             onRetry = onRetryDiagnostics
-                        ) { system ->
-                            SystemScreen(
-                                system = system,
-                                onCopy = onCopy,
-                                onOpenAppsAnalyzer = onOpenAppsAnalyzer,
-                                isEditMode = isEditMode,
-                                onEnterEditMode = onEnterEditMode,
-                                systemCategoryOrder = normalizedCustomization.systemCategoryOrder,
-                                onReorderSystemCategory = { from, to ->
-                                    settingsViewModel.updateOverviewCustomization {
-                                        it.moveSystemCategory(from, to)
+                        ) { snapshot ->
+                            MidnightSystemScreen(
+                                snapshot = snapshot,
+                                onOpenSystemDetail = onOpenSystemDetail,
+                                onOpenNetworkDetail = {
+                                    navController.navigate(DeviceInfoRoutes.NETWORK_DETAIL) {
+                                        launchSingleTop = true
                                     }
-                                }
+                                },
+                                onOpenAccess = onNavigateToAccess,
+                                onOpenApps = onOpenAppsAnalyzer,
+                                onCopy = onCopy
                             )
                         }
                     }
@@ -1563,6 +1520,60 @@ fun DeviceInfoApp(
             }
         )
     }
+        if (showToolsSheet) {
+            val toolEntries = remember(themeMode) {
+                listOf(
+                    MidnightToolEntry("palette_item_network_activity", "Network Activity", "Live download & upload sparklines", AppIcons.Lucide.Network) {
+                        navController.navigate(DeviceInfoRoutes.NETWORK_DETAIL) { launchSingleTop = true }
+                    },
+                    MidnightToolEntry("palette_item_battery_&_storage", "Battery & Storage", "Battery telemetry & storage volumes", AppIcons.Lucide.HardDrive, onNavigateToBatteryStorage),
+                    MidnightToolEntry("palette_item_system_access", "System Access", "Root, Shizuku & ADB status", AppIcons.Lucide.Shield, onNavigateToAccess),
+                    MidnightToolEntry("palette_item_app_analyzer", "App Analyzer", "Installed apps, permissions & APK certificates", AppIcons.Lucide.Package, onOpenAppsAnalyzer),
+                    MidnightToolEntry("palette_item_speed_test", "Speed Test", "Live download, upload & ping benchmark", AppIcons.Lucide.Gauge, onOpenSpeedTest),
+                    MidnightToolEntry("palette_item_atlas_ai", "Atlas AI", "AI diagnostics assistant", AppIcons.Lucide.Sparkles, onOpenAtlas),
+                    MidnightToolEntry("palette_item_export_pdf", "Export PDF Report", "Generate full hardware & system PDF", AppIcons.Lucide.FileText, onExportReportPdf),
+                    MidnightToolEntry("palette_item_refresh", "Refresh Telemetry", "Re-read sensors & system state", AppIcons.Lucide.RefreshCw, onRefresh),
+                    MidnightToolEntry("palette_item_settings", "Settings", "Theme, copy mode, notifications & updates", AppIcons.Lucide.Settings, onOpenSettings),
+                    MidnightToolEntry("palette_item_updates", "Updates", "Check GitHub releases & changelog", AppIcons.Lucide.Download) {
+                        navController.navigate(DeviceInfoRoutes.UPDATES)
+                    },
+                    MidnightToolEntry("palette_item_about", "About Bonnet", "Version, credits & links", AppIcons.Lucide.Info) {
+                        navController.navigate(DeviceInfoRoutes.ABOUT)
+                    }
+                )
+            }
+            MidnightToolsSheet(
+                themeMode = themeMode,
+                entries = toolEntries,
+                onSelectTheme = { settingsViewModel.setThemeMode(it) },
+                onDismiss = { showToolsSheet = false }
+            )
+        }
+        if (showCommandPalette) {
+            val paletteEntries = remember(themeMode) {
+                listOf(
+                    CommandPaletteEntry("All Systems", "Local Android device overview table & grid", "Pages", AppIcons.Lucide.Server, onOpenHome),
+                    CommandPaletteEntry("System Detail", "Live CPU, memory, disk, network, thermal & battery charts", "Pages", AppIcons.Lucide.Activity, onOpenSystemDetail),
+                    CommandPaletteEntry("Hardware Specs", "CPU, GPU, RAM, display & sensors", "Pages", AppIcons.Lucide.Cpu, onNavigateToHardware),
+                    CommandPaletteEntry("System & Build", "OS, kernel, build fingerprint & properties", "Pages", AppIcons.Lucide.SquareTerminal) { navigateToMainTab(DeviceInfoRoutes.SYSTEM) },
+                    CommandPaletteEntry("Battery & Storage", "Battery telemetry, volumes & connectivity", "Pages", AppIcons.Lucide.HardDrive, onNavigateToBatteryStorage),
+                    CommandPaletteEntry("System Access", "Root, Shizuku & ADB status", "Pages", AppIcons.Lucide.Shield, onNavigateToAccess),
+                    CommandPaletteEntry("App Analyzer", "Installed apps, permissions & APK certificates", "Tools", AppIcons.Lucide.Package, onOpenAppsAnalyzer),
+                    CommandPaletteEntry("Speed Test", "Live download, upload & ping benchmark", "Tools", AppIcons.Lucide.Gauge, onOpenSpeedTest),
+                    CommandPaletteEntry("Atlas AI", "AI diagnostics assistant", "Tools", AppIcons.Lucide.Sparkles, onOpenAtlas),
+                    CommandPaletteEntry("Export PDF Report", "Generate full hardware & system PDF", "Actions", AppIcons.Lucide.FileText, onExportReportPdf),
+                    CommandPaletteEntry("Refresh Telemetry", "Re-read sensors & system state", "Actions", AppIcons.Lucide.RefreshCw, onRefresh),
+                    CommandPaletteEntry("Switch Theme", "Cycle Light / Dark / System (${themeMode.name})", "Actions", AppIcons.Lucide.SunMoon, onCycleTheme),
+                    CommandPaletteEntry("Updates", "Check GitHub releases & changelog", "System", AppIcons.Lucide.Download) { navController.navigate(DeviceInfoRoutes.UPDATES) },
+                    CommandPaletteEntry("Settings", "Theme, copy mode, notifications & updates", "System", AppIcons.Lucide.Settings, onOpenSettings),
+                    CommandPaletteEntry("About Bonnet", "Version, credits & links", "System", AppIcons.Lucide.Info) { navController.navigate(DeviceInfoRoutes.ABOUT) }
+                )
+            }
+            BeszelCommandPalette(
+                entries = paletteEntries,
+                onDismiss = { showCommandPalette = false }
+            )
+        }
   }
 }
 

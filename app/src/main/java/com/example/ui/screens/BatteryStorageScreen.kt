@@ -57,8 +57,8 @@ import com.example.model.OverviewCustomizationConfig
 import com.example.model.SpecRow
 import com.example.model.StatusTone
 import com.example.model.StorageInfo
+import com.example.ui.components.BeszelMeterBar
 import com.example.ui.components.BonnetMaterialShapes
-import com.example.ui.components.CircularMetricGauge
 import com.example.ui.components.DiagnosticCard
 import com.example.ui.components.DraggableHorizontalItemBox
 import com.example.ui.components.ExpressiveSpecGroup
@@ -252,38 +252,32 @@ private fun BatterySectionCard(
             border = beszelCardBorder(0.65f),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                CircularMetricGauge(
-                    progress = (pct ?: 0) / 100f,
-                    centerLabel = pct?.let { "$it%" } ?: "N/A",
-                    centerSubLabel = battery.health,
-                    accentColor = batteryAccent,
-                    size = 84.dp
-                )
                 val tempText = remember(battery.temperatureCelsius) {
                     "Temp: ${FormatUtils.formatTemperature(battery.temperatureCelsius)}"
                 }
                 val voltageText = remember(battery.voltageMv) {
                     "Voltage: ${FormatUtils.formatVoltage(battery.voltageMv)}"
                 }
-                Column(modifier = Modifier.weight(1f)) {
+                BeszelMeterBar(
+                    percent = (pct ?: 0).toFloat(),
+                    labelText = pct?.let { "$it%" } ?: "N/A",
+                    barHeight = 14.dp
+                )
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = pct?.let { "$it%" } ?: "—",
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum"
-                        ),
+                        text = battery.health,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = scheme.onSurface
                     )
                     Text(
                         text = "Power & Thermal",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                        style = MaterialTheme.typography.labelMedium,
                         color = scheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(4.dp))

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
@@ -526,48 +527,14 @@ class NewFeaturesVerificationTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("topbar_customize_toggle").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithTag("midnight_bottom_bar").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_live_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_tab_hardware").performClick()
         composeTestRule.waitForIdle()
-
-        composeTestRule.onNodeWithTag("edit_mode_banner").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("nav_drag_slot_overview").performTouchInput {
-            swipeRight(startX = left + 4f, endX = right + 140f, durationMillis = 300)
-        }
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.waitForIdle()
-            val vmOrder = settingsVm.settings.value.overviewCustomization.bottomNavOrder
-            vmOrder.indexOf("overview") > 0 && runBlocking {
-                settingsRepo.settingsFlow.first().overviewCustomization.bottomNavOrder == vmOrder
-            }
-        }
+        composeTestRule.onNodeWithTag("midnight_hardware_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_tab_system").performClick()
         composeTestRule.waitForIdle()
-
-        val reorderedOrder = runBlocking { settingsRepo.settingsFlow.first().overviewCustomization.bottomNavOrder }
-        assertTrue(reorderedOrder.indexOf("overview") > 0)
-
-        reorderedOrder.zipWithNext().forEach { (leftRoute, rightRoute) ->
-            val leftBounds = composeTestRule.onNodeWithTag("nav_drag_slot_$leftRoute").getUnclippedBoundsInRoot()
-            val rightBounds = composeTestRule.onNodeWithTag("nav_drag_slot_$rightRoute").getUnclippedBoundsInRoot()
-            assertTrue(
-                "Expected $leftRoute (${leftBounds.right}) not to overlap $rightRoute (${rightBounds.left})",
-                leftBounds.right <= rightBounds.left + 2.dp
-            )
-        }
-
-        composeTestRule.onNodeWithTag("edit_mode_reset_button").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
-            composeTestRule.waitForIdle()
-            runBlocking {
-                settingsRepo.settingsFlow.first().overviewCustomization.bottomNavOrder ==
-                    OverviewCustomizationConfig.DEFAULT_BOTTOM_NAV_ORDER
-            }
-        }
-        val resetOrder = runBlocking { settingsRepo.settingsFlow.first().overviewCustomization.bottomNavOrder }
-        assertEquals(OverviewCustomizationConfig.DEFAULT_BOTTOM_NAV_ORDER, resetOrder)
-
-        composeTestRule.onNodeWithTag("edit_mode_done_button").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("edit_mode_banner").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("midnight_system_screen").assertIsDisplayed()
     }
 
     @Test

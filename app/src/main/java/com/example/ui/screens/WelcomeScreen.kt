@@ -1026,7 +1026,7 @@ private fun WelcomePermissionCard(
     Surface(
         shape = cardShape,
         color = scheme.surfaceContainerLow,
-        border = amoledCardBorder(0.75f),
+        border = beszelCardBorder(0.65f),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(

@@ -5,25 +5,30 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
-// Beszel geometry: --radius: 0.8rem (~12.dp) for cards/panels,
-// 8.dp (rounded-md) for inputs/tabs/buttons, 6.dp (rounded-sm) for active triggers.
+// Soft-rounded Midnight Indigo geometry inspired by the reference UI:
+// 22-24.dp cards, 16-18.dp floating buttons/tiles, 12.dp chips, pill nav bars.
 val DeviceInfoShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(6.dp),
-    medium = RoundedCornerShape(8.dp),
-    large = RoundedCornerShape(12.dp),
-    extraLarge = RoundedCornerShape(14.dp)
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(26.dp)
 )
 
-/**
- * Beszel-styled grouped list container shapes.
- * Clean 12.dp outer container corners with subtle 2.dp/4.dp inner radii.
- */
+object BeszelRadius {
+    val Card = 22.dp
+    val Control = 14.dp
+    val Inner = 12.dp
+    val Small = 8.dp
+    val Meter = 6.dp
+    val Pill = 999.dp
+}
+
 object ExpressiveGroupShapes {
-    val Single: Shape = RoundedCornerShape(12.dp)
-    val Top: Shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 2.dp, bottomEnd = 2.dp)
-    val Middle: Shape = RoundedCornerShape(2.dp)
-    val Bottom: Shape = RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp, bottomStart = 12.dp, bottomEnd = 12.dp)
+    val Single: Shape = RoundedCornerShape(22.dp)
+    val Top: Shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
+    val Middle: Shape = RoundedCornerShape(6.dp)
+    val Bottom: Shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
 
     fun forIndex(index: Int, count: Int): Shape = when {
         count <= 1 -> Single
@@ -33,14 +38,11 @@ object ExpressiveGroupShapes {
     }
 }
 
-/**
- * Corner radius tokens calibrated to Beszel's crisp shadcn/Tailwind aesthetic.
- */
 object ExpressiveCornerTokens {
-    val Hero = 12.dp
-    val Card = 12.dp
-    val Tile = 10.dp
-    val TilePressed = 8.dp
-    val Chip = 8.dp
-    val ChipPressed = 6.dp
+    val Hero = 26.dp
+    val Card = 22.dp
+    val Tile = 18.dp
+    val TilePressed = 14.dp
+    val Chip = 12.dp
+    val ChipPressed = 10.dp
 }

@@ -3,6 +3,8 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
@@ -43,6 +45,332 @@ object AppIcons {
             )
         }
         return builder.build()
+    }
+
+    private fun buildStrokeIcon(
+        name: String,
+        paths: List<String>,
+        strokeWidth: Float = 1.9f
+    ): ImageVector {
+        val builder = ImageVector.Builder(
+            name = name,
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        )
+        val stroke = SolidColor(Color.Black)
+        val parser = PathParser()
+        for (data in paths) {
+            builder.addPath(
+                pathData = parser.parsePathString(data).toNodes(),
+                fill = null,
+                stroke = stroke,
+                strokeLineWidth = strokeWidth,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            )
+        }
+        return builder.build()
+    }
+
+    /**
+     * Exact Lucide-style thin-stroke icons matching Beszel's lucide-react iconography.
+     */
+    object Lucide {
+        val Search: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Search", listOf(
+                "M11 3a8 8 0 1 0 0 16a8 8 0 1 0 0 -16",
+                "m21 21 -4.3 -4.3"
+            ))
+        }
+        val Menu: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Menu", listOf(
+                "M4 6h16",
+                "M4 12h16",
+                "M4 18h16"
+            ))
+        }
+        val Sun: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Sun", listOf(
+                "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0 -8",
+                "M12 2v2", "M12 20v2",
+                "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41",
+                "M2 12h2", "M20 12h2",
+                "m6.34 17.66 -1.41 1.41", "m19.07 4.93 -1.41 1.41"
+            ))
+        }
+        val MoonStar: ImageVector by lazy {
+            buildStrokeIcon("Lucide.MoonStar", listOf(
+                "M12 3a6 6 0 0 0 9 9a9 9 0 1 1 -9 -9Z",
+                "M20 3v4", "M22 5h-4"
+            ))
+        }
+        val SunMoon: ImageVector by lazy {
+            buildStrokeIcon("Lucide.SunMoon", listOf(
+                "M12 8a2.83 2.83 0 0 0 4 4a4 4 0 1 1 -4 -4",
+                "M12 2v2", "M12 20v2",
+                "m4.9 4.9 1.4 1.4", "m17.7 17.7 1.4 1.4",
+                "M2 12h2", "M20 12h2",
+                "m6.3 17.7 -1.4 1.4", "m19.1 4.9 -1.4 1.4"
+            ))
+        }
+        val Cpu: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Cpu", listOf(
+                "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2H6a2 2 0 0 1 -2 -2V6a2 2 0 0 1 2 -2Z",
+                "M9 9h6v6H9Z",
+                "M15 2v2", "M15 20v2", "M2 15h2", "M2 9h2",
+                "M20 15h2", "M20 9h2", "M9 2v2", "M9 20v2"
+            ))
+        }
+        val MemoryStick: ImageVector by lazy {
+            buildStrokeIcon("Lucide.MemoryStick", listOf(
+                "M6 19v-3", "M10 19v-3", "M14 19v-3", "M18 19v-3",
+                "M8 11V9", "M16 11V9", "M12 11V9",
+                "M2 15h20",
+                "M2 7a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v1.1a2 2 0 0 0 0 3.8V17a2 2 0 0 1 -2 2H4a2 2 0 0 1 -2 -2v-5.1a2 2 0 0 0 0 -3.8Z"
+            ))
+        }
+        val HardDrive: ImageVector by lazy {
+            buildStrokeIcon("Lucide.HardDrive", listOf(
+                "M22 12H2",
+                "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2 -2v-6l-3.45 -6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0 -1.79 1.11Z",
+                "M6 16h.01", "M10 16h.01"
+            ))
+        }
+        val Network: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Network", listOf(
+                "M17 16h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1Z",
+                "M3 16h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1H3a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1Z",
+                "M10 2h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1V3a1 1 0 0 1 1 -1Z",
+                "M5 16v-3a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v3",
+                "M12 12V8"
+            ))
+        }
+        val Thermometer: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Thermometer", listOf(
+                "M14 4v10.54a4 4 0 1 1 -4 0V4a2 2 0 0 1 4 0Z"
+            ))
+        }
+        val Battery: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Battery", listOf(
+                "M4 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2H4a2 2 0 0 1 -2 -2V9a2 2 0 0 1 2 -2Z",
+                "M22 11v2"
+            ))
+        }
+        val BatteryCharging: ImageVector by lazy {
+            buildStrokeIcon("Lucide.BatteryCharging", listOf(
+                "M15 7h1a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-2",
+                "M6 7H4a2 2 0 0 0 -2 2v6a2 2 0 0 0 2 2h1",
+                "m11 7 -3 5h4l-3 5",
+                "M22 11v2"
+            ))
+        }
+        val Clock: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Clock", listOf(
+                "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0 -20",
+                "M12 6v6l4 2"
+            ))
+        }
+        val Globe: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Globe", listOf(
+                "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0 -20",
+                "M12 2a14.5 14.5 0 0 0 0 20a14.5 14.5 0 0 0 0 -20",
+                "M2 12h20"
+            ))
+        }
+        val Monitor: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Monitor", listOf(
+                "M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2H4a2 2 0 0 1 -2 -2V5a2 2 0 0 1 2 -2Z",
+                "M8 21h8", "M12 17v4"
+            ))
+        }
+        val Server: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Server", listOf(
+                "M4 2h16a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2H4a2 2 0 0 1 -2 -2V4a2 2 0 0 1 2 -2Z",
+                "M4 14h16a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2H4a2 2 0 0 1 -2 -2v-4a2 2 0 0 1 2 -2Z",
+                "M6 6h.01", "M6 18h.01"
+            ))
+        }
+        val Settings: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Settings", listOf(
+                "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0 -6",
+                "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1 -2.83 2.83l-.06-.06a1.65 1.65 0 0 0 -1.82 -.33a1.65 1.65 0 0 0 -1 1.51V21a2 2 0 1 1 -4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0 -1.82 .33l-.06.06a2 2 0 1 1 -2.83 -2.83l.06-.06a1.65 1.65 0 0 0 .33 -1.82a1.65 1.65 0 0 0 -1.51 -1H3a2 2 0 1 1 0 -4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0 -.33 -1.82l-.06-.06a2 2 0 1 1 2.83 -2.83l.06.06a1.65 1.65 0 0 0 1.82 .33H9a1.65 1.65 0 0 0 1 -1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51a1.65 1.65 0 0 0 1.82 -.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0 -.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0 -1.51 1Z"
+            ))
+        }
+        val MoreHorizontal: ImageVector by lazy {
+            buildStrokeIcon("Lucide.MoreHorizontal", listOf(
+                "M12 11a1 1 0 1 0 0 2a1 1 0 1 0 0 -2",
+                "M19 11a1 1 0 1 0 0 2a1 1 0 1 0 0 -2",
+                "M5 11a1 1 0 1 0 0 2a1 1 0 1 0 0 -2"
+            ))
+        }
+        val LayoutGrid: ImageVector by lazy {
+            buildStrokeIcon("Lucide.LayoutGrid", listOf(
+                "M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1H4a1 1 0 0 1 -1 -1V4a1 1 0 0 1 1 -1Z",
+                "M15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1V4a1 1 0 0 1 1 -1Z",
+                "M15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1Z",
+                "M4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1H4a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1Z"
+            ))
+        }
+        val LayoutList: ImageVector by lazy {
+            buildStrokeIcon("Lucide.LayoutList", listOf(
+                "M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1H4a1 1 0 0 1 -1 -1V4a1 1 0 0 1 1 -1Z",
+                "M4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1H4a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1Z",
+                "M14 4h7", "M14 9h7", "M14 15h7", "M14 20h7"
+            ))
+        }
+        val SlidersHorizontal: ImageVector by lazy {
+            buildStrokeIcon("Lucide.SlidersHorizontal", listOf(
+                "M21 4h-7", "M10 4H3", "M21 12h-9", "M8 12H3",
+                "M21 20h-5", "M12 20H3",
+                "M14 2v4", "M8 10v4", "M16 18v4"
+            ))
+        }
+        val Shield: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Shield", listOf(
+                "M20 13c0 5 -3.5 7.5 -7.66 8.95a1 1 0 0 1 -.67 -.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1 -1c2 0 4.5 -1.2 6.24 -2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1Z"
+            ))
+        }
+        val Terminal: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Terminal", listOf(
+                "m4 17 6 -6 -6 -6",
+                "M12 19h8"
+            ))
+        }
+        val Package: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Package", listOf(
+                "m7.5 4.27 9 5.15",
+                "M21 8a2 2 0 0 0 -1 -1.73l-7 -4a2 2 0 0 0 -2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7 -4A2 2 0 0 0 21 16Z",
+                "m3.3 7 8.7 5 8.7 -5",
+                "M12 22V12"
+            ))
+        }
+        val Activity: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Activity", listOf(
+                "M22 12h-2.48a2 2 0 0 0 -1.93 1.46l-2.35 8.36a.25.25 0 0 1 -.48 0L9.24 2.18a.25.25 0 0 0 -.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
+            ))
+        }
+        val Wifi: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Wifi", listOf(
+                "M12 20h.01",
+                "M2 8.82a15 15 0 0 1 20 0",
+                "M5 12.859a10 10 0 0 1 14 0",
+                "M8.5 16.429a5 5 0 0 1 7 0"
+            ))
+        }
+        val RefreshCw: ImageVector by lazy {
+            buildStrokeIcon("Lucide.RefreshCw", listOf(
+                "M3 12a9 9 0 0 1 9 -9a9.75 9.75 0 0 1 6.74 2.74L21 8",
+                "M21 3v5h-5",
+                "M21 12a9 9 0 0 1 -9 9a9.75 9.75 0 0 1 -6.74 -2.74L3 16",
+                "M8 16H3v5"
+            ))
+        }
+        val ChevronDown: ImageVector by lazy {
+            buildStrokeIcon("Lucide.ChevronDown", listOf("m6 9 6 6 6 -6"))
+        }
+        val ChevronLeft: ImageVector by lazy {
+            buildStrokeIcon("Lucide.ChevronLeft", listOf("m15 18 -6 -6 6 -6"))
+        }
+        val ChevronRight: ImageVector by lazy {
+            buildStrokeIcon("Lucide.ChevronRight", listOf("m9 18 6 -6 -6 -6"))
+        }
+        val X: ImageVector by lazy {
+            buildStrokeIcon("Lucide.X", listOf("M18 6 6 18", "m6 6 12 12"))
+        }
+        val Check: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Check", listOf("M20 6 9 17l-5 -5"))
+        }
+        val ArrowUpDown: ImageVector by lazy {
+            buildStrokeIcon("Lucide.ArrowUpDown", listOf(
+                "m21 16 -4 4 -4 -4", "M17 20V4",
+                "m3 8 4 -4 4 4", "M7 4v16"
+            ))
+        }
+        val Eye: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Eye", listOf(
+                "M2.062 12.348a1 1 0 0 1 0 -.696a10.75 10.75 0 0 1 19.876 0a1 1 0 0 1 0 .696a10.75 10.75 0 0 1 -19.876 0",
+                "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0 -6"
+            ))
+        }
+        val FileText: ImageVector by lazy {
+            buildStrokeIcon("Lucide.FileText", listOf(
+                "M15 2H6a2 2 0 0 0 -2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2V7Z",
+                "M14 2v4a2 2 0 0 0 2 2h4",
+                "M10 9H8", "M16 13H8", "M16 17H8"
+            ))
+        }
+        val Sparkles: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Sparkles", listOf(
+                "M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135 -1.582a.5.5 0 0 1 0 -.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582 -6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0 -1.437 1.437l-1.582 6.135a.5.5 0 0 1 -.963 0Z",
+                "M20 3v4", "M22 5h-4"
+            ))
+        }
+        val Gauge: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Gauge", listOf(
+                "m12 14 4 -4",
+                "M3.34 19a10 10 0 1 1 17.32 0"
+            ))
+        }
+        val Layers: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Layers", listOf(
+                "m12.83 2.18a2 2 0 0 0 -1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58 -3.9a1 1 0 0 0 0 -1.83Z",
+                "m22 17.65 -9.17 4.16a2 2 0 0 1 -1.66 0L2 17.65",
+                "m22 12.65 -9.17 4.16a2 2 0 0 1 -1.66 0L2 12.65"
+            ))
+        }
+        val Download: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Download", listOf(
+                "M21 15v4a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2v-4",
+                "m7 10 5 5 5 -5",
+                "M12 15V3"
+            ))
+        }
+        val Info: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Info", listOf(
+                "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0 -20",
+                "M12 16v-4",
+                "M12 8h.01"
+            ))
+        }
+        val Copy: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Copy", listOf(
+                "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2H10a2 2 0 0 1 -2 -2V10a2 2 0 0 1 2 -2Z",
+                "M4 16c-1.1 0 -2 -.9 -2 -2V4c0 -1.1 .9 -2 2 -2h10c1.1 0 2 .9 2 2"
+            ))
+        }
+        val Bell: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Bell", listOf(
+                "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3 -2 3 -9",
+                "M10.3 21a1.94 1.94 0 0 0 3.4 0"
+            ))
+        }
+        val ExternalLink: ImageVector by lazy {
+            buildStrokeIcon("Lucide.ExternalLink", listOf(
+                "M15 3h6v6",
+                "M10 14 21 3",
+                "M18 13v6a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2V8a2 2 0 0 1 2 -2h6"
+            ))
+        }
+        val Code: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Code", listOf(
+                "m16 18 6 -6 -6 -6",
+                "m8 6 -6 6 6 6"
+            ))
+        }
+        val Filter: ImageVector by lazy {
+            buildStrokeIcon("Lucide.Filter", listOf(
+                "M22 3H2l8 9.46V19l4 2v-8.54L22 3Z"
+            ))
+        }
+        val SquareTerminal: ImageVector by lazy {
+            buildStrokeIcon("Lucide.SquareTerminal", listOf(
+                "m7 11 2 -2 -2 -2",
+                "M11 13h4",
+                "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2V5a2 2 0 0 1 2 -2Z"
+            ))
+        }
     }
 
     object Filled {

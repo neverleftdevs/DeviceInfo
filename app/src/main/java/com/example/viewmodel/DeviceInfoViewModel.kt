@@ -1,7 +1,9 @@
 package com.example.viewmodel
 
 import android.content.Context
+import android.net.TrafficStats
 import android.net.Uri
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -14,6 +16,8 @@ import com.example.model.DiagnosticsUiState
 import com.example.model.HardwareInfo
 import com.example.model.RootStatusInfo
 import com.example.model.ShizukuStatusInfo
+import com.example.model.TelemetrySample
+import com.example.model.computeCpuUsageFromClocks
 import com.example.report.DeviceReportBuilder
 import com.example.report.DeviceReportNaming
 import com.example.report.DeviceReportPdfGenerator
@@ -48,6 +52,67 @@ class DeviceInfoViewModel(
 
     private val _pdfExportState = MutableStateFlow<PdfExportUiState>(PdfExportUiState.Idle)
     val pdfExportState: StateFlow<PdfExportUiState> = _pdfExportState.asStateFlow()
+
+    private val _telemetryHistory = MutableStateFlow<List<TelemetrySample>>(emptyList())
+    val telemetryHistory: StateFlow<List<TelemetrySample>> = _telemetryHistory.asStateFlow()
+
+    private var lastTrafficTxBytes: Long = -1L
+    private var lastTrafficRxBytes: Long = -1L
+    private var lastTrafficSampleMs: Long = 0L
+
+    private fun recordTelemetrySample(snapshot: DeviceDiagnosticsSnapshot) {
+        val nowMs = System.currentTimeMillis()
+        val (txRaw, rxRaw) = runCatching {
+            val tx = TrafficStats.getTotalTxBytes()
+            val rx = TrafficStats.getTotalRxBytes()
+            tx to rx
+        }.getOrElse { TrafficStats.UNSUPPORTED.toLong() to TrafficStats.UNSUPPORTED.toLong() }
+
+        var txRate = 0f
+        var rxRate = 0f
+        if (txRaw >= 0L && rxRaw >= 0L) {
+            if (lastTrafficSampleMs > 0L && lastTrafficTxBytes >= 0L && lastTrafficRxBytes >= 0L) {
+                val elapsedSec = ((nowMs - lastTrafficSampleMs).coerceAtLeast(1L)) / 1000f
+                val dTx = (txRaw - lastTrafficTxBytes).coerceAtLeast(0L)
+                val dRx = (rxRaw - lastTrafficRxBytes).coerceAtLeast(0L)
+                txRate = dTx / elapsedSec
+                rxRate = dRx / elapsedSec
+            }
+            lastTrafficTxBytes = txRaw
+            lastTrafficRxBytes = rxRaw
+            lastTrafficSampleMs = nowMs
+        }
+
+        val (cpuAvg, corePercents) = computeCpuUsageFromClocks(snapshot.hardware.cpu)
+        val uptimeMs = runCatching { SystemClock.elapsedRealtime() }.getOrElse { 0L }
+
+        val sample = TelemetrySample(
+            timestampMillis = nowMs,
+            cpuUsagePercent = cpuAvg,
+            corePercents = corePercents,
+            ramUsedBytes = snapshot.hardware.ram.usedBytes,
+            ramTotalBytes = snapshot.hardware.ram.totalBytes,
+            ramPercent = snapshot.hardware.ram.usagePercent.toFloat().coerceIn(0f, 100f),
+            diskUsedBytes = snapshot.storage.internalUsedBytes,
+            diskTotalBytes = snapshot.storage.internalTotalBytes,
+            diskPercent = snapshot.storage.internalUsagePercent.toFloat().coerceIn(0f, 100f),
+            batteryPercent = snapshot.battery.percentage?.toFloat()?.coerceIn(0f, 100f),
+            batteryTempCelsius = snapshot.battery.temperatureCelsius,
+            txBytesPerSec = txRate,
+            rxBytesPerSec = rxRate,
+            wifiRssiDbm = snapshot.connectivity.wifiRssiDbm,
+            uptimeMillis = uptimeMs
+        )
+
+        _telemetryHistory.update { history ->
+            val updated = if (history.size >= MAX_TELEMETRY_SAMPLES) {
+                history.subList(history.size - MAX_TELEMETRY_SAMPLES + 1, history.size) + sample
+            } else {
+                history + sample
+            }
+            updated
+        }
+    }
 
     private data class PreparedPdfExport(
         val fileName: String,
@@ -230,6 +295,7 @@ class DeviceInfoViewModel(
                         }
                     }
                     result.onSuccess { snapshot ->
+                        recordTelemetrySample(snapshot)
                         _uiState.update { current ->
                             val merged = mergeLatestAccess(snapshot)
                             val ready = current as? DiagnosticsUiState.Ready
@@ -264,6 +330,7 @@ class DeviceInfoViewModel(
         _isRefreshing.value = true
         try {
             val snapshot = repository.collectSnapshot(forceRefreshStatic = forceRefreshStatic)
+            recordTelemetrySample(snapshot)
             _uiState.update { current ->
                 val merged = mergeLatestAccess(snapshot)
                 val ready = current as? DiagnosticsUiState.Ready
@@ -426,6 +493,7 @@ class DeviceInfoViewModel(
         private const val LIVE_TELEMETRY_INTERVAL_MS = 1_500L
         private const val FULL_DYNAMIC_SYNC_EVERY_N_TICKS = 10
         private const val RESUME_REFRESH_COOLDOWN_MS = 12_000L
+        private const val MAX_TELEMETRY_SAMPLES = 2_400
 
         fun factory(repository: DeviceInfoRepository): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {

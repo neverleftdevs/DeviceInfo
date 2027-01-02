@@ -5,8 +5,10 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.adb.AdbInfoCollector
 import com.example.data.battery.BatteryInfoCollector
@@ -433,10 +435,12 @@ class InternetSpeedTestFeatureTest {
         }
         composeTestRule.waitForIdle()
 
-        // 1. Open Speed Test from Overview shortcut card
-        composeTestRule.onNodeWithTag("overview_screen_list")
-            .performScrollToNode(hasTestTag("overview_speed_test_card"))
-        composeTestRule.onNodeWithTag("overview_speed_test_card").assertIsDisplayed().performClick()
+        // 1. Open Speed Test via floating tools button
+        composeTestRule.onNodeWithTag("midnight_tools_button").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("beszel_command_palette_input").performTextInput("Speed Test")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("palette_item_speed_test").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("speed_test_gauge_card").assertIsDisplayed()
@@ -444,7 +448,11 @@ class InternetSpeedTestFeatureTest {
         composeTestRule.waitForIdle()
 
         // 2. Open Speed Test from Battery & Storage -> Network tab
-        composeTestRule.onNodeWithTag("nav_tab_battery_storage").performClick()
+        composeTestRule.onNodeWithTag("midnight_tools_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("beszel_command_palette_input").performTextInput("Battery")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("palette_item_battery_&_storage").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("power_tab_connectivity").performClick()
         composeTestRule.waitForIdle()

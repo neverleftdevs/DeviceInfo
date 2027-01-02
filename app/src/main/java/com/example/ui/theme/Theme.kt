@@ -181,6 +181,7 @@ internal fun resolveDeviceInfoColorScheme(
 
 val LocalStatusColors = staticCompositionLocalOf { LightStatusColors }
 val LocalBeszelChartColors = staticCompositionLocalOf { LightBeszelChartColors }
+val LocalMidnightPalette = staticCompositionLocalOf { DarkMidnightPalette }
 val LocalIsAmoledTheme = staticCompositionLocalOf { false }
 
 @Composable
@@ -238,6 +239,11 @@ fun DeviceInfoTheme(
         darkTheme -> DarkBeszelChartColors
         else -> LightBeszelChartColors
     }
+    val midnightPalette = when {
+        isAmoled -> AmoledMidnightPalette
+        darkTheme -> DarkMidnightPalette
+        else -> LightMidnightPalette
+    }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -256,6 +262,7 @@ fun DeviceInfoTheme(
     CompositionLocalProvider(
         LocalStatusColors provides statusColors,
         LocalBeszelChartColors provides chartColors,
+        LocalMidnightPalette provides midnightPalette,
         LocalIsAmoledTheme provides isAmoled,
         LocalReducedMotionEnabled provides reducedMotion
     ) {

@@ -230,7 +230,7 @@ internal fun SettingsIdentityBanner(
                         )
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = if (isAmoled) 0.9f else 0.72f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         ) {
                             Text(

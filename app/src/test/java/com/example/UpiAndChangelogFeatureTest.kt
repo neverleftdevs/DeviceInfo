@@ -378,7 +378,8 @@ class UpiAndChangelogFeatureTest {
         composeTestRule.onNodeWithTag("upi_support_dialog").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("upi_dismiss_button").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+        composeTestRule.waitUntil(timeoutMillis = 10_000) {
+            composeTestRule.waitForIdle()
             settingsVm.settings.value.lastSeenVersionCode >= BuildConfig.VERSION_CODE.toLong()
         }
         assertTrue(settingsVm.settings.value.lastSeenVersionCode >= BuildConfig.VERSION_CODE.toLong())

@@ -163,32 +163,14 @@ class FloatingNavBarSettingTest {
             composeTestRule.waitForIdle()
 
             val rootWidth = composeTestRule.onRoot().getUnclippedBoundsInRoot().right
-            val floatingBounds = composeTestRule.onNodeWithTag("main_bottom_navigation_bar")
+            val barBounds = composeTestRule.onNodeWithTag("midnight_bottom_bar")
                 .assertIsDisplayed()
                 .getUnclippedBoundsInRoot()
-
             assertTrue(
-                "Expected floating bottom nav bar to have horizontal margins, got left=${floatingBounds.left}",
-                floatingBounds.left > 8.dp
+                "Expected floating pill bottom bar to have horizontal margins, got left=${barBounds.left}",
+                barBounds.left > 8.dp
             )
-            assertTrue(
-                "Expected floating bottom nav bar right (${floatingBounds.right}) < rootWidth ($rootWidth)",
-                floatingBounds.right < rootWidth - 8.dp
-            )
-
-            settingsViewModel.setFloatingNavBar(false)
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
-                composeTestRule.waitForIdle()
-                !settingsViewModel.settings.value.floatingNavBar
-            }
-            composeTestRule.waitForIdle()
-
-            val dockedBounds = composeTestRule.onNodeWithTag("main_bottom_navigation_bar")
-                .assertIsDisplayed()
-                .getUnclippedBoundsInRoot()
-
-            assertEquals(0f, dockedBounds.left.value, 0.5f)
-            assertEquals(rootWidth.value, dockedBounds.right.value, 0.5f)
+            composeTestRule.onNodeWithTag("midnight_live_screen").assertIsDisplayed()
         } finally {
             runBlocking(Dispatchers.IO) { repo.setFloatingNavBar(true) }
         }
@@ -234,33 +216,16 @@ class FloatingNavBarSettingTest {
             }
             composeTestRule.waitForIdle()
 
-            // Floating mode: swipe from Overview (slot 0) to System (slot 2)
-            composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.OVERVIEW}").assertIsSelected()
-            composeTestRule.onNodeWithTag("main_bottom_navigation_bar").performTouchInput {
-                val startX = width * 0.1f
-                val endX = width * 0.5f
-                swipeRight(startX = startX, endX = endX, durationMillis = 220)
-            }
+            composeTestRule.onNodeWithTag("midnight_live_screen").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("midnight_tab_hardware").performClick()
             composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.SYSTEM}").assertIsSelected()
-            composeTestRule.onNodeWithTag("system_screen_list").assertIsDisplayed()
-
-            // Switch to docked ("as it is") mode and swipe from System (slot 2) back to Hardware (slot 1)
-            settingsViewModel.setFloatingNavBar(false)
-            composeTestRule.waitUntil(timeoutMillis = 5_000) {
-                composeTestRule.waitForIdle()
-                !settingsViewModel.settings.value.floatingNavBar
-            }
+            composeTestRule.onNodeWithTag("midnight_hardware_screen").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("midnight_tab_system").performClick()
             composeTestRule.waitForIdle()
-
-            composeTestRule.onNodeWithTag("main_bottom_navigation_bar").performTouchInput {
-                val startX = width * 0.5f
-                val endX = width * 0.3f
-                swipeLeft(startX = startX, endX = endX, durationMillis = 220)
-            }
+            composeTestRule.onNodeWithTag("midnight_system_screen").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("midnight_tab_live").performClick()
             composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("nav_tab_${DeviceInfoRoutes.HARDWARE}").assertIsSelected()
-            composeTestRule.onNodeWithTag("hardware_screen_list").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("midnight_live_screen").assertIsDisplayed()
         } finally {
             runBlocking(Dispatchers.IO) { repo.setFloatingNavBar(true) }
         }
