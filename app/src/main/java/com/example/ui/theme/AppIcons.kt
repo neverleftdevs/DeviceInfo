@@ -36,10 +36,9 @@ object AppIcons {
             autoMirror = autoMirror
         )
         val black = SolidColor(Color.Black)
-        val parser = PathParser()
         for (entry in paths) {
             builder.addPath(
-                pathData = parser.parsePathString(entry.data).toNodes(),
+                pathData = PathParser().parsePathString(entry.data).toNodes(),
                 pathFillType = if (entry.evenOdd) PathFillType.EvenOdd else PathFillType.NonZero,
                 fill = black
             )
@@ -60,10 +59,9 @@ object AppIcons {
             viewportHeight = 24f
         )
         val stroke = SolidColor(Color.Black)
-        val parser = PathParser()
         for (data in paths) {
             builder.addPath(
-                pathData = parser.parsePathString(data).toNodes(),
+                pathData = PathParser().parsePathString(data).toNodes(),
                 fill = null,
                 stroke = stroke,
                 strokeLineWidth = strokeWidth,
