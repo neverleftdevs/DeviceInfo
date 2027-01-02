@@ -135,7 +135,7 @@ fun MidnightScallopBadge(
     iconSize: Dp = 17.dp,
     bgAlpha: Float = 0.18f
 ) {
-    val shape = remember(polygon) { polygon.toShape() }
+    val shape = polygon.toShape()
     Box(
         modifier = modifier
             .size(size)
@@ -1168,15 +1168,9 @@ fun MidnightSparkline(
     var scrubIndex by remember(values.size) { mutableStateOf<Int?>(null) }
     var chartW by remember { mutableStateOf(1f) }
 
-    val pulseAlpha = if (showEndDot && !reducedMotion) {
-        val transition = rememberInfiniteTransition(label = "tip_pulse")
-        transition.animateFloat(
-            initialValue = 0.65f,
-            targetValue = 0.12f,
-            animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Reverse),
-            label = "tip_alpha"
-        ).value
-    } else 0.25f
+    // Static soft glow halo avoids unnecessary per-frame recomposition on a live monitor screen
+    // and keeps Compose idle synchronization deterministic in Robolectric UI tests.
+    val pulseAlpha = if (showEndDot && !reducedMotion) 0.28f else 0.18f
 
     Box(
         modifier = modifier
