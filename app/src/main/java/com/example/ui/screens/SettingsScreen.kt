@@ -89,6 +89,14 @@ fun SettingsScreen(
     onSelectUpdateChannel: (UpdateChannel) -> Unit = {},
     hasNotificationPermission: Boolean = true,
     onToggleUpdateNotifications: (Boolean) -> Unit = {},
+    onToggleThermalAlerts: (Boolean) -> Unit = {},
+    onSelectThermalThreshold: (Float) -> Unit = {},
+    onToggleBatteryLowAlert: (Boolean) -> Unit = {},
+    onSelectBatteryLowThreshold: (Int) -> Unit = {},
+    onToggleSlowChargingAlert: (Boolean) -> Unit = {},
+    onOpenSummaryCard: (() -> Unit)? = null,
+    onOpenHardwareTests: (() -> Unit)? = null,
+    onPinVitalsWidget: (() -> Unit)? = null,
     onOpenChangelog: () -> Unit = {},
     onOpenSupport: () -> Unit = {},
     onOpenWelcome: () -> Unit = {},
@@ -440,6 +448,70 @@ fun SettingsScreen(
                                 }
                             }
                         }
+
+                        if (onOpenSummaryCard != null || onOpenHardwareTests != null || onPinVitalsWidget != null) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                val extraActions = buildList {
+                                    if (onOpenSummaryCard != null) {
+                                        add(
+                                            Triple(
+                                                "Share Summary Card",
+                                                "Export redacted PNG, Markdown, or JSON snapshot",
+                                                onOpenSummaryCard
+                                            )
+                                        )
+                                    }
+                                    if (onOpenHardwareTests != null) {
+                                        add(
+                                            Triple(
+                                                "Hardware Self-Tests",
+                                                "Dead pixel, multi-touch, speaker/mic, haptics & live sensors",
+                                                onOpenHardwareTests
+                                            )
+                                        )
+                                    }
+                                    if (onPinVitalsWidget != null) {
+                                        add(
+                                            Triple(
+                                                "Add Home Screen Widget",
+                                                "Pin live Midnight Vitals or Compact Telemetry widget",
+                                                onPinVitalsWidget
+                                            )
+                                        )
+                                    }
+                                }
+                                extraActions.forEachIndexed { idx, (title, subtitle, action) ->
+                                    val shape = when {
+                                        extraActions.size == 1 -> SettingsGroupShapes.Single
+                                        idx == 0 -> SettingsGroupShapes.Top
+                                        idx == extraActions.lastIndex -> SettingsGroupShapes.Bottom
+                                        else -> SettingsGroupShapes.Middle
+                                    }
+                                    val icon = when (title) {
+                                        "Share Summary Card" -> AppIcons.Lucide.Share2
+                                        "Hardware Self-Tests" -> AppIcons.Lucide.Wrench
+                                        else -> AppIcons.Lucide.LayoutGrid
+                                    }
+                                    val testTag = when (title) {
+                                        "Share Summary Card" -> "settings_summary_card_row"
+                                        "Hardware Self-Tests" -> "settings_hardware_tests_row"
+                                        else -> "settings_pin_widget_row"
+                                    }
+                                    SettingsGroupedActionRow(
+                                        icon = icon,
+                                        title = title,
+                                        subtitle = subtitle,
+                                        shape = shape,
+                                        onClick = action,
+                                        testTag = testTag,
+                                        iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        iconBadgeShape = BonnetMaterialShapes.Cookie7.toShape()
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -591,6 +663,136 @@ fun SettingsScreen(
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 }
+                            )
+                        }
+                    }
+                }
+
+                // Section: Thermal & Battery Alerts
+                item(key = "thermal_battery_alerts", contentType = "settings_group") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SettingsSectionLabel(text = "Thermal & Battery Alerts")
+
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            SettingsGroupedSwitchRow(
+                                icon = AppIcons.Lucide.Thermometer,
+                                title = "High battery temperature alert",
+                                subtitle = if (!hasNotificationPermission) {
+                                    "Notification permission required to send thermal alerts"
+                                } else {
+                                    "Notify when battery reaches ${settings.thermalAlertThresholdCelsius.toInt()}°C or overheats"
+                                },
+                                checked = settings.thermalAlertsEnabled && hasNotificationPermission,
+                                onCheckedChange = onToggleThermalAlerts,
+                                shape = SettingsGroupShapes.Top,
+                                switchTestTag = "thermal_alerts_switch",
+                                iconContainerColor = statusColors.warningContainer,
+                                iconTint = statusColors.onWarningContainer,
+                                iconBadgeShape = BonnetMaterialShapes.SoftBurst.toShape()
+                            )
+
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = SettingsGroupShapes.Middle,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = amoledCardBorder(0.65f)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Thermal alert threshold",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    val tempOptions = remember { listOf(40f, 42f, 45f, 48f) }
+                                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                                        tempOptions.forEachIndexed { idx, temp ->
+                                            SegmentedButton(
+                                                selected = settings.thermalAlertThresholdCelsius.toInt() == temp.toInt(),
+                                                onClick = { onSelectThermalThreshold(temp) },
+                                                shape = SegmentedButtonDefaults.itemShape(idx, tempOptions.size),
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .testTag("thermal_threshold_${temp.toInt()}")
+                                            ) {
+                                                Text("${temp.toInt()}°C", maxLines = 1)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SettingsGroupedSwitchRow(
+                                icon = AppIcons.Lucide.Battery,
+                                title = "Low battery alert",
+                                subtitle = if (!hasNotificationPermission) {
+                                    "Notification permission required to send battery alerts"
+                                } else {
+                                    "Notify when battery discharges to ${settings.batteryLowThresholdPercent}% or lower"
+                                },
+                                checked = settings.batteryLowAlertEnabled && hasNotificationPermission,
+                                onCheckedChange = onToggleBatteryLowAlert,
+                                shape = SettingsGroupShapes.Middle,
+                                switchTestTag = "battery_low_alert_switch",
+                                iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                iconBadgeShape = BonnetMaterialShapes.Cookie7.toShape()
+                            )
+
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = SettingsGroupShapes.Middle,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = amoledCardBorder(0.65f)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Low battery threshold",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    val lowOptions = remember { listOf(15, 20, 25) }
+                                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                                        lowOptions.forEachIndexed { idx, pct ->
+                                            SegmentedButton(
+                                                selected = settings.batteryLowThresholdPercent == pct,
+                                                onClick = { onSelectBatteryLowThreshold(pct) },
+                                                shape = SegmentedButtonDefaults.itemShape(idx, lowOptions.size),
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .testTag("battery_low_threshold_$pct")
+                                            ) {
+                                                Text("$pct%", maxLines = 1)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SettingsGroupedSwitchRow(
+                                icon = AppIcons.Lucide.Zap,
+                                title = "Slow charging alert",
+                                subtitle = if (!hasNotificationPermission) {
+                                    "Notification permission required to send charging alerts"
+                                } else {
+                                    "Notify if charge rate drops below 2.2 W while below 85%"
+                                },
+                                checked = settings.slowChargingAlertEnabled && hasNotificationPermission,
+                                onCheckedChange = onToggleSlowChargingAlert,
+                                shape = SettingsGroupShapes.Bottom,
+                                switchTestTag = "slow_charging_alert_switch",
+                                iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                iconBadgeShape = BonnetMaterialShapes.Clover4.toShape()
                             )
                         }
                     }

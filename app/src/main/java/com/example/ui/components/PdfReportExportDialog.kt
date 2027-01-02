@@ -76,7 +76,8 @@ fun PdfReportExportDialog(
     onGeneratePdf: () -> Unit,
     onShareSavedPdf: () -> Unit,
     onSaveAnotherCopy: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onOpenSummaryCard: (() -> Unit)? = null
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
     val scheme = MaterialTheme.colorScheme
@@ -224,6 +225,25 @@ fun PdfReportExportDialog(
                                         text = "Generate PDF Report",
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                                     )
+                                }
+                                if (onOpenSummaryCard != null) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    OutlinedButton(
+                                        onClick = onOpenSummaryCard,
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 46.dp)
+                                            .testTag("pdf_export_summary_card_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = AppIcons.Lucide.Share2,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Share Summary Card (PNG / MD / JSON)")
+                                    }
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
                                 TextButton(

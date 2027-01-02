@@ -6,6 +6,7 @@ import com.example.data.apps.AppAnalyzerRepository
 import com.example.data.atlas.AtlasKeyStore
 import com.example.data.atlas.GeminiApiClient
 import com.example.data.battery.BatteryInfoCollector
+import com.example.data.battery.ThermalBatteryAlertScheduler
 import com.example.data.connectivity.ConnectivityInfoCollector
 import com.example.data.connectivity.InternetSpeedTester
 import com.example.data.hardware.CpuInfoCollector
@@ -69,9 +70,19 @@ class DeviceInfoApplication : Application() {
         container = DeviceInfoContainer(this)
         appScope.launch {
             runCatching {
-                val enabled = container.settingsRepository.settingsFlow.first().updateNotificationsEnabled
+                val settings = container.settingsRepository.settingsFlow.first()
                 val permitted = UpdateNotificationManager.hasNotificationPermission(this@DeviceInfoApplication)
-                UpdateCheckScheduler.syncSchedule(this@DeviceInfoApplication, enabled && permitted)
+                UpdateCheckScheduler.syncSchedule(
+                    this@DeviceInfoApplication,
+                    settings.updateNotificationsEnabled && permitted
+                )
+                val anyBatteryAlert = settings.thermalAlertsEnabled ||
+                    settings.batteryLowAlertEnabled ||
+                    settings.slowChargingAlertEnabled
+                ThermalBatteryAlertScheduler.syncSchedule(
+                    this@DeviceInfoApplication,
+                    anyBatteryAlert && permitted
+                )
             }
         }
     }

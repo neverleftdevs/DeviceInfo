@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -41,6 +43,11 @@ class SettingsRepository(private val context: Context) {
         val LAST_SEEN_VERSION_NAME = stringPreferencesKey("last_seen_version_name")
         val HAS_COMPLETED_WELCOME = booleanPreferencesKey("has_completed_welcome")
         val FLOATING_NAV_BAR = booleanPreferencesKey("floating_nav_bar")
+        val THERMAL_ALERTS_ENABLED = booleanPreferencesKey("thermal_alerts_enabled")
+        val THERMAL_ALERT_THRESHOLD_C = floatPreferencesKey("thermal_alert_threshold_c")
+        val BATTERY_LOW_ALERT_ENABLED = booleanPreferencesKey("battery_low_alert_enabled")
+        val BATTERY_LOW_THRESHOLD_PCT = intPreferencesKey("battery_low_threshold_pct")
+        val SLOW_CHARGING_ALERT_ENABLED = booleanPreferencesKey("slow_charging_alert_enabled")
         val OVERVIEW_SECTION_ORDER = stringPreferencesKey("overview_section_order")
         val OVERVIEW_HIDDEN_SECTIONS = stringPreferencesKey("overview_hidden_sections")
         val OVERVIEW_GAUGE_ORDER = stringPreferencesKey("overview_gauge_order")
@@ -115,6 +122,11 @@ class SettingsRepository(private val context: Context) {
             lastSeenVersionName = prefs[Keys.LAST_SEEN_VERSION_NAME]?.takeIf { it.isNotBlank() },
             hasCompletedWelcome = prefs[Keys.HAS_COMPLETED_WELCOME] ?: false,
             floatingNavBar = prefs[Keys.FLOATING_NAV_BAR] ?: true,
+            thermalAlertsEnabled = prefs[Keys.THERMAL_ALERTS_ENABLED] ?: false,
+            thermalAlertThresholdCelsius = (prefs[Keys.THERMAL_ALERT_THRESHOLD_C] ?: 42f).coerceIn(36f, 55f),
+            batteryLowAlertEnabled = prefs[Keys.BATTERY_LOW_ALERT_ENABLED] ?: false,
+            batteryLowThresholdPercent = (prefs[Keys.BATTERY_LOW_THRESHOLD_PCT] ?: 20).coerceIn(5, 50),
+            slowChargingAlertEnabled = prefs[Keys.SLOW_CHARGING_ALERT_ENABLED] ?: false,
             overviewCustomization = OverviewCustomizationConfig(
                 sectionOrder = parsedOrder,
                 hiddenSections = parsedHidden,
@@ -178,6 +190,26 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setFloatingNavBar(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.FLOATING_NAV_BAR] = enabled }
+    }
+
+    suspend fun setThermalAlertsEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.THERMAL_ALERTS_ENABLED] = enabled }
+    }
+
+    suspend fun setThermalAlertThresholdCelsius(celsius: Float) {
+        context.settingsDataStore.edit { it[Keys.THERMAL_ALERT_THRESHOLD_C] = celsius.coerceIn(36f, 55f) }
+    }
+
+    suspend fun setBatteryLowAlertEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.BATTERY_LOW_ALERT_ENABLED] = enabled }
+    }
+
+    suspend fun setBatteryLowThresholdPercent(percent: Int) {
+        context.settingsDataStore.edit { it[Keys.BATTERY_LOW_THRESHOLD_PCT] = percent.coerceIn(5, 50) }
+    }
+
+    suspend fun setSlowChargingAlertEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { it[Keys.SLOW_CHARGING_ALERT_ENABLED] = enabled }
     }
 
     suspend fun completeWelcome(versionCode: Long, versionName: String) {

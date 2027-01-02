@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.map
 class MainActivity : ComponentActivity() {
 
     private var openUpdatesRequestCount by mutableIntStateOf(0)
+    private var openPowerRequestCount by mutableIntStateOf(0)
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -197,7 +198,8 @@ class MainActivity : ComponentActivity() {
                         speedTestViewModel = speedTestViewModel,
                         atlasViewModel = atlasViewModel,
                         enableAutoReleasePopup = !showSplashOverlay && !showWelcomeScreen,
-                        openUpdatesRequestCount = openUpdatesRequestCount
+                        openUpdatesRequestCount = openUpdatesRequestCount,
+                        openPowerRequestCount = openPowerRequestCount
                     )
 
                     AnimatedVisibility(
@@ -294,6 +296,10 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(UpdateNotificationManager.EXTRA_OPEN_UPDATES, false) == true) {
             intent.removeExtra(UpdateNotificationManager.EXTRA_OPEN_UPDATES)
             openUpdatesRequestCount += 1
+        }
+        if (intent?.getBooleanExtra(com.example.data.battery.ThermalBatteryAlertManager.EXTRA_OPEN_POWER, false) == true) {
+            intent.removeExtra(com.example.data.battery.ThermalBatteryAlertManager.EXTRA_OPEN_POWER)
+            openPowerRequestCount += 1
         }
     }
 }

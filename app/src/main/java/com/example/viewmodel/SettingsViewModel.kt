@@ -107,6 +107,26 @@ class SettingsViewModel(
         viewModelScope.launch { repository.setFloatingNavBar(enabled) }
     }
 
+    fun setThermalAlertsEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.setThermalAlertsEnabled(enabled) }
+    }
+
+    fun setThermalAlertThresholdCelsius(celsius: Float) {
+        viewModelScope.launch { repository.setThermalAlertThresholdCelsius(celsius) }
+    }
+
+    fun setBatteryLowAlertEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.setBatteryLowAlertEnabled(enabled) }
+    }
+
+    fun setBatteryLowThresholdPercent(percent: Int) {
+        viewModelScope.launch { repository.setBatteryLowThresholdPercent(percent) }
+    }
+
+    fun setSlowChargingAlertEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.setSlowChargingAlertEnabled(enabled) }
+    }
+
     fun completeWelcome(versionCode: Long, versionName: String) {
         viewModelScope.launch { repository.completeWelcome(versionCode, versionName) }
     }

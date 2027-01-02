@@ -96,6 +96,8 @@ import androidx.navigation.compose.rememberNavController
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.apps.AppAnalyzerRepository
+import com.example.data.battery.ThermalBatteryAlertManager
+import com.example.data.battery.ThermalBatteryAlertScheduler
 import com.example.data.shizuku.LiveShizukuPrivilegeBridge
 import com.example.data.shizuku.ShizukuMonitor
 import com.example.data.update.ApkInstaller
@@ -112,6 +114,7 @@ import com.example.model.StorageInfo
 import com.example.model.UpdateChannel
 import com.example.model.UpdateUiState
 import com.example.report.DeviceReportNaming
+import com.example.report.DeviceSummaryExporter
 import com.example.report.PdfExportUiState
 import com.example.ui.components.BeszelCommandPalette
 import com.example.ui.components.BeszelNavbar
@@ -123,6 +126,7 @@ import com.example.ui.components.PdfExportDialogStage
 import com.example.ui.components.PdfReportExportDialog
 import com.example.ui.components.ProvideEditModeWobble
 import com.example.ui.components.ProvideVerticalReorderState
+import com.example.ui.components.SummaryCardShareDialog
 import com.example.ui.components.SwipeableBottomNavBar
 import com.example.ui.components.UpiSupportDialog
 import com.example.ui.components.WhatsNewChangelogDialog
@@ -131,6 +135,7 @@ import com.example.data.atlas.AtlasKeyStore
 import com.example.model.ThemeMode
 import com.example.ui.components.MidnightFloatingBottomBar
 import com.example.ui.components.MidnightTab
+import com.example.ui.screens.HardwareTestsScreen
 import com.example.ui.screens.MidnightHardwareScreen
 import com.example.ui.screens.MidnightLiveScreen
 import com.example.ui.screens.MidnightNetworkDetailScreen
@@ -165,9 +170,12 @@ import com.example.viewmodel.DeviceInfoViewModel
 import com.example.viewmodel.SettingsViewModel
 import com.example.viewmodel.SpeedTestViewModel
 import com.example.viewmodel.UpdateViewModel
+import com.example.widget.BonnetWidgetUpdater
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.example.ui.theme.AppIcons
 
 object DeviceInfoRoutes {
@@ -175,6 +183,7 @@ object DeviceInfoRoutes {
     const val SYSTEM_DETAIL = "system_detail"
     const val NETWORK_DETAIL = "network_detail"
     const val HARDWARE = "hardware"
+    const val HARDWARE_TESTS = "hardware_tests"
     const val SYSTEM = "system"
     const val ACCESS = "access"
     const val BATTERY_STORAGE = "battery_storage"
@@ -258,13 +267,15 @@ fun DeviceInfoApp(
     speedTestViewModel: SpeedTestViewModel? = null,
     atlasViewModel: AtlasViewModel? = null,
     enableAutoReleasePopup: Boolean = false,
-    openUpdatesRequestCount: Int = 0
+    openUpdatesRequestCount: Int = 0,
+    openPowerRequestCount: Int = 0
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: DeviceInfoRoutes.OVERVIEW
 
     val isRefreshing by deviceInfoViewModel.isRefreshing.collectAsStateWithLifecycle()
+    val allSettings by settingsViewModel.settings.collectAsStateWithLifecycle()
     val autoCheckUpdates by remember(settingsViewModel) {
         settingsViewModel.settings.map { it.autoCheckUpdates }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
@@ -337,7 +348,38 @@ fun DeviceInfoApp(
     var savedPdfFileName by rememberSaveable { mutableStateOf<String?>(null) }
     var savedPdfUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var pdfExportErrorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var showSummaryCardDialog by rememberSaveable { mutableStateOf(false) }
+    var maskIpInSummaryCard by rememberSaveable { mutableStateOf(true) }
     val activePdfExportState by deviceInfoViewModel.pdfExportState.collectAsStateWithLifecycle()
+    val diagnosticsStateForExtras by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
+
+    val saveSummaryPngLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/png")
+    ) { destUri ->
+        val snap = (diagnosticsStateForExtras as? DiagnosticsUiState.Ready)?.snapshot
+        if (destUri != null && snap != null) {
+            scope.launch {
+                val res = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val bytes = DeviceSummaryExporter.renderPngBytes(
+                            snapshot = snap,
+                            appVersion = currentVersionName,
+                            maskIpAddresses = maskIpInSummaryCard
+                        )
+                        context.contentResolver.openOutputStream(destUri)?.use { out ->
+                            out.write(bytes)
+                        } ?: error("Unable to write PNG output")
+                    }
+                }
+                snackbarHostState.currentSnackbarData?.dismiss()
+                res.onSuccess {
+                    snackbarHostState.showSnackbar("Saved summary card PNG")
+                }.onFailure { err ->
+                    snackbarHostState.showSnackbar(err.message ?: "Failed to save summary card PNG")
+                }
+            }
+        }
+    }
 
     LaunchedEffect(
         enableAutoReleasePopup,
@@ -471,6 +513,7 @@ fun DeviceInfoApp(
         mutableStateOf(ApkInstaller.canRequestPackageInstalls(context))
     }
     var pendingNotificationEnableFromSettings by rememberSaveable { mutableStateOf(false) }
+    var pendingBatteryAlertKindFromSettings by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingNotificationFromWelcomeReplay by rememberSaveable { mutableStateOf(false) }
     var replayPermissionFeedback by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -498,6 +541,22 @@ fun DeviceInfoApp(
                         snackbarHostState.showSnackbar(
                             resources.getString(R.string.settings_update_notifications_perm_denied)
                         )
+                    }
+                }
+            }
+            pendingBatteryAlertKindFromSettings != null -> {
+                val kind = pendingBatteryAlertKindFromSettings
+                pendingBatteryAlertKindFromSettings = null
+                if (hasNotificationPermission) {
+                    when (kind) {
+                        "thermal" -> settingsViewModel.setThermalAlertsEnabled(true)
+                        "low" -> settingsViewModel.setBatteryLowAlertEnabled(true)
+                        "slow" -> settingsViewModel.setSlowChargingAlertEnabled(true)
+                    }
+                } else {
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar("Allow notifications in Android settings to receive thermal & battery alerts.")
                     }
                 }
             }
@@ -657,6 +716,56 @@ fun DeviceInfoApp(
         }
     }
 
+    var handledOpenPowerCount by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(openPowerRequestCount) {
+        if (openPowerRequestCount < handledOpenPowerCount) {
+            handledOpenPowerCount = openPowerRequestCount
+        }
+        if (openPowerRequestCount > handledOpenPowerCount) {
+            handledOpenPowerCount = openPowerRequestCount
+            isEditMode = false
+            if (navController.currentDestination?.route != DeviceInfoRoutes.BATTERY_STORAGE) {
+                navController.navigate(DeviceInfoRoutes.BATTERY_STORAGE) {
+                    launchSingleTop = true
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(
+        hasLoadedSettings,
+        allSettings.thermalAlertsEnabled,
+        allSettings.batteryLowAlertEnabled,
+        allSettings.slowChargingAlertEnabled,
+        hasNotificationPermission
+    ) {
+        if (hasLoadedSettings) {
+            val anyEnabled = allSettings.thermalAlertsEnabled ||
+                allSettings.batteryLowAlertEnabled ||
+                allSettings.slowChargingAlertEnabled
+            ThermalBatteryAlertScheduler.syncSchedule(
+                context = context,
+                enabled = anyEnabled && hasNotificationPermission
+            )
+        }
+    }
+
+    LaunchedEffect(diagnosticsStateForExtras, hasLoadedSettings, allSettings, hasNotificationPermission) {
+        val snapshot = (diagnosticsStateForExtras as? DiagnosticsUiState.Ready)?.snapshot ?: return@LaunchedEffect
+        withContext(Dispatchers.IO) {
+            runCatching { BonnetWidgetUpdater.updateAllWidgets(context, snapshot) }
+            if (hasLoadedSettings && hasNotificationPermission) {
+                runCatching {
+                    ThermalBatteryAlertManager.evaluateAndNotify(
+                        context = context,
+                        battery = snapshot.battery,
+                        settings = allSettings
+                    )
+                }
+            }
+        }
+    }
+
     // If an update is already available when Shizuku connects or auto-install is toggled on, trigger auto-install
     LaunchedEffect(autoInstallWithShizuku, shizukuConnected) {
         updateViewModel.tryAutoInstallIfAvailable(
@@ -745,6 +854,35 @@ fun DeviceInfoApp(
         {
             isEditMode = false
             navController.navigate(DeviceInfoRoutes.ATLAS_AI)
+        }
+    }
+    val onOpenHardwareTests: () -> Unit = remember(navController) {
+        {
+            isEditMode = false
+            navController.navigate(DeviceInfoRoutes.HARDWARE_TESTS) {
+                launchSingleTop = true
+            }
+        }
+    }
+    val onShareSummaryCard: () -> Unit = remember {
+        {
+            maskIpInSummaryCard = true
+            showSummaryCardDialog = true
+        }
+    }
+    val onPinVitalsWidget: () -> Unit = remember(context, snackbarHostState) {
+        {
+            val pinned = BonnetWidgetUpdater.requestPinVitalsWidget(context)
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(
+                    if (pinned) {
+                        "Widget pin request sent to your launcher"
+                    } else {
+                        "Add Bonnet Live Vitals or Compact Telemetry from your home screen widgets picker"
+                    }
+                )
+            }
         }
     }
     val onOpenSystemDetail: () -> Unit = remember(navController) {
@@ -930,6 +1068,8 @@ fun DeviceInfoApp(
                                 onOpenSpeedTest = onOpenSpeedTest,
                                 onOpenAtlas = onOpenAtlas,
                                 onOpenAccess = onNavigateToAccess,
+                                onOpenHardwareTests = onOpenHardwareTests,
+                                onShareSummaryCard = onShareSummaryCard,
                                 onRefresh = onRefresh
                             )
                         }
@@ -976,9 +1116,21 @@ fun DeviceInfoApp(
                         ) { snapshot ->
                             MidnightHardwareScreen(
                                 snapshot = snapshot,
-                                onCopy = onCopy
+                                onCopy = onCopy,
+                                onOpenHardwareTests = onOpenHardwareTests
                             )
                         }
+                    }
+
+                    composable(DeviceInfoRoutes.HARDWARE_TESTS) {
+                        val diagnosticsState by deviceInfoViewModel.uiState.collectAsStateWithLifecycle()
+                        val modelName = (diagnosticsState as? DiagnosticsUiState.Ready)?.snapshot?.overview?.model
+                            ?: android.os.Build.MODEL
+                        HardwareTestsScreen(
+                            deviceModel = modelName,
+                            onBack = onNavigateBack,
+                            onShowMessage = onLinkOpenFailed
+                        )
                     }
 
                     composable(DeviceInfoRoutes.SYSTEM) {
@@ -1183,6 +1335,47 @@ fun DeviceInfoApp(
                                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 }
                             },
+                            onToggleThermalAlerts = { enabled ->
+                                if (!enabled) {
+                                    settingsViewModel.setThermalAlertsEnabled(false)
+                                } else if (UpdateNotificationManager.hasNotificationPermission(context)) {
+                                    hasNotificationPermission = true
+                                    settingsViewModel.setThermalAlertsEnabled(true)
+                                } else {
+                                    pendingBatteryAlertKindFromSettings = "thermal"
+                                    settingsViewModel.markNotificationPermissionRequested()
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                            onSelectThermalThreshold = { settingsViewModel.setThermalAlertThresholdCelsius(it) },
+                            onToggleBatteryLowAlert = { enabled ->
+                                if (!enabled) {
+                                    settingsViewModel.setBatteryLowAlertEnabled(false)
+                                } else if (UpdateNotificationManager.hasNotificationPermission(context)) {
+                                    hasNotificationPermission = true
+                                    settingsViewModel.setBatteryLowAlertEnabled(true)
+                                } else {
+                                    pendingBatteryAlertKindFromSettings = "low"
+                                    settingsViewModel.markNotificationPermissionRequested()
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                            onSelectBatteryLowThreshold = { settingsViewModel.setBatteryLowThresholdPercent(it) },
+                            onToggleSlowChargingAlert = { enabled ->
+                                if (!enabled) {
+                                    settingsViewModel.setSlowChargingAlertEnabled(false)
+                                } else if (UpdateNotificationManager.hasNotificationPermission(context)) {
+                                    hasNotificationPermission = true
+                                    settingsViewModel.setSlowChargingAlertEnabled(true)
+                                } else {
+                                    pendingBatteryAlertKindFromSettings = "slow"
+                                    settingsViewModel.markNotificationPermissionRequested()
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                            onOpenSummaryCard = onShareSummaryCard,
+                            onOpenHardwareTests = onOpenHardwareTests,
+                            onPinVitalsWidget = onPinVitalsWidget,
                             onOpenChangelog = {
                                 showManualChangelogDialog = true
                                 updateViewModel.loadChangelog(
@@ -1517,12 +1710,106 @@ fun DeviceInfoApp(
                 savedPdfFileName = null
                 savedPdfUriString = null
                 pdfExportErrorMessage = null
+            },
+            onOpenSummaryCard = {
+                showPdfExportOptionsDialog = false
+                savedPdfFileName = null
+                savedPdfUriString = null
+                pdfExportErrorMessage = null
+                onShareSummaryCard()
             }
         )
+    }
+
+    if (showSummaryCardDialog) {
+        val snap = (diagnosticsStateForExtras as? DiagnosticsUiState.Ready)?.snapshot
+        if (snap != null) {
+            SummaryCardShareDialog(
+                snapshot = snap,
+                appVersion = currentVersionName,
+                maskIpAddresses = maskIpInSummaryCard,
+                onToggleMaskIp = { maskIpInSummaryCard = it },
+                onSharePng = {
+                    scope.launch {
+                        val uriRes = withContext(Dispatchers.IO) {
+                            runCatching {
+                                DeviceSummaryExporter.writeCachePngForShare(
+                                    context = context,
+                                    snapshot = snap,
+                                    appVersion = currentVersionName,
+                                    maskIpAddresses = maskIpInSummaryCard
+                                )
+                            }
+                        }
+                        uriRes.onSuccess { uri ->
+                            runCatching {
+                                val intent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "image/png"
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(Intent.createChooser(intent, "Share Summary Card"))
+                            }.onFailure { err ->
+                                snackbarHostState.showSnackbar(err.message ?: "Unable to share image")
+                            }
+                        }.onFailure { err ->
+                            snackbarHostState.showSnackbar(err.message ?: "Unable to render summary card")
+                        }
+                    }
+                },
+                onSavePng = {
+                    runCatching {
+                        val safeModel = snap.overview.model.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "Device" }
+                        saveSummaryPngLauncher.launch("Bonnet_${safeModel}_Summary.png")
+                    }.onFailure {
+                        scope.launch { snackbarHostState.showSnackbar("No file saver available.") }
+                    }
+                },
+                onCopyMarkdown = { md ->
+                    ClipboardUtils.copyText(context, "Bonnet Summary (Markdown)", md)
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar("Copied Markdown summary")
+                    }
+                },
+                onShareMarkdown = { md ->
+                    runCatching {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/markdown"
+                            putExtra(Intent.EXTRA_TEXT, md)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "Share Markdown Summary"))
+                    }.onFailure {
+                        scope.launch { snackbarHostState.showSnackbar("Unable to share Markdown") }
+                    }
+                },
+                onCopyJson = { json ->
+                    ClipboardUtils.copyText(context, "Bonnet Summary (JSON)", json)
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar("Copied JSON snapshot")
+                    }
+                },
+                onShareJson = { json ->
+                    runCatching {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/json"
+                            putExtra(Intent.EXTRA_TEXT, json)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "Share JSON Snapshot"))
+                    }.onFailure {
+                        scope.launch { snackbarHostState.showSnackbar("Unable to share JSON") }
+                    }
+                },
+                onDismiss = { showSummaryCardDialog = false }
+            )
+        }
     }
         if (showToolsSheet) {
             val toolEntries = remember(themeMode) {
                 listOf(
+                    MidnightToolEntry("palette_item_hardware_tests", "Hardware Tests", "Dead pixel, multi-touch, mic & live sensor graphs", AppIcons.Lucide.Wrench, onOpenHardwareTests),
+                    MidnightToolEntry("palette_item_summary_card", "Share Summary Card", "Export redacted PNG, Markdown & JSON snapshot", AppIcons.Lucide.Share2, onShareSummaryCard),
                     MidnightToolEntry("palette_item_network_activity", "Network Activity", "Live download & upload sparklines", AppIcons.Lucide.Network) {
                         navController.navigate(DeviceInfoRoutes.NETWORK_DETAIL) { launchSingleTop = true }
                     },
@@ -1532,6 +1819,7 @@ fun DeviceInfoApp(
                     MidnightToolEntry("palette_item_speed_test", "Speed Test", "Live download, upload & ping benchmark", AppIcons.Lucide.Gauge, onOpenSpeedTest),
                     MidnightToolEntry("palette_item_atlas_ai", "Atlas AI", "AI diagnostics assistant", AppIcons.Lucide.Sparkles, onOpenAtlas),
                     MidnightToolEntry("palette_item_export_pdf", "Export PDF Report", "Generate full hardware & system PDF", AppIcons.Lucide.FileText, onExportReportPdf),
+                    MidnightToolEntry("palette_item_pin_widget", "Add Home Widget", "Pin live Midnight Vitals widget", AppIcons.Lucide.LayoutGrid, onPinVitalsWidget),
                     MidnightToolEntry("palette_item_refresh", "Refresh Telemetry", "Re-read sensors & system state", AppIcons.Lucide.RefreshCw, onRefresh),
                     MidnightToolEntry("palette_item_settings", "Settings", "Theme, copy mode, notifications & updates", AppIcons.Lucide.Settings, onOpenSettings),
                     MidnightToolEntry("palette_item_updates", "Updates", "Check GitHub releases & changelog", AppIcons.Lucide.Download) {
@@ -1558,10 +1846,13 @@ fun DeviceInfoApp(
                     CommandPaletteEntry("System & Build", "OS, kernel, build fingerprint & properties", "Pages", AppIcons.Lucide.SquareTerminal) { navigateToMainTab(DeviceInfoRoutes.SYSTEM) },
                     CommandPaletteEntry("Battery & Storage", "Battery telemetry, volumes & connectivity", "Pages", AppIcons.Lucide.HardDrive, onNavigateToBatteryStorage),
                     CommandPaletteEntry("System Access", "Root, Shizuku & ADB status", "Pages", AppIcons.Lucide.Shield, onNavigateToAccess),
+                    CommandPaletteEntry("Hardware Tests", "Dead pixel, multi-touch, mic & live sensor graphs", "Tools", AppIcons.Lucide.Wrench, onOpenHardwareTests),
                     CommandPaletteEntry("App Analyzer", "Installed apps, permissions & APK certificates", "Tools", AppIcons.Lucide.Package, onOpenAppsAnalyzer),
                     CommandPaletteEntry("Speed Test", "Live download, upload & ping benchmark", "Tools", AppIcons.Lucide.Gauge, onOpenSpeedTest),
                     CommandPaletteEntry("Atlas AI", "AI diagnostics assistant", "Tools", AppIcons.Lucide.Sparkles, onOpenAtlas),
+                    CommandPaletteEntry("Share Summary Card", "Export redacted PNG, Markdown & JSON snapshot", "Actions", AppIcons.Lucide.Share2, onShareSummaryCard),
                     CommandPaletteEntry("Export PDF Report", "Generate full hardware & system PDF", "Actions", AppIcons.Lucide.FileText, onExportReportPdf),
+                    CommandPaletteEntry("Add Home Widget", "Pin live Midnight Vitals widget", "Actions", AppIcons.Lucide.LayoutGrid, onPinVitalsWidget),
                     CommandPaletteEntry("Refresh Telemetry", "Re-read sensors & system state", "Actions", AppIcons.Lucide.RefreshCw, onRefresh),
                     CommandPaletteEntry("Switch Theme", "Cycle Light / Dark / System (${themeMode.name})", "Actions", AppIcons.Lucide.SunMoon, onCycleTheme),
                     CommandPaletteEntry("Updates", "Check GitHub releases & changelog", "System", AppIcons.Lucide.Download) { navController.navigate(DeviceInfoRoutes.UPDATES) },

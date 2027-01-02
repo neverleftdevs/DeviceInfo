@@ -191,6 +191,8 @@ fun MidnightLiveScreen(
     onOpenSpeedTest: () -> Unit = {},
     onOpenAtlas: () -> Unit = {},
     onOpenAccess: () -> Unit = {},
+    onOpenHardwareTests: () -> Unit = {},
+    onShareSummaryCard: () -> Unit = {},
     onRefresh: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -602,6 +604,24 @@ fun MidnightLiveScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    QuickToolTile(
+                        title = "Hardware Tests",
+                        subtitle = "Display, mic & sensors",
+                        icon = AppIcons.Lucide.Wrench,
+                        tint = palette.amber,
+                        onClick = onOpenHardwareTests,
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickToolTile(
+                        title = "Summary Card",
+                        subtitle = "PNG, MD & JSON",
+                        icon = AppIcons.Lucide.Share2,
+                        tint = palette.lavender,
+                        onClick = onShareSummaryCard,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -617,6 +637,7 @@ fun MidnightLiveScreen(
 fun MidnightHardwareScreen(
     snapshot: DeviceDiagnosticsSnapshot,
     onCopy: (String, String) -> Unit,
+    onOpenHardwareTests: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalMidnightPalette.current
@@ -948,6 +969,22 @@ fun MidnightHardwareScreen(
                             HorizontalDivider(color = palette.divider)
                         }
                     }
+                }
+            }
+        }
+
+        item(key = "hardware_tests_shortcut") {
+            MidnightCard(onClick = onOpenHardwareTests) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    MidnightIconTile(AppIcons.Lucide.Wrench, palette.amber, size = 44.dp, iconSize = 20.dp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Hardware Self-Tests & Live Graphs", style = MaterialTheme.typography.titleSmall, color = palette.ink)
+                        Text("Dead pixel, multi-touch, mic/speaker, haptics & sensor plots", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                    }
+                    Icon(AppIcons.Lucide.ChevronRight, contentDescription = null, tint = palette.inkMuted)
                 }
             }
         }

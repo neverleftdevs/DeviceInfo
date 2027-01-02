@@ -18,6 +18,10 @@
     <!-- Optional runtime permission (Android 13+) for alerting user when a new Bonnet update is released -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Optional hardware self-test permissions (haptics & user-triggered mic loopback test) -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <!-- Scoped package visibility queries (compliant with Play Policy; avoids QUERY_ALL_PACKAGES) -->
     <queries>
         <intent>
@@ -76,6 +80,37 @@
             android:name=".data.update.UpdateCheckJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".data.battery.ThermalBatteryJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name=".widget.BonnetVitalsWidgetProvider"
+            android:exported="true"
+            android:label="Bonnet Live Vitals">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="dev.neverleft.deviceinfo.action.REFRESH_WIDGETS" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_bonnet_vitals_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.BonnetCompactWidgetProvider"
+            android:exported="true"
+            android:label="Bonnet Compact Telemetry">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="dev.neverleft.deviceinfo.action.REFRESH_WIDGETS" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_bonnet_compact_info" />
+        </receiver>
 
         <!-- Required by official Shizuku API (dev.rikka.shizuku:provider) to receive the
              privileged binder from Shizuku server / forks and auto-initialize Sui -->

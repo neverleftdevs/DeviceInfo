@@ -91,11 +91,15 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.model.AppAbiFilter
+import com.example.model.AppAnalyzerFilterState
 import com.example.model.AppAnalyzerListUiState
 import com.example.model.AppDetailedInspection
 import com.example.model.AppFilterMode
 import com.example.model.AppPermissionEntry
 import com.example.model.AppSigningCertificateInfo
+import com.example.model.AppSortMode
+import com.example.model.AppTargetSdkFilter
 import com.example.model.CopyMode
 import com.example.model.InstalledAppSummary
 import com.example.model.PermissionProtectionCategory
@@ -153,10 +157,34 @@ fun AppAnalyzerScreen(
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var filterMode by rememberSaveable { mutableStateOf(AppFilterMode.ALL) }
+    var targetSdkFilter by rememberSaveable { mutableStateOf(AppTargetSdkFilter.ALL) }
+    var abiFilter by rememberSaveable { mutableStateOf(AppAbiFilter.ALL) }
+    var splitApksOnly by rememberSaveable { mutableStateOf(false) }
+    var highRiskOnly by rememberSaveable { mutableStateOf(false) }
+    var sortMode by rememberSaveable { mutableStateOf(AppSortMode.NAME) }
+    var showAdvancedFilters by rememberSaveable { mutableStateOf(false) }
     var shizukuPromptPerm by remember { mutableStateOf<Pair<String, AppPermissionEntry>?>(null) }
     var confirmDeletePkg by remember { mutableStateOf<InstalledAppSummary?>(null) }
     var showInstalledDecompilePicker by rememberSaveable { mutableStateOf(false) }
     var awaitSystemReturn by rememberSaveable { mutableStateOf(false) }
+
+    val filterState = remember(
+        filterMode,
+        targetSdkFilter,
+        abiFilter,
+        splitApksOnly,
+        highRiskOnly,
+        sortMode
+    ) {
+        AppAnalyzerFilterState(
+            ownership = filterMode,
+            targetSdk = targetSdkFilter,
+            abi = abiFilter,
+            splitApksOnly = splitApksOnly,
+            highRiskOnly = highRiskOnly,
+            sortMode = sortMode
+        )
+    }
 
     val shizukuConnected = (listState as? AppAnalyzerListUiState.Ready)?.shizukuConnected == true
 
@@ -616,9 +644,23 @@ fun AppAnalyzerScreen(
                             shizukuConnected = state.shizukuConnected,
                             isDecompilingApk = isDecompilingApk,
                             searchQuery = searchQuery,
-                            filterMode = filterMode,
+                            filterState = filterState,
+                            showAdvancedFilters = showAdvancedFilters,
                             onSearchQueryChange = { searchQuery = it },
                             onFilterModeChange = { filterMode = it },
+                            onTargetSdkFilterChange = { targetSdkFilter = it },
+                            onAbiFilterChange = { abiFilter = it },
+                            onToggleSplitApksOnly = { splitApksOnly = !splitApksOnly },
+                            onToggleHighRiskOnly = { highRiskOnly = !highRiskOnly },
+                            onSortModeChange = { sortMode = it },
+                            onToggleAdvancedFilters = { showAdvancedFilters = !showAdvancedFilters },
+                            onResetAdvancedFilters = {
+                                targetSdkFilter = AppTargetSdkFilter.ALL
+                                abiFilter = AppAbiFilter.ALL
+                                splitApksOnly = false
+                                highRiskOnly = false
+                                sortMode = AppSortMode.NAME
+                            },
                             onAppClick = { viewModel.openInstalledApp(it) },
                             onPickExternalApk = {
                                 runCatching {
@@ -653,32 +695,31 @@ fun AppAnalyzerScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AppAnalyzerListContent(
     apps: List<InstalledAppSummary>,
     shizukuConnected: Boolean,
     isDecompilingApk: Boolean,
     searchQuery: String,
-    filterMode: AppFilterMode,
+    filterState: AppAnalyzerFilterState,
+    showAdvancedFilters: Boolean,
     onSearchQueryChange: (String) -> Unit,
     onFilterModeChange: (AppFilterMode) -> Unit,
+    onTargetSdkFilterChange: (AppTargetSdkFilter) -> Unit,
+    onAbiFilterChange: (AppAbiFilter) -> Unit,
+    onToggleSplitApksOnly: () -> Unit,
+    onToggleHighRiskOnly: () -> Unit,
+    onSortModeChange: (AppSortMode) -> Unit,
+    onToggleAdvancedFilters: () -> Unit,
+    onResetAdvancedFilters: () -> Unit,
     onAppClick: (InstalledAppSummary) -> Unit,
     onPickExternalApk: () -> Unit,
     onPickApkToDecompile: () -> Unit,
     onPickInstalledAppToDecompile: () -> Unit
 ) {
-    val filteredApps = remember(apps, searchQuery, filterMode) {
-        apps.filter { app ->
-            val matchesFilter = when (filterMode) {
-                AppFilterMode.ALL -> true
-                AppFilterMode.USER -> !app.isSystemApp
-                AppFilterMode.SYSTEM -> app.isSystemApp
-            }
-            val matchesQuery = searchQuery.isBlank() ||
-                app.appName.contains(searchQuery, ignoreCase = true) ||
-                app.packageName.contains(searchQuery, ignoreCase = true)
-            matchesFilter && matchesQuery
-        }
+    val filteredApps = remember(apps, searchQuery, filterState) {
+        filterState.apply(apps, searchQuery)
     }
 
     LazyColumn(
@@ -712,7 +753,7 @@ private fun AppAnalyzerListContent(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
-                    placeholder = { Text("Search app name or package...") },
+                    placeholder = { Text("Search app name, package, ABI, or perm...") },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
@@ -742,7 +783,7 @@ private fun AppAnalyzerListContent(
                     ) {
                         AppFilterMode.entries.forEach { mode ->
                             FilterChip(
-                                selected = filterMode == mode,
+                                selected = filterState.ownership == mode,
                                 onClick = { onFilterModeChange(mode) },
                                 label = { Text(mode.label, maxLines = 1) },
                                 shape = RoundedCornerShape(6.dp),
@@ -753,6 +794,30 @@ private fun AppAnalyzerListContent(
                                 modifier = Modifier.testTag("apps_filter_${mode.name.lowercase()}")
                             )
                         }
+                        val activeAdvanced = filterState.activeAdvancedFilterCount
+                        FilterChip(
+                            selected = showAdvancedFilters || activeAdvanced > 0,
+                            onClick = onToggleAdvancedFilters,
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = AppIcons.Lucide.Filter,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = if (activeAdvanced > 0) "Filters ($activeAdvanced)" else "Filters",
+                                    maxLines = 1
+                                )
+                            },
+                            shape = RoundedCornerShape(6.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            ),
+                            modifier = Modifier.testTag("apps_advanced_filters_toggle")
+                        )
                     }
                     Surface(
                         shape = RoundedCornerShape(6.dp),
@@ -765,6 +830,118 @@ private fun AppAnalyzerListContent(
                             maxLines = 1,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
+                    }
+                }
+
+                AnimatedVisibility(visible = showAdvancedFilters) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = amoledCardBorder(0.65f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("apps_advanced_filters_panel")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "SDK, ABI, Split & Risk Filters",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                if (filterState.activeAdvancedFilterCount > 0) {
+                                    TextButton(
+                                        onClick = onResetAdvancedFilters,
+                                        modifier = Modifier.testTag("apps_filters_reset_button")
+                                    ) {
+                                        Text("Reset")
+                                    }
+                                }
+                            }
+
+                            Text(
+                                text = "Target SDK",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                AppTargetSdkFilter.entries.forEach { sdkFilter ->
+                                    FilterChip(
+                                        selected = filterState.targetSdk == sdkFilter,
+                                        onClick = { onTargetSdkFilterChange(sdkFilter) },
+                                        label = { Text(sdkFilter.label, maxLines = 1) },
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.testTag("apps_sdk_filter_${sdkFilter.name.lowercase()}")
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = "Native ABI",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                AppAbiFilter.entries.forEach { abiFilter ->
+                                    FilterChip(
+                                        selected = filterState.abi == abiFilter,
+                                        onClick = { onAbiFilterChange(abiFilter) },
+                                        label = { Text(abiFilter.label, maxLines = 1) },
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.testTag("apps_abi_filter_${abiFilter.name.lowercase()}")
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = "APK Traits & Sort",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                FilterChip(
+                                    selected = filterState.splitApksOnly,
+                                    onClick = onToggleSplitApksOnly,
+                                    label = { Text("Split APKs", maxLines = 1) },
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.testTag("apps_filter_split_only")
+                                )
+                                FilterChip(
+                                    selected = filterState.highRiskOnly,
+                                    onClick = onToggleHighRiskOnly,
+                                    label = { Text("Sensitive Perms", maxLines = 1) },
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.testTag("apps_filter_high_risk")
+                                )
+                                AppSortMode.entries.forEach { sort ->
+                                    FilterChip(
+                                        selected = filterState.sortMode == sort,
+                                        onClick = { onSortModeChange(sort) },
+                                        label = { Text("Sort: ${sort.label}", maxLines = 1) },
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier.testTag("apps_sort_${sort.name.lowercase()}")
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -904,6 +1081,38 @@ private fun InstalledAppRowCard(
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1
                     )
+                    if (app.targetSdk > 0) {
+                        Text(
+                            text = "SDK ${app.targetSdk}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                    app.primaryAbi?.let { abi ->
+                        Text(
+                            text = abi,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                            maxLines = 1
+                        )
+                    }
+                    if (app.isSplitApk) {
+                        Text(
+                            text = "Split (${app.splitApkCount})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            maxLines = 1
+                        )
+                    }
+                    if (app.highRiskPermissionsCount > 0) {
+                        Text(
+                            text = "${app.highRiskPermissionsCount} sensitive",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                            maxLines = 1
+                        )
+                    }
                     if (app.isSystemApp) {
                         Text(
                             text = "System",
@@ -1119,6 +1328,18 @@ private fun AppDetailInspectionView(
                             }
                             detail.installerPackage?.let { installer ->
                                 add(SpecRow("Installer", installer, isMonospace = true))
+                            }
+                            if (detail.summary.supportedAbis.isNotEmpty()) {
+                                add(SpecRow("Native ABIs", detail.summary.supportedAbis.joinToString(", "), isMonospace = true))
+                            }
+                            if (detail.summary.highRiskPermissions.isNotEmpty()) {
+                                add(
+                                    SpecRow(
+                                        "Sensitive Perms",
+                                        detail.summary.highRiskPermissions.joinToString(", "),
+                                        tone = StatusTone.WARNING
+                                    )
+                                )
                             }
                             if (detail.splitApkCount > 0) {
                                 add(SpecRow("Split APKs", "${detail.splitApkCount} split config APKs"))

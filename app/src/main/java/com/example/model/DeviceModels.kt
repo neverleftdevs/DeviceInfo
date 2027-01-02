@@ -215,6 +215,11 @@ data class AppSettings(
     val lastSeenVersionName: String? = null,
     val hasCompletedWelcome: Boolean = false,
     val floatingNavBar: Boolean = true,
+    val thermalAlertsEnabled: Boolean = false,
+    val thermalAlertThresholdCelsius: Float = 42f,
+    val batteryLowAlertEnabled: Boolean = false,
+    val batteryLowThresholdPercent: Int = 20,
+    val slowChargingAlertEnabled: Boolean = false,
     val overviewCustomization: OverviewCustomizationConfig = OverviewCustomizationConfig()
 )
 

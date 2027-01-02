@@ -18,6 +18,7 @@ import com.example.model.DecompiledApkResult
 import com.example.model.DecompiledClassSource
 import com.example.model.DecompiledDexClassSummary
 import com.example.model.DecompiledEntryPreview
+import com.example.model.HighRiskPermissions
 import com.example.model.InstalledAppSummary
 import com.example.model.PermissionProtectionCategory
 import kotlinx.coroutines.CancellationException
@@ -37,6 +38,7 @@ import java.security.interfaces.ECPublicKey
 import java.security.interfaces.RSAPublicKey
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipFile
 
 class AppAnalyzerRepository(
     private val context: Context,
@@ -47,8 +49,75 @@ class AppAnalyzerRepository(
 
     private val permissionCategoryCache = ConcurrentHashMap<String, PermissionProtectionCategory>()
     private val permissionLabelCache = ConcurrentHashMap<String, String>()
+    private val abiCache = ConcurrentHashMap<String, List<String>>()
 
     fun isShizukuConnected(): Boolean = shizukuBridge.isReady()
+
+    private fun resolveAppAbis(appInfo: ApplicationInfo?, apkPath: String?): List<String> {
+        val cacheKey = apkPath ?: appInfo?.packageName ?: return emptyList()
+        abiCache[cacheKey]?.let { return it }
+
+        val abis = linkedSetOf<String>()
+
+        // 1. Check split APK filenames for ABI splits (e.g. split_config.arm64_v8a.apk)
+        appInfo?.splitSourceDirs?.forEach { splitPath ->
+            val lower = File(splitPath).name.lowercase()
+            when {
+                "arm64_v8a" in lower || "arm64-v8a" in lower -> abis += "arm64-v8a"
+                "armeabi_v7a" in lower || "armeabi-v7a" in lower -> abis += "armeabi-v7a"
+                "x86_64" in lower -> abis += "x86_64"
+                "x86" in lower -> abis += "x86"
+            }
+        }
+
+        // 2. Inspect APK zip central directory for lib/<abi>/ entries when readable
+        val candidateApks = buildList {
+            if (!apkPath.isNullOrBlank()) add(apkPath)
+            appInfo?.splitSourceDirs?.forEach { split ->
+                val name = File(split).name.lowercase()
+                if (name.contains("arm") || name.contains("x86")) add(split)
+            }
+        }
+        candidateApks.forEach { path ->
+            runCatching {
+                val file = File(path)
+                if (file.exists() && file.canRead()) {
+                    ZipFile(file).use { zip ->
+                        val entries = zip.entries()
+                        while (entries.hasMoreElements()) {
+                            val name = entries.nextElement().name
+                            if (name.startsWith("lib/")) {
+                                val abi = name.removePrefix("lib/").substringBefore('/')
+                                if (abi.isNotBlank() && abi != name) {
+                                    abis += abi
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Fallback to ApplicationInfo.nativeLibraryDir naming
+        if (abis.isEmpty()) {
+            appInfo?.nativeLibraryDir?.let { dirPath ->
+                val dir = File(dirPath)
+                val hasSoFiles = dir.exists() && (dir.listFiles()?.any { it.name.endsWith(".so") } == true)
+                if (hasSoFiles) {
+                    when (dir.name.lowercase()) {
+                        "arm64" -> abis += "arm64-v8a"
+                        "arm" -> abis += "armeabi-v7a"
+                        "x86_64" -> abis += "x86_64"
+                        "x86" -> abis += "x86"
+                    }
+                }
+            }
+        }
+
+        val resolved = abis.toList().sorted()
+        abiCache[cacheKey] = resolved
+        return resolved
+    }
 
     @Suppress("DEPRECATION")
     suspend fun loadInstalledApps(): Result<Pair<List<InstalledAppSummary>, Boolean>> =
@@ -180,6 +249,10 @@ class AppAnalyzerRepository(
             pkgInfo.versionCode.toLong()
         }
 
+        val abis = resolveAppAbis(appInfo, sourcePath)
+        val splitCount = appInfo?.splitSourceDirs?.size ?: 0
+        val highRiskPerms = HighRiskPermissions.extractHighRiskShortNames(dedupedPerms.keys)
+
         return InstalledAppSummary(
             packageName = packageName,
             appName = label,
@@ -192,7 +265,11 @@ class AppAnalyzerRepository(
             minSdk = appInfo?.minSdkVersion ?: 0,
             grantedPermissionsCount = grantedCount,
             totalPermissionsCount = dedupedPerms.size,
-            runtimePermissionsCount = runtimeCount
+            runtimePermissionsCount = runtimeCount,
+            primaryAbi = abis.firstOrNull(),
+            supportedAbis = abis,
+            splitApkCount = splitCount,
+            highRiskPermissions = highRiskPerms
         )
     }
 
@@ -381,6 +458,10 @@ class AppAnalyzerRepository(
             pkgInfo.versionCode.toLong()
         }
 
+        val abis = resolveAppAbis(appInfo, apkPath)
+        val splitCount = appInfo?.splitSourceDirs?.size ?: 0
+        val highRiskPerms = HighRiskPermissions.extractHighRiskShortNames(dedupedPerms.keys)
+
         val summary = InstalledAppSummary(
             packageName = pkgName,
             appName = appName,
@@ -393,7 +474,11 @@ class AppAnalyzerRepository(
             minSdk = appInfo?.minSdkVersion ?: 0,
             grantedPermissionsCount = grantedCount,
             totalPermissionsCount = permissions.size,
-            runtimePermissionsCount = runtimeCount
+            runtimePermissionsCount = runtimeCount,
+            primaryAbi = abis.firstOrNull(),
+            supportedAbis = abis,
+            splitApkCount = splitCount,
+            highRiskPermissions = highRiskPerms
         )
 
         return AppDetailedInspection(
