@@ -435,8 +435,8 @@ class InternetSpeedTestFeatureTest {
         }
         composeTestRule.waitForIdle()
 
-        // 1. Open Speed Test via Beszel Command Palette
-        composeTestRule.onNodeWithTag("beszel_navbar_search").assertIsDisplayed().performClick()
+        // 1. Open Speed Test via floating tools button
+        composeTestRule.onNodeWithTag("midnight_tools_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("beszel_command_palette_input").performTextInput("Speed Test")
         composeTestRule.waitForIdle()
@@ -447,8 +447,8 @@ class InternetSpeedTestFeatureTest {
         composeTestRule.onNodeWithTag("speed_test_back_button").performClick()
         composeTestRule.waitForIdle()
 
-        // 2. Open Speed Test from Battery & Storage via Command Palette -> Network tab
-        composeTestRule.onNodeWithTag("beszel_navbar_search").performClick()
+        // 2. Open Speed Test from Battery & Storage -> Network tab
+        composeTestRule.onNodeWithTag("midnight_tools_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("beszel_command_palette_input").performTextInput("Battery")
         composeTestRule.waitForIdle()

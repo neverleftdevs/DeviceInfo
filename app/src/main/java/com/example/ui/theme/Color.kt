@@ -3,96 +3,75 @@ package com.example.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-// Exact Beszel Design System Palette converted from internal/site/src/index.css HSL tokens.
-// Light:
-// --background: hsl(30 8% 98%)   = #FAF9F8
-// --foreground: hsl(30 0% 10%)   = #1A1A1A
-// --card: hsl(30 0% 100%)        = #FFFFFF
-// --primary: hsl(240 5.88% 10%)  = #18181B
-// --secondary: hsl(240 4.76% 95.88%) = #F4F4F5
-// --muted: hsl(26 6% 94%)        = #F1EFEE
-// --muted-foreground: hsl(24 2.79% 35.1%) = #5C5957
-// --border: hsl(30 8.11% 85.49%) = #DDDAD7
-// --input: hsl(30 4.29% 72.55%)  = #BCB8B5
-// --table-header: hsl(225 6% 97%) = #F7F7F8
-val PrimaryLight = Color(0xFF18181B)
+// Light palette (kept clean & accessible)
+val PrimaryLight = Color(0xFF4B56F0)
 val OnPrimaryLight = Color(0xFFFFFFFF)
-val PrimaryContainerLight = Color(0xFFF4F4F5)
-val OnPrimaryContainerLight = Color(0xFF18181B)
+val PrimaryContainerLight = Color(0xFFE8EAFF)
+val OnPrimaryContainerLight = Color(0xFF1A1F6B)
 
-val SecondaryLight = Color(0xFF2663D9)
+val SecondaryLight = Color(0xFF60A5FA)
 val OnSecondaryLight = Color(0xFFFFFFFF)
-val SecondaryContainerLight = Color(0xFFF1EFEE)
-val OnSecondaryContainerLight = Color(0xFF18181B)
+val SecondaryContainerLight = Color(0xFFEBF4FF)
+val OnSecondaryContainerLight = Color(0xFF15387D)
 
-val TertiaryLight = Color(0xFF2EB88A)
-val OnTertiaryLight = Color(0xFFFFFFFF)
-val TertiaryContainerLight = Color(0xFFE7F7F1)
+val TertiaryLight = Color(0xFF4ADE80)
+val OnTertiaryLight = Color(0xFF052B1D)
+val TertiaryContainerLight = Color(0xFFE7F7EF)
 val OnTertiaryContainerLight = Color(0xFF0E4D38)
 
-val ErrorLight = Color(0xFFD63838)
-val OnErrorLight = Color(0xFFFAFAFA)
+val ErrorLight = Color(0xFFF472B6)
+val OnErrorLight = Color(0xFFFFFFFF)
 val ErrorContainerLight = Color(0xFFFDECEC)
 val OnErrorContainerLight = Color(0xFF7A1212)
 
-val BackgroundLight = Color(0xFFFAF9F8)
-val OnBackgroundLight = Color(0xFF1A1A1A)
-val SurfaceLight = Color(0xFFFAF9F8)
-val OnSurfaceLight = Color(0xFF1A1A1A)
-val SurfaceVariantLight = Color(0xFFF1EFEE)
-val OnSurfaceVariantLight = Color(0xFF5C5957)
-val OutlineLight = Color(0xFF817D79)
-val OutlineVariantLight = Color(0xFFDDDAD7)
+val BackgroundLight = Color(0xFFF5F6FA)
+val OnBackgroundLight = Color(0xFF121226)
+val SurfaceLight = Color(0xFFF5F6FA)
+val OnSurfaceLight = Color(0xFF121226)
+val SurfaceVariantLight = Color(0xFFEAEBF5)
+val OnSurfaceVariantLight = Color(0xFF5A5B7A)
+val OutlineLight = Color(0xFF8B8CA8)
+val OutlineVariantLight = Color(0xFFD6D7E8)
 val SurfaceContainerLowestLight = Color(0xFFFFFFFF)
 val SurfaceContainerLowLight = Color(0xFFFFFFFF)
-val SurfaceContainerLight = Color(0xFFF7F7F8)
-val SurfaceContainerHighLight = Color(0xFFF1EFEE)
-val SurfaceContainerHighestLight = Color(0xFFEBE8E5)
+val SurfaceContainerLight = Color(0xFFF0F1FA)
+val SurfaceContainerHighLight = Color(0xFFE8E9F5)
+val SurfaceContainerHighestLight = Color(0xFFDFE0F0)
 
-// Dark:
-// --background: hsl(220 5.5% 9%)    = #161719
-// --foreground: hsl(220 2% 97%)     = #F7F7F8
-// --card: hsl(220 5.5% 10.5%)       = #191B1E
-// --primary: hsl(220 2% 96%)        = #F4F5F6
-// --secondary: hsl(220 4% 16%)      = #27292C
-// --muted: hsl(220 6% 16%)          = #26282B
-// --muted-foreground: hsl(220 4% 67%) = #A8ABB0
-// --border: hsl(220 3% 17%)         = #2A2B2D
-// --input: hsl(220 4% 22%)          = #36383C
-// --table-header: hsl(220 6% 13%)   = #1F2124
-val PrimaryDark = Color(0xFFF4F5F6)
-val OnPrimaryDark = Color(0xFF18191B)
-val PrimaryContainerDark = Color(0xFF27292C)
-val OnPrimaryContainerDark = Color(0xFFF7F7F8)
+// Dark: Deep Midnight Indigo/Navy matching the reference screenshots
+val PrimaryDark = Color(0xFF8B93FF)
+val OnPrimaryDark = Color(0xFF0D0B21)
+val PrimaryContainerDark = Color(0xFF282756)
+val OnPrimaryContainerDark = Color(0xFFFFFFFF)
 
-val SecondaryDark = Color(0xFF5C8FF0)
+val SecondaryDark = Color(0xFF60A5FA)
 val OnSecondaryDark = Color(0xFF0A1936)
-val SecondaryContainerDark = Color(0xFF26282B)
-val OnSecondaryContainerDark = Color(0xFFF7F7F8)
+val SecondaryContainerDark = Color(0xFF1E294E)
+val OnSecondaryContainerDark = Color(0xFFD6E4FF)
 
-val TertiaryDark = Color(0xFF3AC496)
+val TertiaryDark = Color(0xFF4ADE80)
 val OnTertiaryDark = Color(0xFF052B1D)
-val TertiaryContainerDark = Color(0xFF163329)
+val TertiaryContainerDark = Color(0xFF163829)
 val OnTertiaryContainerDark = Color(0xFFC9F5E3)
 
-val ErrorDark = Color(0xFFBF2E2E)
-val OnErrorDark = Color(0xFFFAFAFA)
-val ErrorContainerDark = Color(0xFF3B1616)
+val ErrorDark = Color(0xFFF472B6)
+val OnErrorDark = Color(0xFF2B0A1A)
+val ErrorContainerDark = Color(0xFF3B1628)
 val OnErrorContainerDark = Color(0xFFFCDADA)
 
-val BackgroundDark = Color(0xFF161719)
-val OnBackgroundDark = Color(0xFFF7F7F8)
-val SurfaceDark = Color(0xFF161719)
-val OnSurfaceDark = Color(0xFFF7F7F8)
-val SurfaceVariantDark = Color(0xFF26282B)
-val OnSurfaceVariantDark = Color(0xFFA8AAB0)
-val OutlineDark = Color(0xFF36383C)
-val OutlineVariantDark = Color(0xFF2A2B2D)
-val SurfaceContainerLowestDark = Color(0xFF131416)
-val SurfaceContainerLowDark = Color(0xFF191B1E)
-val SurfaceContainerDark = Color(0xFF1F2124)
-val SurfaceContainerHighDark = Color(0xFF26282B)
-val SurfaceContainerHighestDark = Color(0xFF2E3136)
+val BackgroundDark = Color(0xFF0D0B21)
+val OnBackgroundDark = Color(0xFFFFFFFF)
+val SurfaceDark = Color(0xFF0D0B21)
+val OnSurfaceDark = Color(0xFFFFFFFF)
+val SurfaceVariantDark = Color(0xFF23224A)
+val OnSurfaceVariantDark = Color(0xFFA5A6C8)
+val OutlineDark = Color(0xFF3D3C6B)
+val OutlineVariantDark = Color(0xFF26254E)
+val SurfaceContainerLowestDark = Color(0xFF0A091A)
+val SurfaceContainerLowDark = Color(0xFF1A193B)
+val SurfaceContainerDark = Color(0xFF1F1E44)
+val SurfaceContainerHighDark = Color(0xFF25244E)
+val SurfaceContainerHighestDark = Color(0xFF2E2D5E)
 
 @Immutable
 data class DiagnosticStatusColors(
@@ -115,93 +94,93 @@ data class DiagnosticStatusColors(
 
 @Immutable
 data class BeszelChartColors(
-    val chart1: Color, // hsl(220 70% 50%) CPU / Primary Blue
-    val chart2: Color, // hsl(160 60% 45%) Memory / Emerald
-    val chart3: Color, // hsl(30 80% 55%)  Disk / Amber
-    val chart4: Color, // hsl(280 65% 60%) Purple (WiFi / Load)
-    val chart5: Color, // hsl(340 75% 55%) Rose (Sent / Temp)
-    val meterGood: Color, // --color-green-500: hsl(140 50% 48%)
-    val meterWarn: Color, // yellow-500
-    val meterCrit: Color, // red-500
+    val chart1: Color, // Lavender-Indigo (CPU / Clock)
+    val chart2: Color, // Green (Battery / Android)
+    val chart3: Color, // Blue (Download / Storage)
+    val chart4: Color, // Amber (Warning / Thermal)
+    val chart5: Color, // Rose-Pink (Upload / Memory)
+    val meterGood: Color,
+    val meterWarn: Color,
+    val meterCrit: Color,
     val tableHeader: Color,
     val gridLine: Color,
-    val logoGradientStart: Color = Color(0xFF747BFF),
-    val logoGradientEnd: Color = Color(0xFF24EB5C)
+    val logoGradientStart: Color = Color(0xFF4B56F0),
+    val logoGradientEnd: Color = Color(0xFF8B93FF)
 )
 
 val LightBeszelChartColors = BeszelChartColors(
-    chart1 = Color(0xFF2663D9),
+    chart1 = Color(0xFF4B56F0),
     chart2 = Color(0xFF2EB88A),
-    chart3 = Color(0xFFE88B30),
-    chart4 = Color(0xFFA855D9),
-    chart5 = Color(0xFFE3356F),
-    meterGood = Color(0xFF3DB866),
-    meterWarn = Color(0xFFEAB308),
+    chart3 = Color(0xFF3B82F6),
+    chart4 = Color(0xFFF59E0B),
+    chart5 = Color(0xFFEC4899),
+    meterGood = Color(0xFF22C55E),
+    meterWarn = Color(0xFFF59E0B),
     meterCrit = Color(0xFFEF4444),
-    tableHeader = Color(0xFFF7F7F8),
-    gridLine = Color(0xFFE5E2DF)
+    tableHeader = Color(0xFFF0F1FA),
+    gridLine = Color(0xFFE0E1F0)
 )
 
 val DarkBeszelChartColors = BeszelChartColors(
-    chart1 = Color(0xFF4A80E8),
-    chart2 = Color(0xFF3AC496),
-    chart3 = Color(0xFFED9A45),
-    chart4 = Color(0xFFB36CE0),
-    chart5 = Color(0xFFE84F82),
-    meterGood = Color(0xFF3DB866),
-    meterWarn = Color(0xFFEAB308),
-    meterCrit = Color(0xFFEF4444),
-    tableHeader = Color(0xFF1F2124),
-    gridLine = Color(0xFF2A2B2D)
+    chart1 = Color(0xFF8B93FF),
+    chart2 = Color(0xFF4ADE80),
+    chart3 = Color(0xFF60A5FA),
+    chart4 = Color(0xFFFBBF24),
+    chart5 = Color(0xFFF472B6),
+    meterGood = Color(0xFF4ADE80),
+    meterWarn = Color(0xFFFBBF24),
+    meterCrit = Color(0xFFF472B6),
+    tableHeader = Color(0xFF1F1E44),
+    gridLine = Color(0xFF26254E)
 )
 
 val AmoledBeszelChartColors = BeszelChartColors(
-    chart1 = Color(0xFF5C8FF0),
-    chart2 = Color(0xFF47C772),
-    chart3 = Color(0xFFF2A455),
-    chart4 = Color(0xFFBC7CE6),
-    chart5 = Color(0xFFEC5E8C),
-    meterGood = Color(0xFF3DB866),
-    meterWarn = Color(0xFFEAB308),
-    meterCrit = Color(0xFFEF4444),
+    chart1 = Color(0xFF8B93FF),
+    chart2 = Color(0xFF4ADE80),
+    chart3 = Color(0xFF60A5FA),
+    chart4 = Color(0xFFFBBF24),
+    chart5 = Color(0xFFF472B6),
+    meterGood = Color(0xFF4ADE80),
+    meterWarn = Color(0xFFFBBF24),
+    meterCrit = Color(0xFFFF8A8A),
     tableHeader = Color(0xFF0A0B0D),
     gridLine = Color(0xFF25272B)
 )
 
 val LightStatusColors = DiagnosticStatusColors(
-    positive = Color(0xFF2E9C52),
+    positive = Color(0xFF16A34A),
     positiveContainer = Color(0xFFEBF7EF),
     onPositiveContainer = Color(0xFF134E27),
-    warning = Color(0xFFA16207),
+    warning = Color(0xFFD97706),
     warningContainer = Color(0xFFFEF6DC),
     onWarningContainer = Color(0xFF713F12),
-    critical = Color(0xFFD63838),
+    critical = Color(0xFFDC2626),
     criticalContainer = Color(0xFFFDECEC),
     onCriticalContainer = Color(0xFF7A1212),
-    info = Color(0xFF2663D9),
-    infoContainer = Color(0xFFEDF2FC),
-    onInfoContainer = Color(0xFF15387D),
-    neutral = Color(0xFF5C5957),
-    neutralContainer = Color(0xFFF1EFEE),
-    onNeutralContainer = Color(0xFF1A1A1A)
+    info = Color(0xFF4B56F0),
+    infoContainer = Color(0xFFE8EAFF),
+    onInfoContainer = Color(0xFF1A1F6B),
+    neutral = Color(0xFF5A5B7A),
+    neutralContainer = Color(0xFFEAEBF5),
+    onNeutralContainer = Color(0xFF121226)
 )
 
 val DarkStatusColors = DiagnosticStatusColors(
-    positive = Color(0xFF3DB866),
-    positiveContainer = Color(0xFF12281B),
-    onPositiveContainer = Color(0xFFBDF2CE),
-    warning = Color(0xFFEAB308),
-    warningContainer = Color(0xFF2E250B),
+    positive = Color(0xFF4ADE80),
+    positiveContainer = Color(0xFF163829),
+    onPositiveContainer = Color(0xFFC9F5E3),
+    warning = Color(0xFFFBBF24),
+    warningContainer = Color(0xFF33290E),
     onWarningContainer = Color(0xFFFDF0B8),
-    critical = Color(0xFFFF8A8A),
-    criticalContainer = Color(0xFF381616),
+    critical = Color(0xFFF472B6),
+    criticalContainer = Color(0xFF3B1628),
     onCriticalContainer = Color(0xFFFECACA),
-    info = Color(0xFF5C8FF0),
-    infoContainer = Color(0xFF17233B),
-    onInfoContainer = Color(0xFFD6E4FF),
-    neutral = Color(0xFFA8AAB0),
-    neutralContainer = Color(0xFF26282B),
-    onNeutralContainer = Color(0xFFF7F7F8)
+    info = Color(0xFF8B93FF),
+    infoContainer = Color(0xFF25244E),
+    onInfoContainer = Color(0xFFE0E2FF),
+    neutral = Color(0xFFA5A6C8),
+    neutralContainer = Color(0xFF23224A),
+    onNeutralContainer = Color(0xFFFFFFFF)
 )
 
 // Pure-Black AMOLED Theme Tokens (preserves high WCAG contrast for AmoledThemeTest)

@@ -150,14 +150,14 @@ class MainTabNavigationTransitionTest {
         val deps = createAppDependencies(context)
         setAppContent(deps)
 
-        composeTestRule.onNodeWithTag("beszel_navbar").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("beszel_home_screen").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("beszel_system_card").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithTag("midnight_bottom_bar").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_live_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_tab_hardware").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("beszel_system_screen").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("beszel_navbar_back").performClick()
+        composeTestRule.onNodeWithTag("midnight_hardware_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_tab_system").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("beszel_home_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_system_screen").assertIsDisplayed()
     }
 
     @Test
@@ -168,26 +168,16 @@ class MainTabNavigationTransitionTest {
 
         val initialSnapshot = (deps.deviceInfoViewModel.uiState.value as DiagnosticsUiState.Ready).snapshot
 
-        composeTestRule.onNodeWithTag("beszel_home_screen").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("beszel_system_card").performClick()
+        composeTestRule.onNodeWithTag("midnight_live_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_tab_hardware").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("beszel_system_screen").assertIsDisplayed()
-
-        // Toggle between stacked and tabbed layout modes
-        composeTestRule.onNodeWithTag("beszel_view_mode_toggle").performClick()
+        composeTestRule.onNodeWithTag("midnight_hardware_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_tab_system").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("beszel_tab_core").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("beszel_tab_network").performClick()
+        composeTestRule.onNodeWithTag("midnight_system_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_tab_live").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("beszel_tab_disk").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("beszel_tab_core").performClick()
-        composeTestRule.waitForIdle()
-
-        // Navigate back to All Systems via logo click
-        composeTestRule.onNodeWithTag("beszel_navbar_logo").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("beszel_home_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_live_screen").assertIsDisplayed()
 
         val finalSnapshot = (deps.deviceInfoViewModel.uiState.value as DiagnosticsUiState.Ready).snapshot
         assertSame(initialSnapshot, finalSnapshot)

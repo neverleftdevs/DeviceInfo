@@ -527,16 +527,14 @@ class NewFeaturesVerificationTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("beszel_navbar").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("beszel_home_screen").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("beszel_navbar_search").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithTag("midnight_bottom_bar").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_live_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_tab_hardware").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("System Detail").performClick()
+        composeTestRule.onNodeWithTag("midnight_hardware_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_tab_system").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("beszel_system_screen").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("beszel_navbar_logo").performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("beszel_home_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_system_screen").assertIsDisplayed()
     }
 
     @Test

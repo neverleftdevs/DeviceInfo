@@ -85,20 +85,14 @@ class TabletLayoutTest {
     fun `expanded tablet shows compact left navigation rail beside full content pane`() {
         renderApp(WindowWidthSizeClass.Expanded)
 
-        val navbarBounds = composeTestRule.onNodeWithTag("beszel_navbar")
-            .assertIsDisplayed()
-            .getUnclippedBoundsInRoot()
+        composeTestRule.onNodeWithTag("midnight_bottom_bar").assertIsDisplayed()
         val contentBounds = composeTestRule.onNodeWithTag("main_content_pane")
             .assertIsDisplayed()
             .getUnclippedBoundsInRoot()
 
         val contentWidth = contentBounds.right - contentBounds.left
-        assertTrue("Beszel navbar should span content width, was ${navbarBounds.right - navbarBounds.left}", navbarBounds.right - navbarBounds.left >= 900.dp)
         assertTrue("Content pane should occupy full width, was $contentWidth", contentWidth >= 900.dp)
-        composeTestRule.onNodeWithTag("beszel_home_screen").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("beszel_system_table_row").assertIsDisplayed().performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("beszel_system_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_live_screen").assertIsDisplayed()
     }
 
     @Test
@@ -106,15 +100,12 @@ class TabletLayoutTest {
     fun `medium portrait tablet shows compact left navigation rail beside visible content pane`() {
         renderApp(WindowWidthSizeClass.Medium)
 
-        composeTestRule.onNodeWithTag("beszel_navbar").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_bottom_bar").assertIsDisplayed()
         val contentBounds = composeTestRule.onNodeWithTag("main_content_pane")
             .assertIsDisplayed()
             .getUnclippedBoundsInRoot()
         val contentWidth = contentBounds.right - contentBounds.left
         assertTrue("Content pane should occupy full width on portrait tablet, was $contentWidth", contentWidth >= 600.dp)
-        composeTestRule.onNodeWithTag("beszel_home_screen").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("beszel_system_table_row").assertIsDisplayed().performClick()
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("beszel_system_screen").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("midnight_live_screen").assertIsDisplayed()
     }
 }
