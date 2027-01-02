@@ -107,6 +107,7 @@ import com.example.ui.components.ExpressiveHeroBloomBackdrop
 import com.example.ui.components.MaterialShapeBadge
 import com.example.ui.components.NoticeBanner
 import com.example.ui.components.StatusPill
+import com.example.ui.components.amoledCardBorder
 import com.example.ui.components.beszelCardBorder
 import com.example.ui.theme.BackgroundAmoled
 import com.example.ui.theme.BackgroundDark

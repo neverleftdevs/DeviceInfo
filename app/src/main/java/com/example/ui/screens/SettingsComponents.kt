@@ -137,6 +137,7 @@ internal fun SettingsIdentityBanner(
 ) {
     val context = LocalContext.current
     val baseColor = MaterialTheme.colorScheme.surfaceContainerLow
+    val isAmoled = LocalIsAmoledTheme.current
 
     val resources = LocalResources.current
     val appIconBitmap by produceState<ImageBitmap?>(
