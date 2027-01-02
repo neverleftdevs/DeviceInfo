@@ -34,24 +34,24 @@ val DeviceInfoTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = FontFamily.Default,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 40.sp,
-        lineHeight = 46.sp,
+        fontSize = 42.sp,
+        lineHeight = 48.sp,
         letterSpacing = (-1.1).sp,
         fontFeatureSettings = "tnum"
     ),
     displayMedium = TextStyle(
         fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 38.sp,
+        fontSize = 35.sp,
+        lineHeight = 41.sp,
         letterSpacing = (-0.8).sp,
         fontFeatureSettings = "tnum"
     ),
     displaySmall = TextStyle(
         fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Bold,
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
+        fontSize = 30.sp,
+        lineHeight = 36.sp,
         letterSpacing = (-0.5).sp,
         fontFeatureSettings = "tnum"
     ),
